@@ -1,0 +1,20 @@
+'use client';
+import { Ctx, Error_, leer, useAccion } from '@/componentes/ui';
+import { ok, sb, useDatos } from '@/lib/supabase';
+
+function Lista({ local, tabla, titulo, ayuda }: { local: string; tabla: 'zonas' | 'estaciones'; titulo: string; ayuda: string }) {
+  const { datos, error, recargar } = useDatos(() => ok(sb.from(tabla).select('*').eq('local_id', local).order('nombre')), [local, tabla]);
+  const a = useAccion();
+  return <div className="caja pila crece"><h3>{titulo}</h3><p className="suave">{ayuda}</p><Error_ t={error} />
+    {datos?.map((x) => <div key={x.id} className="fila entre"><span style={x.activa ? undefined : { opacity: .5 }}>{x.nombre}</span><button className="b chico" disabled={a.ocupado} onClick={() => a.correr(async () => { await ok(sb.from(tabla).update({ activa: !x.activa }).eq('id', x.id).select()); recargar(); })}>{x.activa ? 'Desactivar' : 'Activar'}</button></div>)}
+    <form className="fila" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, f = leer(form); a.correr(async () => { await ok(sb.from(tabla).insert({ local_id: local, nombre: f.nombre }).select()); form.reset(); recargar(); }); }}><input name="nombre" aria-label={`Nueva en ${titulo}`} required maxLength={40} style={{ flex: 1, minWidth: 120 }} /><button className="b">Agregar</button></form>{a.aviso}</div>;
+}
+
+export default function Local({ local }: Ctx) {
+  const { datos: l, error, recargar } = useDatos(() => ok(sb.from('locales').select('*').eq('id', local).single()), [local]);
+  const a = useAccion();
+  return <><Error_ t={error} />{l && <form className="caja form" onSubmit={(e) => { e.preventDefault(); const f = leer(e.currentTarget); a.correr(async () => { await ok(sb.from('locales').update({ nombre: f.nombre, direccion: f.direccion, contacto: f.contacto, aforo: Number(f.aforo) }).eq('id', local).select()); recargar(); return 'Datos guardados.'; }); }}>
+    <label>Nombre del local<input name="nombre" defaultValue={l.nombre} required maxLength={80} /></label><label>Dirección<input name="direccion" defaultValue={l.direccion ?? ''} /></label>
+    <label>Contacto para denuncias (público)<input name="contacto" defaultValue={l.contacto ?? ''} required /></label><label>Aforo<input name="aforo" type="number" min={1} defaultValue={l.aforo} required /></label><button className="b p" disabled={a.ocupado}>Guardar</button></form>}{a.aviso}
+    <div className="fila" style={{ alignItems: 'stretch', gap: 12 }}><Lista local={local} tabla="zonas" titulo="Zonas" ayuda="Puntos de encuentro y avisos de ayuda. Nunca se usa la ubicación exacta." /><Lista local={local} tabla="estaciones" titulo="Estaciones de barra" ayuda="Cada pedido va a la estación activa con menos cola." /></div></>;
+}

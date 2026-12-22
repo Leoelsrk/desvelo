@@ -1,0 +1,41 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { mensaje, urlFoto } from '@/lib/supabase';
+
+export type Ctx = { local: string; rol: string; yo: string };
+
+/** Ejecuta una acción, evita el doble toque y muestra el resultado. */
+export function useAccion() {
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState<{ t: string; mal?: boolean } | null>(null);
+  const enCurso = useRef(false);
+  const correr = async (f: () => Promise<string | void>) => {
+    if (enCurso.current) return;
+    enCurso.current = true; setOcupado(true); setAviso(null);
+    try { const t = await f(); if (t) setAviso({ t }); }
+    catch (e) { setAviso({ t: mensaje(e), mal: true }); }
+    finally { enCurso.current = false; setOcupado(false); }
+  };
+  return { ocupado, correr, setAviso, aviso: <div role="status" aria-live="polite">{aviso && <p className={`aviso ${aviso.mal ? 'mal' : ''}`}>{aviso.t}</p>}</div> };
+}
+
+export const Error_ = ({ t }: { t: string }) => (t ? <p className="aviso mal" role="alert">{t}</p> : null);
+export const Vacio = ({ children }: { children: React.ReactNode }) => <div className="caja suave">{children}</div>;
+export const Dato = ({ t, v, n, alerta }: { t: string; v: React.ReactNode; n?: string; alerta?: boolean }) => (
+  <div className={`caja dato ${alerta ? 'alerta' : ''}`}><span className="suave" style={alerta ? { color: 'inherit' } : undefined}>{t}</span><b>{v}</b>{n && <span className="suave">{n}</span>}</div>
+);
+
+export function FotoPrivada({ ruta, alt }: { ruta: string; alt: string }) {
+  const [u, setU] = useState<string | null>(null);
+  useEffect(() => { let v = true; urlFoto(ruta).then((x) => v && setU(x)); return () => { v = false; }; }, [ruta]);
+  // eslint-disable-next-line @next/next/no-img-element
+  return u ? <img src={u} alt={alt} /> : <div style={{ aspectRatio: '3/4', background: '#EFEBF7', borderRadius: 12 }} />;
+}
+
+/** Lee un formulario como objeto; los casilleros quedan en true o false. */
+export function leer(form: HTMLFormElement) {
+  const d: Record<string, string | boolean> = {};
+  for (const el of Array.from(form.elements) as HTMLInputElement[]) if (el.name) d[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+  return d as Record<string, string>;
+}
+export const paraInput = (iso: string | Date) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };

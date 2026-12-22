@@ -1,0 +1,31 @@
+'use client';
+import { useState } from 'react';
+import { Ctx, Error_, leer, useAccion } from '@/componentes/ui';
+import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
+
+const n = (v: number, u: string) => `${Number(v).toLocaleString('es-CL', { maximumFractionDigits: 1 })} ${u === 'unidad' ? 'unid.' : u}`;
+
+export default function Inventario({ local, rol }: Ctx) {
+  const { datos, error, recargar } = useDatos(() => rpc<Fila[]>('inventario', { p_local: local }), [local], 15000);
+  const [mov, setMov] = useState<Fila | null>(null);
+  const a = useAccion(); const admin = rol === 'admin';
+  return <><Error_ t={error} />{a.aviso}
+    <div className="caja tabla"><table><thead><tr><th>Insumo</th><th className="num">Stock</th><th className="num">Mínimo</th><th className="num">Usado esta noche</th><th>Estado</th>{admin && <th />}</tr></thead><tbody>
+      {datos?.map((i) => <tr key={i.id}><td>{i.nombre}</td><td className="num">{n(i.stock, i.unidad)}</td><td className="num">{n(i.minimo, i.unidad)}</td><td className="num">{n(i.usado, i.unidad)}</td>
+        <td><span className={`eti ${i.stock < i.minimo ? 'mal' : 'ok'}`}>{i.stock < i.minimo ? 'Bajo mínimo' : 'OK'}</span></td>
+        {admin && <td><button className="b chico" onClick={() => setMov(i)}>Registrar movimiento</button></td>}</tr>)}
+    </tbody></table></div>
+    {mov && <form key={mov.id} className="caja form" onSubmit={(e) => { e.preventDefault(); const f = leer(e.currentTarget); a.correr(async () => {
+      const c = Number(f.cantidad); const stock = await rpc<number>('mover_insumo', { p_insumo: mov.id, p_motivo: f.motivo, p_delta: f.motivo === 'merma' ? -Math.abs(c) : c, p_nota: f.nota });
+      await recargar(); setMov(null); return `${mov.nombre}: stock ${n(stock, mov.unidad)}.`; }); }}>
+      <h3>{mov.nombre}</h3>
+      <label>Motivo<select name="motivo"><option value="compra">Compra (suma)</option><option value="merma">Merma (resta)</option><option value="ajuste">Ajuste por conteo (+ o −)</option></select></label>
+      <label>Cantidad en {mov.unidad}<input name="cantidad" type="number" step="any" required autoFocus /></label>
+      <label>Nota<input name="nota" maxLength={120} /></label>
+      <div className="fila"><button className="b p" disabled={a.ocupado}>Guardar</button><button type="button" className="b" onClick={() => setMov(null)}>Cancelar</button></div>
+    </form>}
+    {admin && <form className="caja form" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, f = leer(form); a.correr(async () => { await ok(sb.from('insumos').insert({ local_id: local, nombre: f.nombre, unidad: f.unidad, minimo: Number(f.minimo) }).select()); form.reset(); await recargar(); return 'Insumo creado. Registra una compra para cargar su stock.'; }); }}>
+      <label>Nuevo insumo<input name="nombre" required maxLength={60} /></label><label>Unidad<select name="unidad"><option>ml</option><option>g</option><option>unidad</option></select></label><label>Stock mínimo<input name="minimo" type="number" min={0} defaultValue={0} required /></label><button className="b" disabled={a.ocupado}>Agregar insumo</button>
+    </form>}
+    <p className="suave">El stock se descuenta solo al entregar cada pedido, según la receta del producto en Carta.</p></>;
+}
