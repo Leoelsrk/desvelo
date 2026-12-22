@@ -32,14 +32,19 @@ let pg: PGlite;
 const tipos = new Map<string, { args: Record<string, string>; escribe: boolean }>();
 
 export async function encender(avance: (t: string, p: number) => void) {
-  const pesos = { 'pglite.wasm': 9.5, 'pglite.data': 6.4, 'initdb.wasm': 0.3 }, total = 16.2; let van = 0;
+  const pesos = { 'pglite.wasm': 9.5, 'postgres.json': 2.3, 'initdb.wasm': 0.3, 'plpgsql.wasm': 0.2, 'dict_snowball.wasm': 0.6 }, total = 12.9; let van = 0;
   const bajar = async (f: keyof typeof pesos) => {
     const r = await fetch(f); if (!r.ok || !r.body) throw new Error(`No se pudo descargar ${f}`);
     const partes: BlobPart[] = [], l = r.body.getReader();
     for (;;) { const { done, value } = await l.read(); if (done) break; partes.push(value); van += value.length / 1e6; avance('Descargando la demo', Math.min(0.75, (van / total) * 0.75)); }
     return new Blob(partes);
   };
-  const [w, fsBundle, i] = await Promise.all([bajar('pglite.wasm'), bajar('pglite.data'), bajar('initdb.wasm')]);
+  const [w, i, j, ...mods] = await Promise.all([bajar('pglite.wasm'), bajar('initdb.wasm'), bajar('postgres.json'), bajar('plpgsql.wasm'), bajar('dict_snowball.wasm')]);
+  // Rearma el paquete de archivos de PostgreSQL: cada parte en su posición y lo que no se usa, en blanco.
+  const a: { largo: number; textos: [number, string][]; modulos: [number, string][]; tablas: [number, string][] } = JSON.parse(await j.text()), paquete = new Uint8Array(a.largo), letras = new TextEncoder();
+  for (const [n, t] of a.textos) paquete.set(letras.encode(t), n); for (const [n, t] of a.tablas) paquete.set(Uint8Array.from(atob(t), (c) => c.charCodeAt(0)), n);
+  for (const [n, f] of a.modulos) paquete.set(new Uint8Array(await mods[f.startsWith('plpgsql') ? 0 : 1].arrayBuffer()), n);
+  const fsBundle = new Blob([paquete]);
   avance('Preparando la base de datos', 0.8);
   const [pgliteWasmModule, initdbWasmModule] = await Promise.all([w, i].map(async (b) => WebAssembly.compile(await b.arrayBuffer())));
   pg = await PGlite.create({ pgliteWasmModule, initdbWasmModule, fsBundle });

@@ -45,7 +45,17 @@ await build({ entryPoints: [join(aqui, 'src/inicio.tsx')], outfile: join(sal, 'd
   define: { ...Object.fromEntries(Object.entries(env).map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)])), __DEV__: 'false' }, plugins: [puente] });
 
 const pg = join(dirname(req.resolve('@electric-sql/pglite')));
-for (const f of ['pglite.wasm', 'initdb.wasm', 'pglite.data']) cpSync(join(pg, f), join(sal, f));
+for (const f of ['pglite.wasm', 'initdb.wasm']) cpSync(join(pg, f), join(sal, f));
+// PostgreSQL trae sus archivos en un solo paquete. Aquí va solo lo que la demo usa: los textos en postgres.json, los dos módulos como .wasm, y las tablas de Unicode y la zona horaria de Chile en base64.
+const paquete = readFileSync(join(pg, 'pglite.data')), archivos = { largo: paquete.length, textos: [], modulos: [], tablas: [] };
+for (const [, n, a, b] of readFileSync(join(pg, 'pglite.js'), 'utf8').matchAll(/filename:\s*"([^"]+)",\s*start:\s*([\d.e]+),\s*end:\s*([\d.e]+)/g)) {
+  const x = paquete.subarray(+a, +b), nombre = n.split('/').pop();
+  if (/\/(plpgsql|dict_snowball)\.so$/.test(n)) { const f = nombre.replace('.so', '.wasm'); writeFileSync(join(sal, f), x); archivos.modulos.push([+a, f]); }
+  else if (/timezone\/(America\/Santiago|UTC|GMT)$|\/ucadata\.icu$/.test(n)) archivos.tablas.push([+a, x.toString('base64')]);
+  else if (n.startsWith('/pglite/share/') && !n.includes('/timezone/')) archivos.textos.push([+a, x.toString('utf8')]);
+}
+if (archivos.modulos.length !== 2 || archivos.tablas.length !== 4 || archivos.textos.length < 50) throw new Error('Cambió el paquete de PGlite: revisa esta parte.');
+writeFileSync(join(sal, 'postgres.json'), JSON.stringify(archivos));
 const letra = (m, f) => cpSync(join(raiz, 'node_modules', m, 'files', f), join(sal, f));
 for (const p of [400, 600, 700]) letra('@fontsource/inter', `inter-latin-${p}-normal.woff2`);
 letra('@fontsource/space-grotesk', 'space-grotesk-latin-700-normal.woff2');
