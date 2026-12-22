@@ -1,0 +1,25 @@
+{
+  "name": "desvelo",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "pg": "^8.23.1",
+    "supabase": "^3.7.0"
+  },
+  "type": "module",
+  "scripts": {
+    "db:iniciar": "supabase start",
+    "db:detener": "supabase stop",
+    "env": "node scripts/preparar-env.mjs",
+    "sembrar": "node --env-file=.env scripts/sembrar.mjs",
+    "db:reiniciar": "supabase db reset && npm run sembrar",
+    "app": "npm run start --workspace apps/movil",
+    "app:web": "npm run web --workspace apps/movil",
+    "portal": "npm run dev --workspace apps/portal",
+    "pruebas": "node --env-file=.env --test pruebas/*.test.mjs"
+  }
+}
