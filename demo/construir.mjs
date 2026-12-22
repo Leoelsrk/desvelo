@@ -1,0 +1,54 @@
+// Arma la demo de un solo enlace en demo/dist: las pantallas reales de la app y del portal, con la base corriendo en el navegador.
+//   npm run demo:construir
+import { build } from 'esbuild';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+const raiz = resolve(import.meta.dirname, '..'), aqui = join(raiz, 'demo'), sal = join(aqui, 'dist'), req = createRequire(join(raiz, 'package.json'));
+rmSync(sal, { recursive: true, force: true }); mkdirSync(sal, { recursive: true });
+
+// Las migraciones se usan tal cual, salvo lo que PostgreSQL en el navegador no trae. Si una de estas piezas cambia, la construcción falla.
+const cambios = [
+  [/^create extension [^;]+;$/gm, '', 4],
+  [/exclude using gist \(local_id extensions\.gist_uuid_ops with =, /, 'exclude using gist (', 1], // la demo tiene un solo local
+];
+let sql = readdirSync(join(raiz, 'supabase/migrations')).sort().map((f) => readFileSync(join(raiz, 'supabase/migrations', f), 'utf8')).join('\n');
+for (const [de, a, veces] of cambios) { const n = (sql.match(de) ?? []).length; if (n !== veces) throw new Error(`Se esperaban ${veces} apariciones de ${de} y hay ${n}`); sql = sql.replace(de, a); }
+
+// El portal vive en su propio espacio de estilos, y sus medidas de pantalla pasan a ser las de su panel.
+const css = readFileSync(join(raiz, 'apps/portal/app/globals.css'), 'utf8')
+  .replace(/^:root\{/m, ':host{').replace(/^body\{/m, '.cuerpo{').replace(/@media print\{.*\}\n?$/m, '')
+  .replace(/@media\(max-width:820px\)/g, '@container(max-width:820px)').replace(/min-height:100dvh/g, 'min-height:var(--alto)').replace(/height:100dvh/g, 'height:var(--alto)').replace(/62dvh/g, 'calc(var(--alto)*.62)');
+
+const s = (f) => join(aqui, 'src/sustitutos', f);
+const nombres = {
+  'react-native': req.resolve('react-native-web').replace(/dist[\\/]cjs[\\/]index\.js$/, 'dist/index.js'),
+  '@supabase/supabase-js': join(aqui, 'src/cliente.ts'), pg: s('pg.ts'), 'expo-router': s('rutas.tsx'), '@/componentes/Escaner': s('escaner.tsx'),
+  'react-native-qrcode-svg': s('qr.tsx'), 'react-native-svg': s('svg.tsx'), 'react-native-safe-area-context': s('area.tsx'),
+  ...Object.fromEntries(['expo-font', 'expo-status-bar', 'expo-image-picker', 'expo-image-manipulator', '@expo-google-fonts/inter', '@expo-google-fonts/space-grotesk', '@react-native-async-storage/async-storage'].map((m) => [m, s('varios.ts')])),
+};
+const puente = { name: 'puente', setup(b) {
+  b.onResolve({ filter: /^virtual:/ }, (a) => ({ path: a.path, namespace: 'v' }));
+  b.onResolve({ filter: /^(node:.*|fs|fs\/promises|path|module|url|crypto|util|ws)$/ }, (a) => ({ path: a.path, namespace: 'nada' })); // solo existen en Node
+  b.onLoad({ filter: /.*/, namespace: 'nada' }, () => ({ contents: 'module.exports = {}' }));
+  b.onLoad({ filter: /.*/, namespace: 'v' }, (a) => ({ contents: a.path === 'virtual:sql' ? sql : css, loader: 'text' }));
+  b.onResolve({ filter: /.*/ }, (a) => {
+    if (nombres[a.path]) return { path: nombres[a.path] };
+    if (!a.path.startsWith('@/')) return;
+    const app = a.importer.includes(join('apps', 'movil')) ? 'apps/movil/src' : 'apps/portal';
+    return b.resolve('./' + a.path.slice(2), { resolveDir: join(raiz, app), kind: a.kind });
+  });
+} };
+const env = { EXPO_PUBLIC_PAGO_SIMULADO: 'si', EXPO_PUBLIC_SUPABASE_URL: 'movil', EXPO_PUBLIC_SUPABASE_KEY: '-', NEXT_PUBLIC_SUPABASE_URL: 'portal', NEXT_PUBLIC_SUPABASE_KEY: '-', NEXT_PUBLIC_APP_URL: 'https://desvelo.example', SUPABASE_URL: 'http://localhost', SUPABASE_SECRET_KEY: '-', SUPABASE_DB_URL: '-', NODE_ENV: 'production' };
+await build({ entryPoints: [join(aqui, 'src/inicio.tsx')], outfile: join(sal, 'demo.js'), bundle: true, format: 'esm', target: 'es2022', jsx: 'automatic', minify: true, legalComments: 'none', logLevel: 'warning',
+  resolveExtensions: ['.web.tsx', '.web.ts', '.web.js', '.tsx', '.ts', '.mjs', '.js', '.json'], mainFields: ['browser', 'module', 'main'], conditions: ['browser'],
+  define: { ...Object.fromEntries(Object.entries(env).map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)])), __DEV__: 'false' }, plugins: [puente] });
+
+const pg = join(dirname(req.resolve('@electric-sql/pglite')));
+for (const f of ['pglite.wasm', 'initdb.wasm', 'pglite.data']) cpSync(join(pg, f), join(sal, f));
+const letra = (m, f) => cpSync(join(raiz, 'node_modules', m, 'files', f), join(sal, f));
+for (const p of [400, 600, 700]) letra('@fontsource/inter', `inter-latin-${p}-normal.woff2`);
+letra('@fontsource/space-grotesk', 'space-grotesk-latin-700-normal.woff2');
+letra('@fontsource-variable/inter', 'inter-latin-wght-normal.woff2'); letra('@fontsource-variable/space-grotesk', 'space-grotesk-latin-wght-normal.woff2');
+writeFileSync(join(sal, 'index.html'), readFileSync(join(aqui, 'index.html')));
+console.log('Demo lista en demo/dist');

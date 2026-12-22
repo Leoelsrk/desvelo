@@ -10,6 +10,10 @@ Conocer gente dentro de la discoteca, esta noche. El monorepo tiene la app del a
 | `packages/comun` | Tipos, opciones del perfil, rompehielos y formatos compartidos |
 | `pruebas` | Pruebas de reglas (`noche.test.mjs`) y noche completa en navegador (`recorrido.mjs`) |
 
+## Demo de un solo enlace
+
+`npm run demo:construir` arma `demo/dist`: una página con las pantallas reales de la app y del portal, y la base de datos (las mismas migraciones y datos de prueba) corriendo dentro del navegador. No necesita servidor ni cuentas. Simula la cámara, el código por SMS y a las otras personas, y todo se borra al recargar. Con Playwright disponible, `node demo/probar.mjs` la recorre completa.
+
 ## Ponerlo en marcha
 
 Necesitas Node 22 o superior y Docker encendido.
