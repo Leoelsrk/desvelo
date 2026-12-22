@@ -1,25 +1,23 @@
 {
   "expo": {
-    "name": "movil",
-    "slug": "movil",
+    "name": "Desvelo",
+    "slug": "desvelo",
+    "scheme": "desvelo",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "ios": {
-      "supportsTablet": true
-    },
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0E0B16",
+    "ios": { "supportsTablet": false, "bundleIdentifier": "cl.desvelo.app", "infoPlist": { "ITSAppUsesNonExemptEncryption": false } },
     "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
+      "package": "cl.desvelo.app",
+      "adaptiveIcon": { "backgroundColor": "#0E0B16", "foregroundImage": "./assets/android-icon-foreground.png", "monochromeImage": "./assets/android-icon-monochrome.png" }
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    }
+    "web": { "favicon": "./assets/favicon.png", "bundler": "metro", "output": "single" },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      ["expo-image-picker", { "photosPermission": "Desvelo usa tus fotos para que agregues hasta 4 a tu galería.", "cameraPermission": false, "microphonePermission": false }]
+    ]
   }
 }

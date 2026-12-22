@@ -1,0 +1,78 @@
+# Desvelo
+
+Conocer gente dentro de la discoteca, esta noche. El monorepo tiene la app del asistente, el portal web del local y la base de datos con todas las reglas.
+
+| Carpeta | Qué es |
+|---|---|
+| `apps/movil` | App del asistente (Expo / React Native, iOS y Android; también exporta a web) |
+| `apps/portal` | Portal del local (Next.js): administración, recepción, barra, seguridad y espejo |
+| `supabase/migrations` | Tablas, permisos y reglas del negocio (Postgres) |
+| `packages/comun` | Tipos, opciones del perfil, rompehielos y formatos compartidos |
+| `pruebas` | Pruebas de reglas (`noche.test.mjs`) y noche completa en navegador (`recorrido.mjs`) |
+
+## Ponerlo en marcha
+
+Necesitas Node 22 o superior y Docker encendido.
+
+```bash
+npm install
+npm run db:iniciar     # base de datos, cuentas y almacenamiento locales
+npm run env            # escribe los archivos .env con las claves locales
+npm run sembrar        # Club Demo con carta, inventario, noche abierta y asistentes
+npm run portal         # http://localhost:3000
+npm run app            # abre Expo; con la tecla w se ve en el navegador
+```
+
+`npm run db:reiniciar` borra la base **local** y vuelve a cargar los datos de demostración.
+
+Para probar en un teléfono de la misma red, cambia `127.0.0.1` por la IP de tu computador en `apps/movil/.env`. La cámara del portal necesita `https` o `localhost`.
+
+### Cuentas de demostración
+
+Portal, todas con la clave `desvelo-demo-2026`:
+
+| Correo | Perfil |
+|---|---|
+| `admin@clubdemo.test` | Administrador general |
+| `recepcion@clubdemo.test` | Recepción |
+| `barra@clubdemo.test` | Barra |
+| `seguridad@clubdemo.test` | Seguridad |
+| `espejo@clubdemo.test` | Tótem del espejo |
+
+App: teléfono `9 0000 0001`, código `123456`. Estas cuentas existen solo en local.
+
+## Cómo funciona una noche
+
+1. **Entrada.** La persona compra o recibe su entrada. El QR cambia cada 30 segundos. Recepción lo escanea, revisa la cédula y confirma: ahí se activa el modo noche y llegan los likes de ingreso.
+2. **Espejo.** El tótem escanea el QR, pide consentimiento y toma la foto. Al publicarla queda como foto principal y suma 5 likes, una sola vez por noche. No se puede subir desde el teléfono.
+3. **Match.** Solo se ven personas que están adentro. El like es privado; si es mutuo se abre el chat.
+4. **Barra.** El pedido se paga en la app y pasa por la cola. Cuando está listo aparece el QR de retiro, de un solo uso. Al escanearlo se entrega, se descuenta el inventario y se asignan los likes.
+5. **Cierre.** Vencen los likes y se borran las fotos del espejo, salvo que haya una denuncia abierta.
+
+Los likes se ganan por pedido retirado, nunca por cantidad ni por alcohol. El local configura los valores y el tope.
+
+## Comprobar
+
+```bash
+npm run pruebas        # reglas de negocio y permisos contra la base local
+```
+
+La noche completa en navegador usa Playwright, que no está entre las dependencias, y cierra la noche de demostración. Reinicia los datos antes de repetirla:
+
+```bash
+npm run db:reiniciar
+npm run build --workspace apps/portal && npm run start --workspace apps/portal   # terminal 1
+npm run app:exportar && npm run app:servir                                      # terminal 2
+npm run recorrido                                                               # terminal 3
+```
+
+## Antes de usarlo en un local real
+
+- **Pago.** Hoy es simulado y solo funciona donde `privado.config` tiene `pagos_simulados = 'si'`; por defecto está apagado. Falta conectar Webpay o Mercado Pago: el servidor debe llamar a `confirmar_pago` al recibir la confirmación, y el inicio del pago va en `apps/movil/src/lib/pago.ts`.
+- **Boleta electrónica (SII).** Solo existe el campo para guardar el folio.
+- **SMS.** Falta un proveedor real para el código de ingreso.
+- **Notificaciones push.** Los avisos solo se ven con la app abierta.
+- **Fotos de galería.** Las aprueba una persona en Moderación; no hay filtro automático.
+- **Tarea programada.** `/api/tareas` cierra noches vencidas y borra fotos. `apps/portal/vercel.json` la llama cada 15 minutos; el plan de alojamiento debe permitirlo. Requiere `CRON_SECRET`.
+- **Teléfonos físicos.** Falta probar en iPhone y Android, y poner ícono y pantalla de inicio propios.
+- **Revisión legal** de datos personales, publicidad de alcohol, promociones y condiciones de venta.

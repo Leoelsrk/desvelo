@@ -27,10 +27,10 @@ main{flex:1;min-width:0;padding:28px;display:flex;flex-direction:column;gap:20px
 th{font-size:12px;color:var(--suave);font-weight:700}tr:last-child td{border-bottom:0}.num{text-align:right;font-variant-numeric:tabular-nums}
 .b{min-height:42px;border-radius:10px;border:1px solid var(--linea2);background:#fff;font-weight:700;padding:0 14px}
 .b.p{background:var(--morado);border-color:var(--morado);color:#fff}.b.rojo{color:#9A3412;border-color:#F7C9B8}.b.chico{min-height:34px;padding:0 10px;font-size:13px}
-label{display:grid;gap:4px;font-size:12px;color:var(--suave);font-weight:600}
+label{display:grid;min-width:0;gap:4px;font-size:12px;color:var(--suave);font-weight:600}
 label.lin{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--tinta);min-height:42px;font-weight:500}label.lin input{width:18px;height:18px;min-height:0}
-input,select,textarea{min-height:42px;border:1px solid var(--linea2);border-radius:10px;padding:8px 10px;background:#fff;color:var(--tinta);font-size:14px;font-weight:400;width:100%}
-.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}
+input,select,textarea{min-width:0;min-height:42px;border:1px solid var(--linea2);border-radius:10px;padding:8px 10px;background:#fff;color:var(--tinta);font-size:14px;font-weight:400;width:100%}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;align-items:end}
 .aviso{border-radius:12px;padding:12px;font-weight:600;background:#DDF5EA;color:#14532D}.aviso.mal{background:#FFF1EC;color:#9A3412}.aviso.info{background:#F3F0FB;color:#3D3652;font-weight:500}
 .cola{display:grid;grid-template-columns:repeat(3,minmax(220px,1fr));gap:12px;overflow-x:auto}
 .col{background:#EFEBF7;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;min-height:240px}

@@ -152,6 +152,7 @@ test('galería: máximo 4 y no se ve hasta que la aprueban', async () => {
 
 test('datos sensibles: exigen consentimiento, filtran en ambos sentidos y se borran', async () => {
   await falla(rpc(S.caro, 'guardar_sensibles', { p_situacion: 'Soltero/a', p_genero: 'Mujer', p_mostrar: 'Mujeres', p_acepto: false }), /consentimiento/);
+  assert.match(await rpc(S.caro, 'texto_consentimiento', { p_tipo: 'sensibles' }), /datos sensibles/);
   await rpc(S.caro, 'guardar_sensibles', { p_situacion: 'Soltero/a', p_genero: 'Mujer', p_mostrar: 'Mujeres', p_acepto: true });
   assert.equal((await rpc(S.caro, 'explorar')).length, 0);
   assert.ok(!(await rpc(S.ana, 'explorar')).some((c) => c.user_id === id.caro));

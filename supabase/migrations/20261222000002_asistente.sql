@@ -182,7 +182,7 @@ $$;
 
 -- ───────────── Perfil ─────────────
 create function public.texto_consentimiento(p_tipo text) returns text
-language sql immutable set search_path = '' as $$ select privado.texto_consentimiento(p_tipo) $$;
+language sql immutable security definer set search_path = '' as $$ select privado.texto_consentimiento(p_tipo) $$;
 
 create function public.guardar_perfil(p jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
