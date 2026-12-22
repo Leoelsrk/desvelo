@@ -15,12 +15,12 @@ export default function Resumen({ local }: Ctx) {
   return <>
     <p className="suave">{d.n.nombre}{d.n.cerrada_en ? ' · cerrada' : ''}</p>
     <div className="rejilla">
-      <Dato t="Personas adentro" v={`${r.ingresados} / ${r.aforo}`} />
-      <Dato t="Ventas en barra" v={clp(r.ventas_barra)} />
+      <Dato t="Personas adentro" v={`${r.ingresados} / ${r.aforo}`} n={r.sin_app ? `${r.con_app} con la app, ${r.sin_app} sin la app` : undefined} />
+      <Dato t="Ventas en barra" v={clp(r.ventas_barra)} n={r.barra_manual ? `${clp(r.barra_manual)} en venta manual` : undefined} />
       <Dato t="Ventas de entradas" v={clp(r.ventas_entradas)} />
       <Dato t="Pedidos entregados" v={r.pedidos} n={r.espera_min === null ? undefined : `${String(r.espera_min).replace('.', ',')} min de espera promedio`} />
       <Dato t="Matches" v={r.matches} n={`${r.likes} likes enviados`} />
-      <Dato t="Fotos del espejo" v={r.con_espejo} n={r.ingresados ? `${Math.round(100 * r.con_espejo / r.ingresados)}% de quienes entraron` : undefined} />
+      <Dato t="Fotos del espejo" v={r.con_espejo} n={r.con_app ? `${Math.round(100 * r.con_espejo / r.con_app)}% de quienes usan la app` : undefined} />
       {atender > 0 && <Dato alerta t="Por atender" v={atender} n={`${r.ayudas} de ayuda · ${r.denuncias} denuncias · ${r.fotos_pendientes} fotos`} />}
     </div>
     <div className="caja tabla"><h3 style={{ marginBottom: 8 }}>Lo más vendido</h3>{r.top.length ? <table><thead><tr><th>Producto</th><th className="num">Unidades</th><th className="num">Venta</th></tr></thead><tbody>{r.top.map((t: Fila) => <tr key={t.nombre}><td>{t.nombre}</td><td className="num">{t.unidades}</td><td className="num">{clp(t.venta)}</td></tr>)}</tbody></table> : <p className="suave">Aparece con el primer pedido entregado.</p>}</div>

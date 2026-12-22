@@ -3,6 +3,7 @@ import { hace } from 'comun';
 import { useEffect, useState } from 'react';
 import Escaner from '@/componentes/Escaner';
 import { Ctx, Error_, useAccion } from '@/componentes/ui';
+import VentaManual from '@/componentes/VentaManual';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
 const COLS = [['pagado', 'Nuevos', 'Empezar a preparar'], ['preparando', 'Preparando', 'Marcar listo y avisar'], ['listo', 'Listos para retirar', '']];
@@ -15,6 +16,7 @@ export default function Barra({ local }: Ctx) {
   const prod = useDatos(() => ok(sb.from('productos').select('id,nombre,pausado').eq('local_id', local).eq('activo', true).order('nombre')), [local], 20000);
   const [estacion, setEstacion] = useState('');
   const [camara, setCamara] = useState(false);
+  const [manual, setManual] = useState(false);
   const [rech, setRech] = useState<Fila | null>(null);
   const a = useAccion();
   const { recargar } = cola;
@@ -34,9 +36,11 @@ export default function Barra({ local }: Ctx) {
         <label style={{ width: 170 }}>Estación<select value={estacion} onChange={(e) => setEstacion(e.target.value)}><option value="">Todas</option>{(est.datos ?? []).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
         {(d?.bajo_minimo ?? []).map((n: string) => <span key={n} className="eti mal">{n} bajo el mínimo</span>)}
       </div>
-      <button className="b p" onClick={() => setCamara(!camara)}>{camara ? 'Cerrar lector' : 'Escanear y entregar'}</button>
+      <div className="fila"><button className="b" disabled={!d?.noche && !manual} onClick={() => setManual(!manual)}>{manual ? 'Cerrar venta manual' : 'Venta manual'}</button>
+        <button className="b p" onClick={() => setCamara(!camara)}>{camara ? 'Cerrar lector' : 'Escanear y entregar'}</button></div>
     </div>
     {a.aviso}
+    {manual && <VentaManual local={local} alVender={recargar} />}
     {camara && <div className="oscuro"><h2>Entregar pedido</h2><Escaner activo texto="Apunta al QR de retiro. El escaneo confirma a la persona, entrega, da los likes y descuenta el inventario."
       onCodigo={(qr) => a.correr(async () => { const r = await rpc('barra_entregar', { p_qr: qr }); recargar(); return `Entrega a ${r.cliente ?? 'la persona'}: ${lista(r.items)}. Pedido #${r.codigo}, sumó ${r.likes} likes.`; })} /></div>}
     {rech && <div className="caja pila" role="dialog" aria-label="Rechazar pedido">

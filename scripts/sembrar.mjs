@@ -18,6 +18,9 @@ await q(`insert into zonas (local_id, nombre) select $1, unnest(array['Barra 1',
 const [{ id: noche }] = await q(`insert into noches (local_id, nombre, abre, cierra, precio_entrada) values ($1,'Viernes de lanzamiento', now() - interval '1 hour', now() + interval '12 hours', 8000) returning id`, [local]);
 await q(`insert into noches (local_id, nombre, abre, cierra, precio_entrada) values ($1,'Noche de cumbia', now() + interval '7 days', now() + interval '7 days 5 hours', 6000)`, [local]);
 
+// Dos noches inventadas sin la app, para que Resultados tenga con qué comparar.
+await q(`insert into noches_base (local_id, nombre, fecha, asistentes, ventas_barra) values ($1,'Viernes sin la app (ejemplo)', current_date - 14, 310, 2480000), ($1,'Viernes sin la app 2 (ejemplo)', current_date - 21, 280, 2184000)`, [local]);
+
 const crear = async (datos) => { const { data, error } = await sb.auth.admin.createUser(datos); if (error) throw error; return data.user.id; };
 const CLAVE = 'desvelo-demo-2026';
 for (const [correo, nombre, rol] of [['admin', 'Administración', 'admin'], ['recepcion', 'Recepción', 'recepcion'], ['barra', 'Barra', 'barra'], ['seguridad', 'Seguridad', 'seguridad'], ['espejo', 'Tótem espejo', 'totem']]) {

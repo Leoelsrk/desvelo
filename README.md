@@ -55,6 +55,8 @@ App: teléfono `9 0000 0001`, código `123456`. Estas cuentas existen solo en lo
 
 Los likes se ganan por pedido retirado, nunca por cantidad ni por alcohol. El local configura los valores y el tope.
 
+Para medir si funciona, el portal cuenta a quienes entran sin la app (Puerta), anota ventas de barra fuera de la app (Pedidos en barra → Venta manual), y muestra la **Caja de la noche** y los **Resultados** frente a noches sin la app. La guía para el día está en [docs/NOCHE_DE_PRUEBA.md](docs/NOCHE_DE_PRUEBA.md).
+
 ## Acceso por QR, sin descargar la app
 
 La app también corre en el navegador del teléfono. Cada local tiene un código público y corto; en el portal, **QR de acceso** genera el afiche para imprimir. Al escanearlo se abre `<app>/l/<código>` con las noches de ese local, y de ahí la persona sigue con su teléfono y su entrada.

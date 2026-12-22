@@ -289,6 +289,62 @@ test('portal: cada rol solo lo suyo, y otro local no ve nada', async () => {
   assert.equal(r.ingresados, 5); assert.equal(r.matches, 2);
 });
 
+test('puerta: las personas sin la app cuentan para el aforo', async () => {
+  await falla(rpc(S.barra, 'puerta_sin_app', { p_local: id.local }), /rol/);
+  await falla(rpc(S.ajeno, 'puerta_sin_app', { p_local: id.local }), /rol/);
+  await falla(rpc(S.recepcion, 'puerta_sin_app', { p_local: id.local, p_corregir: true }), /descontar/);
+  await falla(rpc(S.recepcion, 'puerta_sin_app', { p_local: id.local }), /aforo/);
+  await q(`update locales set aforo = 7 where id = $1`, [id.local]);
+  const r = await Promise.allSettled([1, 2, 3, 4].map(() => rpc(S.recepcion, 'puerta_sin_app', { p_local: id.local })));
+  assert.equal(r.filter((x) => x.status === 'fulfilled').length, 2, 'tocar a la vez no pasa el aforo');
+  assert.equal(await rpc(S.recepcion, 'puerta_sin_app', { p_local: id.local, p_corregir: true }), 1);
+  const e = await rpc(S.recepcion, 'puerta_estado', { p_local: id.local }); assert.equal(e.ingresados, 6); assert.equal(e.sin_app, 1);
+  assert.ok((await S.recepcion.from('conteo_puerta').select('*')).error, 'el conteo no se toca directo');
+});
+
+test('venta manual: cobra una vez, descuenta inventario, no da likes y se puede anular', async () => {
+  const stock = async () => Number((await uno(`select stock from insumos where id=$1`, [id.pisco])).stock);
+  const antes = await stock(), clave = randomUUID(), v = { p_local: id.local, p_items: [{ producto_id: id.sour, cantidad: 2 }], p_medio: 'efectivo', p_clave: clave };
+  await falla(rpc(S.recepcion, 'venta_manual', v), /rol/); await falla(rpc(S.ajeno, 'venta_manual', v), /rol/); await falla(rpc(S.ana, 'venta_manual', v), /rol/);
+  await falla(rpc(S.barra, 'venta_manual', { ...v, p_medio: 'cheque' }), /cómo pagó/);
+  await falla(rpc(S.barra, 'venta_manual', { ...v, p_items: [{ producto_id: id.sour, cantidad: -1 }] }), /entre 1 y 10/);
+  const movs = (await uno(`select count(*)::int n from likes_movimientos where noche_id=$1`, [id.noche])).n;
+  const r = await Promise.all([rpc(S.barra, 'venta_manual', v), rpc(S.barra, 'venta_manual', v)]);
+  assert.equal(r[0].pedido_id, r[1].pedido_id, 'repetir el envío no cobra dos veces'); assert.equal(r[0].total, 11000);
+  assert.equal(await stock(), antes - 180);
+  assert.equal((await uno(`select count(*)::int n from likes_movimientos where noche_id=$1`, [id.noche])).n, movs);
+  const otra = await rpc(S.barra, 'venta_manual', { ...v, p_items: [{ producto_id: id.agua, cantidad: 1 }], p_medio: 'tarjeta', p_clave: randomUUID() });
+  assert.equal((await rpc(S.barra, 'barra_manual', { p_local: id.local })).ventas.length, 2);
+  await falla(rpc(S.ajeno, 'anular_venta_manual', { p_pedido: r[0].pedido_id }), /rol/);
+  await q(`update pedidos set creado = now() - interval '11 minutes' where id = $1`, [r[0].pedido_id]);
+  await falla(rpc(S.barra, 'anular_venta_manual', { p_pedido: r[0].pedido_id }), /10 minutos/);
+  await rpc(S.admin, 'anular_venta_manual', { p_pedido: r[0].pedido_id });
+  await falla(rpc(S.admin, 'anular_venta_manual', { p_pedido: r[0].pedido_id }), /ya está anulada/);
+  assert.equal(await stock(), antes); assert.ok(otra.codigo > r[0].codigo);
+});
+
+test('resultados y caja: cuadran con los pagos y solo los ve administración', async () => {
+  await falla(rpc(S.barra, 'caja_noche', { p_noche: id.noche }), /rol/); await falla(rpc(S.ajeno, 'resultados', { p_local: id.local }), /rol/);
+  await falla(rpc(S.barra, 'guardar_otra_caja', { p_noche: id.noche, p_monto: 1 }), /rol/);
+  await rpc(S.admin, 'guardar_otra_caja', { p_noche: id.noche, p_monto: 50000 });
+  const { noches: [n] } = await rpc(S.admin, 'resultados', { p_local: id.local });
+  assert.equal(n.con_app, 5); assert.equal(n.ingresados, 6); assert.ok(n.con_match >= 2 && n.con_match <= 5); assert.equal(n.barra_manual, 1500);
+  assert.equal(n.barra_total, n.barra_app + 1500 + 50000);
+  const c = await rpc(S.admin, 'caja_noche', { p_noche: id.noche }), suma = (k) => c.medios.reduce((s, m) => s + m[k], 0);
+  const real = await uno(`select coalesce(sum(g.monto) filter (where g.estado='pagado'),0)::int neto, sum(g.monto)::int cobrado from pagos g where g.local_id=$1 and g.estado<>'pendiente'`, [id.local]);
+  assert.equal(suma('neto'), real.neto); assert.equal(suma('cobrado'), real.cobrado); assert.equal(suma('cobrado'), suma('neto') + suma('reembolsado') + suma('por_reembolsar'));
+  assert.equal(c.medios.find((m) => m.medio === 'efectivo').neto, 0); assert.equal(c.movimientos.reduce((s, m) => s + m.monto, 0), real.cobrado);
+  const base = { local_id: id.local, nombre: 'Sin app', fecha: '2026-12-01', asistentes: 100, ventas_barra: 900000 };
+  assert.ok((await S.barra.from('noches_base').insert(base)).error); assert.equal((await S.admin.from('noches_base').insert(base)).error, null);
+  assert.equal((await S.ajeno.from('noches_base').select('*')).data.length, 0);
+  // Vuelven: ana entra a otra noche del mismo local 7 días después.
+  const vieja = (await uno(`insert into noches (local_id,nombre,abre,cierra,cerrada_en) values ($1,'Anterior',now()-interval '8 days',now()-interval '8 days'+interval '5 hours',now()-interval '7 days') returning id`, [id.local])).id;
+  await q(`insert into entradas (noche_id,user_id,estado,ingreso_en) values ($1,$2,'usada',now()-interval '8 days')`, [vieja, id.ana]);
+  const ant = (await rpc(S.admin, 'resultados', { p_local: id.local })).noches.find((x) => x.id === vieja);
+  assert.equal(ant.volvieron, 1); assert.equal(ant.retorno_final, false);
+  await q(`delete from noches where id=$1`, [vieja]);
+});
+
 test('cierre: se apaga todo, se reembolsa lo pendiente y las fotos quedan por borrar', async () => {
   const ruta = (await uno(`select ruta from fotos where user_id=$1 and tipo='espejo' and retirada_en is null`, [id.ana])).ruta;
   await falla(rpc(S.barra, 'cerrar_noche', { p_noche: id.noche }), /rol/);

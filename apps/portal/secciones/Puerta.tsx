@@ -40,7 +40,10 @@ export default function Puerta({ local }: Ctx) {
         {a.aviso}
       </div>
       {d?.noche && <div className="crece pila">
-        <Dato t="Personas adentro" v={`${d.ingresados} de ${d.aforo}`} n={`${d.por_llegar} con entrada por llegar`} alerta={d.ingresados >= d.aforo} />
+        <Dato t="Personas adentro" v={`${d.ingresados} de ${d.aforo}`} n={`${d.ingresados - d.sin_app} con la app, ${d.sin_app} sin la app · ${d.por_llegar} con entrada por llegar`} alerta={d.ingresados >= d.aforo} />
+        <div className="caja pila"><h3>Entró alguien sin la app</h3><p className="suave">Revisa la cédula igual y tócalo una vez por persona. Así el aforo y los resultados quedan correctos.</p>
+          <div className="fila"><button className="b p crece" disabled={a.ocupado || d.ingresados >= d.aforo} onClick={() => a.correr(async () => { const n = await rpc<number>('puerta_sin_app', { p_local: local }); recargar(); return `Sumada. Van ${n} sin la app.`; })}>Sumar 1 persona</button>
+            <button className="b" disabled={a.ocupado || !d.sin_app} onClick={() => a.correr(async () => { const n = await rpc<number>('puerta_sin_app', { p_local: local, p_corregir: true }); recargar(); return `Corregido. Van ${n} sin la app.`; })}>Descontar 1</button></div></div>
         <Dato t="Con foto del espejo" v={d.con_espejo} n="Es opcional. Se borran al cierre." />
         <div className="caja suave">Al confirmar se activa el modo noche de la persona con sus likes de ingreso. La app no guarda foto de la cédula.</div>
       </div>}

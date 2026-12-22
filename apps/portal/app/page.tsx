@@ -4,6 +4,7 @@ import { Ctx, useAccion } from '@/componentes/ui';
 import { Fila, mensaje, sb } from '@/lib/supabase';
 import Acceso from '@/secciones/Acceso';
 import Barra from '@/secciones/Barra';
+import Caja from '@/secciones/Caja';
 import Carta from '@/secciones/Carta';
 import Equipo, { ROLES } from '@/secciones/Equipo';
 import Espejo from '@/secciones/Espejo';
@@ -15,12 +16,15 @@ import Noches from '@/secciones/Noches';
 import Promos from '@/secciones/Promos';
 import Puerta from '@/secciones/Puerta';
 import Reembolsos from '@/secciones/Reembolsos';
+import Resultados from '@/secciones/Resultados';
 import Resumen from '@/secciones/Resumen';
 import Seguridad from '@/secciones/Seguridad';
 
 // Ocultar secciones es solo comodidad: los permisos reales los aplica la base de datos en cada consulta.
 const SECCIONES: [string, string, string[], React.ComponentType<Ctx>][] = [
   ['resumen', 'Resumen de la noche', ['admin'], Resumen],
+  ['resultados', 'Resultados', ['admin'], Resultados],
+  ['caja', 'Caja de la noche', ['admin'], Caja],
   ['noches', 'Noches y lista', ['admin'], Noches],
   ['acceso', 'QR de acceso', ['admin'], Acceso],
   ['puerta', 'Puerta', ['admin', 'recepcion'], Puerta],

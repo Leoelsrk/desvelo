@@ -2,7 +2,7 @@
 // Requiere base recién sembrada, portal en :3000 y app web en :8090. Uso: npm run recorrido
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
@@ -80,6 +80,11 @@ try {
   await b.goto('http://127.0.0.1:8090/ayuda'); await b.getByRole('button', { name: 'Terraza' }).click(); await b.getByRole('button', { name: 'Pedir ayuda al staff ahora' }).click(); await b.getByText(/llegó a seguridad/).waitFor(); await foto(b, '16-ayuda');
   const s = await staff('seguridad', CEL); await s.getByText('Cami pidió ayuda').waitFor(); await s.getByRole('button', { name: 'Marcar atendida' }).click(); await s.getByText('Atendida').waitFor(); paso('aviso de ayuda');
 
+  await r.getByRole('button', { name: 'Sumar 1 persona' }).click(); await r.getByText('Van 1 sin la app.').waitFor(); await r.getByRole('button', { name: 'Sumar 1 persona' }).click(); await r.getByText('Van 2 sin la app.').waitFor(); await r.getByRole('button', { name: 'Descontar 1' }).click(); await r.getByText('Van 1 sin la app.').waitFor(); await foto(r, '27-sin-app');
+  await v.getByRole('button', { name: 'Venta manual', exact: true }).click(); await v.getByRole('button', { name: 'Agregar Pisco sour' }).click(); await v.getByRole('button', { name: 'Efectivo' }).click(); await foto(v, '28-manual'); await v.getByRole('button', { name: /Anotar venta · \$5\.500/ }).click(); await v.getByText(/Venta #\d+ anotada: \$5\.500/).waitFor(); await v.getByRole('button', { name: 'Anular' }).waitFor(); paso('puerta sin app y venta manual');
+  await d.getByRole('button', { name: 'Caja de la noche' }).click(); await d.getByRole('cell', { name: 'Efectivo' }).waitFor(); await d.getByLabel(/otra caja/).fill('60000'); await d.getByRole('button', { name: 'Guardar' }).click(); await d.getByText('Guardado. Ya cuenta').waitFor(); await foto(d, '29-caja');
+  const [baja] = await Promise.all([d.waitForEvent('download'), d.getByRole('button', { name: 'Descargar para Excel' }).click()]); const csv = readFileSync(await baja.path(), 'utf8'); assert.match(csv, /"Venta manual";"#\d+";"1 Pisco sour";"Efectivo";"5500";"Cobrado"/);
+  await d.getByRole('button', { name: 'Resultados' }).click(); await d.getByText(/6 de 7/).waitFor(); await d.getByText(/frente a sin app/).waitFor(); await foto(d, '30-resultados'); paso('caja, planilla y resultados');
   await d.getByRole('button', { name: 'Resumen de la noche' }).click(); await d.getByText('Personas adentro').waitFor(); await foto(d, '17-resumen');
   for (const [n, k] of [['Noches y lista', '18-noches'], ['Carta y recetas', '19-carta'], ['Inventario', '20-inventario'], ['Reglas de likes', '21-likes'], ['Promociones y campañas', '22-promos'], ['Moderación', '23-moderacion'], ['Reembolsos', '24-reembolsos'], ['Datos del local', '25-local']]) { await d.getByRole('button', { name: n, exact: true }).click(); await d.getByRole('heading', { level: 1, name: n }).waitFor(); await d.waitForTimeout(350); await foto(d, k); }
   await d.getByRole('button', { name: 'Equipo y roles' }).click(); const correo = `nueva${Date.now()}@clubdemo.test`; await d.getByLabel('Nombre', { exact: true }).fill('Bartender 2'); await d.getByLabel('Correo').fill(correo); await d.getByLabel('Clave inicial').fill('clave-larga-1'); await d.getByRole('button', { name: 'Agregar', exact: true }).click(); await d.getByText('Cuenta creada').waitFor(); await foto(d, '26-equipo'); paso('portal de administración');
