@@ -1,1 +1,1 @@
-{ "crons": [{ "path": "/api/tareas", "schedule": "*/15 * * * *" }] }
+{ "regions": ["gru1"] }

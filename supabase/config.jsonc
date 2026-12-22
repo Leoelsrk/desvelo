@@ -1,3 +1,5 @@
+// SOLO PARA DESARROLLO. No uses `supabase config push`: subiría los teléfonos de prueba con código fijo.
+// Lo que se configura en el proyecto publicado está en docs/PUBLICAR.md.
 {
   "$schema": "https://supabase.com/schemas/config/v1.json",
   // For detailed configuration reference documentation, visit:
@@ -305,7 +307,7 @@
       // To block new signups only, set enable_signup = false under [auth] instead.
       "enabled": true,
       // If enabled, users need to confirm their phone number before signing in.
-      "enable_confirmations": false,
+      "enable_confirmations": true,
       // Template for sending OTP to users
       "template": "Tu código de Desvelo es {{ .Code }}",
       // Controls the minimum amount of time that must pass before sending another sms otp.

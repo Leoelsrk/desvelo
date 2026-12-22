@@ -57,10 +57,7 @@ La app también corre en el navegador del teléfono. Cada local tiene un código
 
 El QR no da acceso al local: la entrada y la revisión de la cédula siguen igual. El código no cambia, para que los afiches impresos sirvan siempre.
 
-Para publicarlo:
-
-1. Sube `apps/movil` como sitio estático (`npm run app:exportar` deja todo en `apps/movil/dist`). `apps/movil/vercel.json` ya trae la configuración para Vercel; en otro servicio, toda ruta que no sea un archivo debe responder `index.html`.
-2. Pon esa dirección, con `https`, en `NEXT_PUBLIC_APP_URL` del portal y vuelve a compilarlo. Hazlo **antes** de imprimir: la dirección queda dentro del QR.
+Para dejarlo en internet, sigue [docs/PUBLICAR.md](docs/PUBLICAR.md). La dirección de la app queda dentro del QR: imprime los afiches cuando ya sea la definitiva.
 
 ## Comprobar
 
@@ -81,9 +78,8 @@ npm run recorrido                                                               
 
 - **Pago.** Hoy es simulado y solo funciona donde `privado.config` tiene `pagos_simulados = 'si'`; por defecto está apagado. Falta conectar Webpay o Mercado Pago: el servidor debe llamar a `confirmar_pago` al recibir la confirmación, y el inicio del pago va en `apps/movil/src/lib/pago.ts`.
 - **Boleta electrónica (SII).** Solo existe el campo para guardar el folio.
-- **SMS.** Falta un proveedor real para el código de ingreso.
+- **SMS.** Falta contratar el proveedor del código de ingreso. Los pasos están en [docs/PUBLICAR.md](docs/PUBLICAR.md).
 - **Notificaciones push.** Los avisos solo se ven con la app o la pestaña abierta.
 - **Fotos de galería.** Las aprueba una persona en Moderación; no hay filtro automático.
-- **Tarea programada.** `/api/tareas` cierra noches vencidas y borra fotos. `apps/portal/vercel.json` la llama cada 15 minutos; el plan de alojamiento debe permitirlo. Requiere `CRON_SECRET`.
 - **Teléfonos físicos.** Falta probar en iPhone y Android, también en Safari y Chrome de celular. La app nativa aún usa el ícono de Expo; la web ya tiene el suyo.
 - **Revisión legal** de datos personales, publicidad de alcohol, promociones y condiciones de venta.

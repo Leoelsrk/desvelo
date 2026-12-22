@@ -1,0 +1,91 @@
+# Publicar Desvelo
+
+Sirve para dejar la app y el portal en internet y probarlos con teléfonos reales. El pago sigue simulado: **es un ensayo, no una noche con público que paga.** La publicación en App Store y Google Play es otro proceso y no está incluida.
+
+Necesitas tres cuentas: Supabase (base de datos), Vercel (los dos sitios) y Twilio (SMS). Twilio cobra por mensaje. Antes de una noche real confirma en cada servicio que tu plan permite uso comercial y no se pausa por inactividad.
+
+## 1. Base de datos
+
+1. En Supabase crea un proyecto nuevo, vacío, en la región **São Paulo**. Guarda la clave de la base.
+2. En tu computador, dentro del repositorio:
+
+```bash
+npm install
+npx supabase login
+npx supabase link --project-ref <código del proyecto>
+npx supabase db push --remote
+```
+
+> No uses `supabase config push`: subiría los teléfonos de prueba con código fijo que hay en `supabase/config.jsonc`.
+
+## 2. SMS
+
+En Supabase → **Authentication → Sign In / Providers → Phone**:
+
+- Activa **Phone** y deja activa la confirmación del teléfono.
+- Elige Twilio Verify (o Twilio) y pega sus credenciales.
+- Deja vacía la lista de teléfonos de prueba.
+
+En **Authentication → Rate Limits** sube dos límites. Es fácil pasarlo por alto y deja gente afuera:
+
+- **SMS por hora.** El valor inicial es 30 para todo el proyecto: la persona 31 no podría ingresar. Ponlo por encima de las personas que esperas en la hora de más llegada.
+- **Verificaciones e inicios de sesión por IP.** Todos los teléfonos en el wifi del local comparten una IP. Súbelos con el mismo criterio.
+
+En Twilio permite envíos **solo a Chile** y pon un tope de gasto. Evita que alguien use el formulario para mandar SMS caros a otros países.
+
+## 3. Los dos sitios
+
+En Vercel importa este repositorio **dos veces**:
+
+| Proyecto | Root Directory | Ejemplo de dirección |
+|---|---|---|
+| App | `apps/movil` | `https://app.tudominio.cl` |
+| Portal | `apps/portal` | `https://local.tudominio.cl` |
+
+En `apps/movil`, si pregunta el tipo de proyecto, elige *Other*. Vas a necesitar las direcciones finales, así que define el dominio antes de seguir. La dirección de la app queda impresa en los afiches.
+
+Ahora prepara los datos:
+
+```bash
+cp .env.publicacion.example .env.publicacion   # complétalo; git lo ignora
+npm run publicar
+```
+
+El comando:
+
+- muestra las variables que van en cada sitio;
+- crea el primer local y su administrador, y muestra la clave **una sola vez**;
+- programa la tarea que cierra noches vencidas y borra las fotos.
+
+Copia las variables en cada proyecto de Vercel y vuelve a desplegar ambos. Las variables se leen al compilar: cambiarlas sin desplegar no tiene efecto. `SUPABASE_SECRET_KEY` y `CRON_SECRET` van **solo en el portal**.
+
+## 4. Revisar
+
+```bash
+npm run publicar          # otra vez, ahora con el portal en línea
+npm run publicar:revisar
+```
+
+Comprueba direcciones, QR, claves, permisos, tarea automática e ingreso por teléfono. No cambia nada. Si algo falla, dice qué corregir.
+
+## 5. Probar con teléfonos
+
+Con al menos un iPhone (Safari) y un Android (Chrome):
+
+- [ ] Escanear el afiche desde la pantalla del portal abre el local correcto
+- [ ] Llega el SMS y el código funciona
+- [ ] El QR de entrada se lee con la cámara de recepción, de noche y con el brillo normal
+- [ ] El espejo toma la foto y aparece en el perfil
+- [ ] Match y chat entre dos teléfonos
+- [ ] Pedido, aviso de listo y retiro con la cámara de la barra
+- [ ] Al bloquear y desbloquear el teléfono, la app se pone al día
+- [ ] El botón de ayuda llega a seguridad
+- [ ] Al cerrar la noche desaparecen los perfiles y las fotos
+
+## Antes de una noche real
+
+Falta lo que está en la última sección del [README](../README.md). Lo que impide abrir: pago real, boleta electrónica y revisión legal. Al terminar el ensayo, borra el proyecto de Supabase y parte con uno nuevo, para no mezclar ventas simuladas con reales.
+
+## Volver atrás
+
+Cada sitio se revierte en Vercel desde **Deployments**, eligiendo el despliegue anterior. Los cambios de la base no se revierten solos: haz un respaldo antes de cada `db push` cuando ya haya datos reales.

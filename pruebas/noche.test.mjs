@@ -20,9 +20,10 @@ const run = randomUUID().slice(0, 8);
 
 const S = {}; // sesiones
 const id = {};
-async function sesion(clave) {
+let numero = Math.floor(Math.random() * 9e6);
+async function sesion(clave, conTelefono = true) {
   const email = `${clave}-${run}@prueba.test`, password = 'prueba-segura-1';
-  const { data, error } = await root.auth.admin.createUser({ email, password, email_confirm: true });
+  const { data, error } = await root.auth.admin.createUser({ email, password, email_confirm: true, ...(conTelefono && { phone: '5698' + String(numero++).padStart(7, '0'), phone_confirm: true }) });
   if (error) throw error;
   id[clave] = data.user.id; S[clave] = nuevo(PUB);
   const r = await S[clave].auth.signInWithPassword({ email, password });
@@ -75,6 +76,18 @@ test('teléfono y código abren sesión', async () => {
   const a = await c.auth.signInWithOtp({ phone: '+56900000099' }); assert.equal(a.error, null);
   const b = await c.auth.verifyOtp({ phone: '+56900000099', token: '123456', type: 'sms' }); assert.equal(b.error, null);
   await falla(rpc(c, 'guardar_perfil', { p: { nombre: 'Menor', nacimiento: `${new Date().getFullYear() - 17}-01-01` } }), /mayores de 18/);
+});
+
+test('sin teléfono confirmado no hay perfil de asistente', async () => {
+  await sesion('correo', false);
+  await falla(rpc(S.correo, 'guardar_perfil', { p: { nombre: 'Correo', nacimiento: '2000-05-05' } }), /confirma tu teléfono/);
+});
+
+test('publicación: solo la clave secreta la configura, y la tarea cierra noches vencidas', async () => {
+  for (const f of ['configurar_publicacion', 'estado_publicacion']) for (const c of [nuevo(PUB), S.admin]) assert.ok((await c.rpc(f, f === 'estado_publicacion' ? {} : { p_portal: 'https://x.test', p_secreto: 'x'.repeat(30), p_pagos_simulados: true })).error, f);
+  assert.equal((await rpc(root, 'estado_publicacion')).programada, true);
+  const n = await uno(`insert into noches (local_id,nombre,abre,cierra) values ($1,'Vencida',now()-interval '9 hours',now()-interval '4 hours') returning id`, [id.otro]);
+  await q('select privado.tarea_periodica()'); assert.ok((await uno('select cerrada_en from noches where id=$1', [n.id])).cerrada_en);
 });
 
 test('sin sesión no hay acceso, y las tablas no se escriben directo', async () => {

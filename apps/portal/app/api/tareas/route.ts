@@ -1,7 +1,7 @@
 import { localesAdmin, root } from '@/lib/servidor';
 
 // Cierra las noches vencidas y borra los archivos de fotos que ya no corresponde guardar.
-// La llama el programador (vercel.json) con CRON_SECRET, y el portal al cerrar una noche.
+// La llama la base de datos cada 10 minutos (migración 6) con CRON_SECRET, y el portal al cerrar una noche.
 async function correr() {
   const sb = root();
   const cierre = await sb.rpc('tarea_cerrar_vencidas');
