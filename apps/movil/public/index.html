@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <meta name="description" content="Tu entrada, la barra y la gente de esta noche. Solo para mayores de 18 años." />
+    <meta name="theme-color" content="#0E0B16" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/icono-192.png" />
+    <style id="expo-reset">
+      html, body { height: 100%; background: #0E0B16; overscroll-behavior: none; }
+      body { overflow: hidden; margin: 0; }
+      #root { display: flex; height: 100%; flex: 1; }
+      #carga { position: fixed; inset: 0; display: grid; place-items: center; z-index: -1; }
+    </style>
+  </head>
+  <body>
+    <noscript><p style="color:#F4F1FA;padding:24px;font-family:sans-serif">Activa JavaScript en tu navegador para usar Desvelo.</p></noscript>
+    <!-- Se ve mientras baja la app; queda detrás cuando carga. -->
+    <div id="carga" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#C4B5FD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /><path d="M17 2.5v4M15 4.5h4" /></svg></div>
+    <div id="root"></div>
+  </body>
+</html>

@@ -4,11 +4,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import QR from 'react-native-qrcode-svg';
 import { useAccion, useDesvelo } from '@/lib/datos';
+import { elegirLocal, useLocal } from '@/lib/local';
 import { ES_DEMO, pagar } from '@/lib/pago';
 import { rpc } from '@/lib/sb';
 import { Boton, c, Caja, Fila, Pantalla, T } from '@/ui';
 
-type Disp = { id: string; nombre: string; local: string; direccion: string | null; abre: string; cierra: string; precio: number; en_lista: boolean };
+type Disp = { id: string; nombre: string; local: string; local_codigo: string; direccion: string | null; abre: string; cierra: string; precio: number; en_lista: boolean };
 
 function QrEntrada({ id }: { id: string }) {
   const [qr, setQr] = useState(''); const [seg, setSeg] = useState(0); const [error, setError] = useState(false);
@@ -31,6 +32,9 @@ function QrEntrada({ id }: { id: string }) {
 export default function Entrada() {
   const { noche: n, recargar } = useDesvelo(); const { ocupado, correr } = useAccion();
   const [disp, setDisp] = useState<Disp[] | null>(null);
+  const local = useLocal();
+  const visibles = local ? disp?.filter((d) => d.local_codigo === local.codigo) : disp;
+  const otras = (disp?.length ?? 0) - (visibles?.length ?? 0);
   const [verQr, setVerQr] = useState(false);
   const cargar = useCallback(() => rpc<Disp[]>('noches_disponibles').then(setDisp).catch(() => {}), []);
   useEffect(() => { cargar(); }, [cargar, n?.entrada_id]);
@@ -46,9 +50,10 @@ export default function Entrada() {
         <Caja><T fuerte>Espejo de la entrada</T><T t="chico" color={c.suave}>{n.espejo ? `Tu foto de esta noche ya es tu primera foto, visible para ${n.espejo.visibilidad === 'todos' ? 'todos en modo noche' : 'tus matches'}. Se borra al cierre.` : `Opcional. Una foto de cómo vienes hoy, sin retoques. Será tu primera foto${n.espejo_likes_dados ? '.' : ` y desbloquea ${n.reglas.espejo} likes.`}`}</T>
           <Boton tono="linea" onPress={() => router.push('/espejo')}>{n.espejo ? 'Ver o quitar mi foto' : 'Cómo usar el espejo'}</Boton></Caja>
         <Boton tono="texto" onPress={() => setVerQr(!verQr)}>{verQr ? 'Ocultar mi código' : 'Mostrar mi código de entrada'}</Boton></>}</>}
-    {!!disp?.length && <><T t="titulo">{n ? 'Próximas noches' : '¿A qué noche vas?'}</T>{disp.map((d) => <Caja key={d.id}><T t="sub">{d.nombre}</T><T t="chico" color={c.suave}>{d.local}{d.direccion ? ` · ${d.direccion}` : ''}{'\n'}{fecha(d.abre)} · {hora(d.abre)} a {hora(d.cierra)}</T>
+    {!!visibles?.length && <><T t="titulo">{n ? 'Próximas noches' : '¿A qué noche vas?'}</T>{visibles.map((d) => <Caja key={d.id}><T t="sub">{d.nombre}</T><T t="chico" color={c.suave}>{d.local}{d.direccion ? ` · ${d.direccion}` : ''}{'\n'}{fecha(d.abre)} · {hora(d.abre)} a {hora(d.cierra)}</T>
       {d.en_lista && <T t="chico" color={c.menta}>Estás en la lista: tu entrada es liberada.</T>}
       <Boton disabled={ocupado} onPress={() => obtener(d)}>{d.precio ? `Comprar entrada · ${clp(d.precio)}${ES_DEMO ? ' (demo)' : ''}` : 'Obtener mi entrada'}</Boton></Caja>)}</>}
-    {disp?.length === 0 && n === null && <Caja><T fuerte>Todavía no hay noches publicadas</T><T t="chico" color={c.suave}>Cuando el local abra la próxima, aparece aquí.</T></Caja>}
+    {!!otras && <Boton tono="texto" onPress={() => elegirLocal(null)}>{`Ver noches de otros locales (${otras})`}</Boton>}
+    {visibles?.length === 0 && n === null && <Caja><T fuerte>Todavía no hay noches publicadas</T><T t="chico" color={c.suave}>Cuando el local abra la próxima, aparece aquí.</T></Caja>}
   </Pantalla>;
 }

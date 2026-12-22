@@ -88,5 +88,5 @@ const e = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 40, borderRadius: 999, borderWidth: 1, borderColor: c.borde, paddingHorizontal: 13, justifyContent: 'center' },
   caja: { backgroundColor: c.panel, borderWidth: 1, borderColor: c.linea, borderRadius: 16, padding: 14, gap: 8 },
-  campo: { minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: c.borde, backgroundColor: c.fondo, color: c.tinta, paddingHorizontal: 12, fontSize: 15, fontFamily: 'Inter_400Regular' },
+  campo: { minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: c.borde, backgroundColor: c.fondo, color: c.tinta, paddingHorizontal: 12, fontSize: 16 /* con menos de 16, Safari acerca la página al escribir */, fontFamily: 'Inter_400Regular' },
 });

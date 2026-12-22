@@ -88,6 +88,17 @@ test('sin sesión no hay acceso, y las tablas no se escriben directo', async () 
   assert.deepEqual((await S.ana.from('perfiles').select('user_id')).data, [{ user_id: id.ana }]);
 });
 
+test('QR del local: sin sesión muestra solo sus noches vigentes, y nada más', async () => {
+  const anon = nuevo(PUB); const { codigo } = await uno('select codigo from locales where id=$1', [id.local]);
+  const r = await rpc(anon, 'local_por_codigo', { p_codigo: codigo.toUpperCase() });
+  assert.deepEqual(Object.keys(r).sort(), ['codigo', 'direccion', 'noches', 'nombre']);
+  assert.deepEqual(r.noches.map((n) => n.id), [id.noche]); assert.deepEqual(Object.keys(r.noches[0]).sort(), ['abre', 'cierra', 'id', 'nombre', 'precio']);
+  assert.equal(await rpc(anon, 'local_por_codigo', { p_codigo: 'noexiste' }), null);
+  assert.ok((await anon.rpc('noches_disponibles')).error); assert.ok((await anon.rpc('obtener_entrada', { p_noche: id.noche })).error); assert.ok((await anon.from('locales').select('codigo')).error);
+  assert.ok((await S.admin.from('locales').update({ codigo: 'otrocodigo' }).eq('id', id.local)).error, 'el código no se cambia: los afiches ya están impresos');
+  assert.equal((await rpc(S.ana, 'noches_disponibles')).find((n) => n.id === id.noche).local_codigo, codigo);
+});
+
 test('puerta: QR rotativo, roles, un solo uso y likes de ingreso', async () => {
   await falla(rpc(S.ana, 'explorar'), /modo noche/);
   const r = await rpc(S.ana, 'obtener_entrada', { p_noche: id.noche });

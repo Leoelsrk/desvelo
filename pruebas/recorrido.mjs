@@ -18,11 +18,17 @@ const PC = { width: 1360, height: 900 }, CEL = { width: 390, height: 844 };
 const staff = async (rol, vp = PC, b = nav) => { const p = await abrir(rol, 'http://127.0.0.1:3000', vp, b); await p.getByLabel('Correo').fill(`${rol}@clubdemo.test`); await p.getByLabel('Clave').fill('desvelo-demo-2026'); await p.getByRole('button', { name: 'Ingresar' }).click(); return p; };
 const escribir = async (p, qr) => { const c = p.getByLabel('Lector USB o código pegado'); await c.fill(qr); await c.press('Enter'); };
 try {
-  const a = await abrir('app', 'http://127.0.0.1:8090', CEL);
+  const d = await staff('admin'); await d.getByRole('button', { name: 'QR de acceso' }).click(); const qa = await leer(d.getByAltText(/Código QR que abre/)); await foto(d, '00-acceso');
+  await d.emulateMedia({ media: 'print' }); await d.pdf({ path: `${OUT}/00-afiche.pdf`, printBackground: true }); await d.emulateMedia({ media: null });
+  const llegada = new URL(qa.txt).pathname; assert.match(llegada, /^\/l\/[a-z0-9]+$/);
+  const a = await abrir('app', 'http://127.0.0.1:8090' + llegada, CEL);
+  await a.getByText('Club Demo').waitFor(); await a.getByText('Viernes de lanzamiento').waitFor(); await foto(a, '01-llegada'); await a.getByRole('button', { name: 'Continuar con mi teléfono' }).click();
   await a.getByLabel('Tu teléfono').fill('9 0000 0001'); await foto(a, '01-ingresar'); await a.getByRole('button', { name: 'Enviarme un código' }).click();
   await a.getByLabel(/Código enviado/).fill('123456'); await a.getByRole('button', { name: 'Entrar' }).click();
   await a.getByLabel('Nombre o apodo').fill('Andrés'); await a.getByLabel(/Fecha de nacimiento/).fill('15031995'); await a.getByRole('button', { name: 'Continuar' }).click();
-  await a.getByRole('button', { name: /Comprar entrada · \$8\.000/ }).click(); paso('cuenta y perfil');
+  await a.getByRole('button', { name: /Comprar entrada · \$8\.000/ }).waitFor(); assert.equal(new URL(a.url()).pathname, '/'); await a.goto('http://127.0.0.1:8090' + llegada); await a.waitForURL('http://127.0.0.1:8090/'); // volver a escanear con sesión va directo a la entrada
+  await a.getByRole('button', { name: /Comprar entrada · \$8\.000/ }).click(); paso('QR del afiche, cuenta y perfil sin descargar nada');
+  const x = await abrir('app3', 'http://127.0.0.1:8090/l/noexiste', CEL); await x.getByText('Este código no es de ningún local').waitFor(); await x.close();
   const q1 = await leer(a.getByTestId('qr')); await foto(a, '02-entrada'); paso('entrada con QR');
 
   const r = await staff('recepcion', CEL); await escribir(r, q1.txt); await r.getByText('Andrés').waitFor(); await foto(r, '03-puerta');
@@ -74,7 +80,7 @@ try {
   await b.goto('http://127.0.0.1:8090/ayuda'); await b.getByRole('button', { name: 'Terraza' }).click(); await b.getByRole('button', { name: 'Pedir ayuda al staff ahora' }).click(); await b.getByText(/llegó a seguridad/).waitFor(); await foto(b, '16-ayuda');
   const s = await staff('seguridad', CEL); await s.getByText('Cami pidió ayuda').waitFor(); await s.getByRole('button', { name: 'Marcar atendida' }).click(); await s.getByText('Atendida').waitFor(); paso('aviso de ayuda');
 
-  const d = await staff('admin'); await d.getByText('Personas adentro').waitFor(); await foto(d, '17-resumen');
+  await d.getByRole('button', { name: 'Resumen de la noche' }).click(); await d.getByText('Personas adentro').waitFor(); await foto(d, '17-resumen');
   for (const [n, k] of [['Noches y lista', '18-noches'], ['Carta y recetas', '19-carta'], ['Inventario', '20-inventario'], ['Reglas de likes', '21-likes'], ['Promociones y campañas', '22-promos'], ['Moderación', '23-moderacion'], ['Reembolsos', '24-reembolsos'], ['Datos del local', '25-local']]) { await d.getByRole('button', { name: n, exact: true }).click(); await d.getByRole('heading', { level: 1, name: n }).waitFor(); await d.waitForTimeout(350); await foto(d, k); }
   await d.getByRole('button', { name: 'Equipo y roles' }).click(); const correo = `nueva${Date.now()}@clubdemo.test`; await d.getByLabel('Nombre', { exact: true }).fill('Bartender 2'); await d.getByLabel('Correo').fill(correo); await d.getByLabel('Clave inicial').fill('clave-larga-1'); await d.getByRole('button', { name: 'Agregar', exact: true }).click(); await d.getByText('Cuenta creada').waitFor(); await foto(d, '26-equipo'); paso('portal de administración');
   await d.getByRole('button', { name: 'Noches y lista' }).click(); await d.getByRole('button', { name: 'Cerrar noche' }).click(); await d.getByRole('button', { name: 'Confirmar cierre' }).click(); await d.getByText(/Los perfiles se apagaron y las fotos del espejo se borraron/).waitFor();

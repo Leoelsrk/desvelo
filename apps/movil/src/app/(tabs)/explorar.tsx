@@ -1,7 +1,7 @@
 import { hace, Tarjeta } from 'comun';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, ScrollView, View } from 'react-native';
+import { Animated, PanResponder, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useAccion, useDesvelo } from '@/lib/datos';
 import { rpc } from '@/lib/sb';
 import { Boton, c, Caja, Fila, Foto, Pantalla, T, tinte } from '@/ui';
@@ -60,7 +60,7 @@ export default function Explorar() {
     {!n?.adentro ? <Caja style={{ padding: 22 }}><T t="titulo">El modo noche se activa al entrar</T><T color={c.suave}>Solo ves y te ven las personas que pasaron por la puerta esta noche, con su edad ya verificada.</T><Boton onPress={() => router.navigate('/')}>Ir a mi entrada</Boton></Caja>
       : n.suspendido ? <Caja><T t="titulo">Tu perfil está suspendido en este local</T><T color={c.suave}>Puedes seguir usando la barra. Si crees que es un error, escribe a {n.contacto ?? 'administración'}.</T></Caja>
       : perfil?.invisible ? <Caja><T t="titulo">Estás invisible</T><T color={c.suave}>Nadie te ve en Explorar. Tus matches siguen pudiendo escribirte.</T><Boton disabled={ocupado} onPress={() => correr(async () => { await rpc('guardar_perfil', { p: { invisible: false } }); await recargar(); })}>Volver a mostrarme</Boton></Caja>
-      : p ? <><Animated.View key={p.user_id} {...pan.panHandlers} style={{ transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [-300, 300], outputRange: ['-8deg', '8deg'] }) }] }}><Persona p={p} /></Animated.View>
+      : p ? <><Animated.View key={p.user_id} {...pan.panHandlers} style={{ ...(Platform.OS === 'web' && { touchAction: 'pan-y' }), transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [-300, 300], outputRange: ['-8deg', '8deg'] }) }] }}><Persona p={p} /></Animated.View>
         <Fila style={{ gap: 14 }}><Boton tono="linea" style={{ flex: 1, borderRadius: 999, minHeight: 56 }} disabled={ocupado} onPress={() => actuar(false)}>Pasar</Boton><Boton tono="coral" style={{ flex: 1, borderRadius: 999, minHeight: 56 }} disabled={ocupado || n.likes < 1} onPress={() => actuar(true)}>Dar like</Boton></Fila>
         <T t="chico" color={c.suave} style={{ textAlign: 'center' }}>{n.likes > 0 ? `Te quedan ${n.likes} likes. También puedes deslizar la tarjeta.` : n.extra_ganados < n.reglas.tope ? `Te quedaste sin likes. Cada pedido retirado suma ${n.reglas.pedido}, también si es agua.` : 'Usaste todos los likes de esta noche. Puedes seguir conversando con tus matches.'}</T></>
       : cola && <Caja style={{ padding: 22 }}><T t="titulo">Ya viste a todos por ahora</T><T color={c.suave}>La lista se actualiza sola cuando entra más gente.</T><Boton tono="linea" disabled={ocupado} onPress={() => correr(async () => { await rpc('reiniciar_pases'); await cargar(); })}>Volver a ver a quienes pasé</Boton></Caja>}

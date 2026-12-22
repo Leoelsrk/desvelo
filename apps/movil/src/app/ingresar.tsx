@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useAccion } from '@/lib/datos';
+import { useLocal } from '@/lib/local';
 import { mensaje, sb } from '@/lib/sb';
 import { Boton, c, Campo, Luna, Pantalla, T } from '@/ui';
 
@@ -8,7 +9,7 @@ const normal = (t: string) => { const n = t.replace(/\D/g, ''); return '+' + (n.
 
 export default function Ingresar() {
   const [tel, setTel] = useState(''); const [cod, setCod] = useState(''); const [enviado, setEnviado] = useState('');
-  const { ocupado, correr } = useAccion();
+  const { ocupado, correr } = useAccion(); const local = useLocal();
   const enviar = () => correr(async () => {
     const phone = normal(tel); if (phone.length < 10) throw new Error('Escribe tu teléfono completo, por ejemplo 9 1234 5678.');
     const { error } = await sb.auth.signInWithOtp({ phone }); if (error) throw new Error(/rate|seconds/i.test(error.message) ? 'Espera unos segundos antes de pedir otro código.' : 'No pudimos enviar el código. Revisa el número.');
@@ -17,7 +18,7 @@ export default function Ingresar() {
   const entrar = () => correr(async () => {
     const { error } = await sb.auth.verifyOtp({ phone: enviado, token: cod, type: 'sms' }); if (error) throw new Error(/expired|invalid/i.test(error.message) ? 'El código no es correcto o venció.' : mensaje(error));
   });
-  return <Pantalla sinCabecera><View style={{ gap: 12, paddingTop: 72 }}><Luna s={44} /><T t="gigante">Desvelo</T><T color={c.suave}>Tu entrada, la barra y la gente de esta noche. Solo para mayores de 18 años.</T></View>
+  return <Pantalla sinCabecera><View style={{ gap: 12, paddingTop: 72 }}><Luna s={44} /><T t="gigante">{local?.nombre ?? 'Desvelo'}</T><T color={c.suave}>Tu entrada, la barra y la gente de esta noche. Solo para mayores de 18 años.</T></View>
     {!enviado ? <><Campo etiqueta="Tu teléfono" value={tel} onChangeText={setTel} keyboardType="phone-pad" autoComplete="tel" placeholder="9 1234 5678" onSubmitEditing={enviar} /><Boton disabled={ocupado} onPress={enviar}>Enviarme un código</Boton></>
       : <><Campo etiqueta={`Código enviado al ${enviado}`} value={cod} onChangeText={(t) => setCod(t.replace(/\D/g, ''))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} autoFocus onSubmitEditing={entrar} /><Boton disabled={ocupado || cod.length < 6} onPress={entrar}>Entrar</Boton><Boton tono="texto" onPress={() => { setEnviado(''); setCod(''); }}>Cambiar el número</Boton></>}
   </Pantalla>;

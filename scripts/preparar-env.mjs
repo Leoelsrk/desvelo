@@ -5,7 +5,7 @@ const s = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json'], {
 const archivos = {
   '.env': { SUPABASE_URL: s.API_URL, SUPABASE_PUBLISHABLE_KEY: s.PUBLISHABLE_KEY, SUPABASE_SECRET_KEY: s.SECRET_KEY, SUPABASE_DB_URL: s.DB_URL },
   'apps/movil/.env': { EXPO_PUBLIC_SUPABASE_URL: s.API_URL, EXPO_PUBLIC_SUPABASE_KEY: s.PUBLISHABLE_KEY, EXPO_PUBLIC_PAGO_SIMULADO: 'si' },
-  'apps/portal/.env.local': { NEXT_PUBLIC_SUPABASE_URL: s.API_URL, NEXT_PUBLIC_SUPABASE_KEY: s.PUBLISHABLE_KEY, SUPABASE_SECRET_KEY: s.SECRET_KEY, CRON_SECRET: 'desarrollo' },
+  'apps/portal/.env.local': { NEXT_PUBLIC_SUPABASE_URL: s.API_URL, NEXT_PUBLIC_SUPABASE_KEY: s.PUBLISHABLE_KEY, SUPABASE_SECRET_KEY: s.SECRET_KEY, CRON_SECRET: 'desarrollo', NEXT_PUBLIC_APP_URL: 'http://localhost:8081' },
 };
 for (const [ruta, vars] of Object.entries(archivos)) {
   if (existsSync(ruta) && !process.argv.includes('--forzar')) { console.log(`${ruta} ya existe, no se toca`); continue; }

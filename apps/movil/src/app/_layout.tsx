@@ -3,7 +3,7 @@ import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Datos, useDesvelo } from '@/lib/datos';
 import { Boton, c, T } from '@/ui';
@@ -18,11 +18,12 @@ function Rutas() {
     <Stack.Protected guard={!!uid && !!perfil}>
       <Stack.Screen name="(tabs)" /><Stack.Screen name="match/[id]" /><Stack.Screen name="chat/[id]" /><Stack.Screen name="ayuda" /><Stack.Screen name="espejo" />
     </Stack.Protected>
+    <Stack.Screen name="l/[codigo]" />
   </Stack>;
 }
 
 export default function Raiz() {
   const [listas, err] = useFonts({ Inter_400Regular, Inter_600SemiBold, Inter_700Bold, SpaceGrotesk_700Bold });
-  if (!listas && !err) return null;
+  if (!listas && !err && Platform.OS !== 'web') return null; // en web no se espera: con mala señal las letras tardan más que la app
   return <SafeAreaProvider><StatusBar style="light" /><Datos><Rutas /></Datos></SafeAreaProvider>;
 }

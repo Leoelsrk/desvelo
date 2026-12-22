@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Ctx, useAccion } from '@/componentes/ui';
 import { Fila, mensaje, sb } from '@/lib/supabase';
+import Acceso from '@/secciones/Acceso';
 import Barra from '@/secciones/Barra';
 import Carta from '@/secciones/Carta';
 import Equipo, { ROLES } from '@/secciones/Equipo';
@@ -21,6 +22,7 @@ import Seguridad from '@/secciones/Seguridad';
 const SECCIONES: [string, string, string[], React.ComponentType<Ctx>][] = [
   ['resumen', 'Resumen de la noche', ['admin'], Resumen],
   ['noches', 'Noches y lista', ['admin'], Noches],
+  ['acceso', 'QR de acceso', ['admin'], Acceso],
   ['puerta', 'Puerta', ['admin', 'recepcion'], Puerta],
   ['barra', 'Pedidos en barra', ['admin', 'barra'], Barra],
   ['carta', 'Carta y recetas', ['admin'], Carta],
