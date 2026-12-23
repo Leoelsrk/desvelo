@@ -1,0 +1,85 @@
+// Demo de la app: solo lo que ve cada persona en su teléfono. El local (puerta, barra y espejo) responde solo o con un botón de ayuda.
+import './reloj';
+import { useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { alCambiar, cambio, llamar, root } from './base';
+import { sesiones } from './cliente';
+import { $, arrancar, equipo, fallo, guardarFoto, uno } from './comun';
+import { foto, LOOKS } from './dibujo';
+import { registrar, router } from './sustitutos/rutas';
+import Movil from '../../apps/movil/src/app/_layout';
+import Pestanas from '../../apps/movil/src/app/(tabs)/_layout';
+import Entrada from '../../apps/movil/src/app/(tabs)/index';
+import Explorar from '../../apps/movil/src/app/(tabs)/explorar';
+import Chats from '../../apps/movil/src/app/(tabs)/chats';
+import Barra from '../../apps/movil/src/app/(tabs)/barra';
+import Pedidos from '../../apps/movil/src/app/(tabs)/pedidos';
+import Perfil from '../../apps/movil/src/app/(tabs)/perfil';
+import Ingresar from '../../apps/movil/src/app/ingresar';
+import CrearPerfil from '../../apps/movil/src/app/crear-perfil';
+import Ayuda from '../../apps/movil/src/app/ayuda';
+import EspejoApp from '../../apps/movil/src/app/espejo';
+import Match from '../../apps/movil/src/app/match/[id]';
+import Chat from '../../apps/movil/src/app/chat/[id]';
+import Llegada from '../../apps/movil/src/app/l/[codigo]';
+
+registrar({ '(tabs)': Pestanas, index: Entrada, explorar: Explorar, chats: Chats, barra: Barra, pedidos: Pedidos, perfil: Perfil, ingresar: Ingresar, 'crear-perfil': CrearPerfil, ayuda: Ayuda, espejo: EspejoApp, 'match/[id]': Match, 'chat/[id]': Chat, 'l/[codigo]': Llegada });
+const yo = () => sesiones.movil.uid;
+
+async function ejemplo() {
+  const { id } = await uno(`insert into auth.users (phone, phone_confirmed_at) values ('569' || (10000000 + floor(random() * 80000000))::int, now()) returning id`);
+  await root(`insert into perfiles (user_id, nombre, nacimiento, busco, disponibilidad, invitar, vengo, intereses, musica, frase, trabajo, ciudad) values ($1,'Benja','1998-04-12','Conocer a alguien','Disponible',array['Bailar','Un trago','Conversar'],'En grupo',array['Viajes','Música en vivo','Fútbol'],array['Cumbia','Electrónica','Reggaetón'],'Bailo mal, pero con ganas.','Arquitectura','Concepción')`, [id]);
+  await root(`with g as (insert into likes (noche_id, de, a) select n.id, p.user_id, $1 from noches n, perfiles p where n.nombre = 'Viernes de lanzamiento' and p.nombre in ('Cami','Fran','Isi') returning noche_id, de) insert into likes_movimientos (noche_id, user_id, tipo, cantidad) select noche_id, de, 'gasto', -1 from g`, [id]);
+  sesiones.movil.entrar(id); router.replace('/');
+}
+const qrEntrada = async () => { const e = await uno(`select id from entradas where user_id = $1 and estado <> 'pendiente_pago' order by creado limit 1`, [yo()]); return (await llamar(yo(), 'qr_entrada', { p_entrada: e.id })).qr as string; };
+async function entrarAlLocal() { const r = await equipo('recepcion'), e = await llamar(r, 'puerta_escanear', { p_qr: await qrEntrada() }); await llamar(r, 'puerta_confirmar', { p_entrada: e.entrada_id }); router.navigate('/'); }
+async function espejo() {
+  const t = await equipo('totem'), s = await llamar(t, 'espejo_iniciar', { p_qr: await qrEntrada() }), ruta = `${s.carpeta}/foto.jpg`;
+  await guardarFoto(ruta, await foto(LOOKS.yo)); await llamar(t, 'espejo_publicar', { p_sesion: s.sesion, p_ruta: ruta, p_visibilidad: 'todos', p_acepto: true });
+}
+async function retirar(id: string) { const qr = await llamar(yo(), 'qr_retiro', { p_pedido: id }); await llamar(await equipo('barra'), 'barra_entregar', { p_qr: qr }); }
+
+type Paso = { t: string; d: string; b?: string; f?: () => Promise<unknown> | void };
+async function ahora(): Promise<Paso> {
+  const u = yo(); if (!u) return { t: 'Empieza por aquí', d: 'Regístrate con cualquier número de 9 cifras y el código 123456, o usa un perfil listo.', b: 'Usar perfil de ejemplo', f: ejemplo };
+  const r = await uno(`select exists (select 1 from perfiles where user_id = $1) as perfil, (select max(estado) filter (where estado <> 'pendiente_pago') from entradas where user_id = $1) as entrada, (select count(*)::int from matches where $1 in (a, b)) as m,
+    exists (select 1 from fotos where user_id = $1 and tipo = 'espejo' and retirada_en is null) as espejo, (select id from pedidos where retira = $1 and estado = 'listo' order by creado limit 1) as listo,
+    exists (select 1 from pedidos where retira = $1 and estado in ('pagado','preparando')) as curso, exists (select 1 from pedidos where retira = $1 and estado = 'entregado') as retiro`, [u]);
+  if (!r.perfil) return { t: 'Crea tu perfil', d: 'Un nombre y una fecha de nacimiento, por ejemplo 15 03 1995.' };
+  if (!r.entrada) return { t: 'Compra tu entrada', d: 'El pago es de mentira, no pide tarjeta.' };
+  if (r.entrada !== 'usada') return { t: 'Estás en la fila', d: 'En el local, recepción escanea este código y revisa tu cédula.', b: 'Que me escaneen', f: entrarAlLocal };
+  if (r.listo) return { t: 'Tu pedido está listo', d: 'En la barra leen tu código y te lo entregan.', b: 'Retirar pedido', f: () => { router.navigate('/pedidos'); return retirar(r.listo); } };
+  if (r.curso) return { t: 'La barra prepara tu pedido', d: 'Toma unos segundos en la demo. Te avisa cuando está listo.' };
+  if (!r.espejo) return { t: 'Ya estás adentro', d: 'A la entrada hay un espejo que toma tu foto de la noche y suma likes.', b: 'Tomarme la foto', f: espejo };
+  if (!r.m) return { t: 'Haz un match', d: 'Dale like a Cami, Fran o Isi: ya les gustaste.', b: 'Abrir Explorar', f: () => router.navigate('/explorar') };
+  if (!r.retiro) return { t: 'Pide algo en la barra', d: 'O abre un match e invítale algo.', b: 'Abrir la barra', f: () => router.navigate('/barra') };
+  return { t: 'Recorriste lo principal', d: 'Sigue por tu cuenta: escribe a tus matches, invita algo o edita tu perfil.' };
+}
+
+// Las otras personas y la barra no existen: responden solas para que nada quede esperando.
+const RESPUESTAS = ['¡Hola! Estoy cerca de la pista. ¿Bailas?', 'Jaja, dale. ¿Vienes seguido?', 'Me encanta este tema. Te espero en la barra.', '¡Ya, nos vemos ahí!'];
+const vistos = new Set<string>(), luego = (k: string, ms: number, f: () => Promise<unknown>) => { if (vistos.has(k)) return; vistos.add(k); setTimeout(() => f().catch(() => vistos.delete(k)), ms); };
+async function respuestas() {
+  const u = yo(); if (!u) return;
+  for (const m of await root(`select distinct on (m.id) m.id, x.id as msj, x.de, case when m.a = $1 then m.b else m.a end as otra, (select count(*) from mensajes y where y.match_id = m.id and y.de <> $1)::int as van from matches m join mensajes x on x.match_id = m.id where $1 in (m.a, m.b) order by m.id, x.id desc`, [u]))
+    if (m.de === u && m.van < RESPUESTAS.length) luego(`m${m.msj}`, 2400, () => llamar(m.otra, 'enviar_mensaje', { p_match: m.id, p_texto: RESPUESTAS[m.van] }));
+  for (const p of await root(`select id, retira, estado from pedidos where $1 in (comprador, retira) and estado in ('invitacion','pagado','preparando','listo')`, [u])) {
+    if (p.estado === 'invitacion' && p.retira !== u) luego(`i${p.id}`, 3000, () => llamar(p.retira, 'responder_invitacion', { p_pedido: p.id, p_acepta: true }));
+    if (p.estado === 'pagado' || p.estado === 'preparando') luego(p.estado + p.id, p.estado === 'pagado' ? 3500 : 5000, async () => llamar(await equipo('barra'), 'barra_avanzar', { p_pedido: p.id }));
+    if (p.estado === 'listo' && p.retira !== u) luego(`r${p.id}`, 5000, async () => { const qr = await llamar(p.retira, 'qr_retiro', { p_pedido: p.id }); await llamar(await equipo('barra'), 'barra_entregar', { p_qr: qr }); });
+  }
+}
+
+function Guia() {
+  const [p, setP] = useState<Paso | null>(null), [error, setError] = useState(''), ocupado = useRef(false);
+  useEffect(() => { const f = () => { ahora().then(setP).catch(() => {}); respuestas().catch(() => {}); }; f(); return alCambiar(f); }, []);
+  if (!p) return null;
+  return <section className="guia" aria-live="polite"><div><h2>{p.t}</h2><p>{error || p.d}</p></div>{p.b && <button onClick={async () => { if (ocupado.current) return; ocupado.current = true; setError(''); try { await p.f!(); } catch (e) { setError((e as Error).message); } ocupado.current = false; }}>{p.b}</button>}</section>;
+}
+
+arrancar().then(async () => {
+  router.replace(`/l/${(await uno('select codigo from locales limit 1')).codigo}`);
+  createRoot($('telefono')).render(<Movil />); createRoot($('guia')).render(<Guia />); setInterval(cambio, 60000);
+  document.body.dataset.listo = 'si';
+}).catch(fallo);

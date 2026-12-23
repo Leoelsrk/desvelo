@@ -5,14 +5,21 @@ Conocer gente dentro de la discoteca, esta noche. El monorepo tiene la app del a
 | Carpeta | Qué es |
 |---|---|
 | `apps/movil` | App del asistente (Expo / React Native, iOS y Android; también exporta a web) |
-| `apps/portal` | Portal del local (Next.js): administración, recepción, barra, seguridad y espejo |
+| `apps/portal` | Portal del local (Next.js). Administración ve todo; recepción, barra y seguridad ven solo la pantalla de su puesto; el espejo es un tótem |
 | `supabase/migrations` | Tablas, permisos y reglas del negocio (Postgres) |
 | `packages/comun` | Tipos, opciones del perfil, rompehielos y formatos compartidos |
 | `pruebas` | Pruebas de reglas (`noche.test.mjs`) y noche completa en navegador (`recorrido.mjs`) |
 
-## Demo de un solo enlace
+## Dos demos de un solo enlace
 
-`npm run demo:construir` arma `demo/dist`: una página con las pantallas reales de la app y del portal, y la base de datos (las mismas migraciones y datos de prueba) corriendo dentro del navegador. No necesita servidor ni cuentas. Simula la cámara, el código por SMS y a las otras personas, y todo se borra al recargar. Con Playwright disponible, `node demo/probar.mjs` la recorre completa.
+`npm run demo:construir` arma dos páginas independientes, con las pantallas reales y la base de datos (las mismas migraciones y datos de prueba) corriendo dentro del navegador:
+
+| Carpeta | Para mostrar |
+|---|---|
+| `demo/dist/app` | Lo que ve cada persona en su teléfono. El local y las otras personas responden solos |
+| `demo/dist/local` | Lo que usa el equipo del local: administración (computador, tablet o teléfono), puerta (tablet o teléfono) y barra (tablet). La noche ya viene llena y avanza sola |
+
+No necesitan servidor ni cuentas, no comparten datos entre sí y todo se borra al recargar. En las dos siempre es la 1:15 de la madrugada. Con Playwright disponible, `node demo/probar.mjs` las recorre completas.
 
 ## Ponerlo en marcha
 
@@ -55,7 +62,7 @@ App: teléfono `9 0000 0001`, código `123456`. Estas cuentas existen solo en lo
 
 Los likes se ganan por pedido retirado, nunca por cantidad ni por alcohol. El local configura los valores y el tope.
 
-Para medir si funciona, el portal cuenta a quienes entran sin la app (Puerta), anota ventas de barra fuera de la app (Pedidos en barra → Venta manual), y muestra la **Caja de la noche** y los **Resultados** frente a noches sin la app. La guía para el día está en [docs/NOCHE_DE_PRUEBA.md](docs/NOCHE_DE_PRUEBA.md).
+Para medir si funciona, el portal cuenta a quienes entran sin la app (Puerta), anota ventas de barra fuera de la app (Venta manual), y muestra la **Caja de la noche** y los **Resultados** frente a noches sin la app. La guía para el día está en [docs/NOCHE_DE_PRUEBA.md](docs/NOCHE_DE_PRUEBA.md).
 
 ## Acceso por QR, sin descargar la app
 

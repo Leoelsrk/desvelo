@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 import { useAccion, useDesvelo } from '@/lib/datos';
 import { rpc, sb } from '@/lib/sb';
 import { Boton, c, Campo, Pantalla, T } from '@/ui';
@@ -13,9 +14,9 @@ export default function CrearPerfil() {
     if (nac.length !== 10 || f.getUTCDate() !== d || f.getUTCMonth() !== m - 1) throw new Error('Escribe tu fecha de nacimiento como día-mes-año.');
     await rpc('guardar_perfil', { p: { nombre, nacimiento: f.toISOString().slice(0, 10) } }); await recargar();
   });
-  return <Pantalla sinCabecera><T t="gigante" style={{ paddingTop: 40 }}>Lo básico</T><T color={c.suave}>El resto lo completas tocando opciones, cuando quieras.</T>
+  return <Pantalla sinCabecera><View style={{ gap: 6, paddingTop: 56 }}><T t="gigante">¿Cómo te llamas?</T><T color={c.suave} style={{ fontSize: 17, lineHeight: 25 }}>El resto lo completas tocando opciones, cuando quieras.</T></View>
     <Campo etiqueta="Nombre o apodo" value={nombre} onChangeText={setNombre} maxLength={30} autoComplete="given-name" />
     <Campo etiqueta="Fecha de nacimiento (día-mes-año)" value={nac} onChangeText={(t) => setNac(mascara(t))} keyboardType="number-pad" placeholder="15-03-1998" maxLength={10} />
     <T t="chico" color={c.suave}>Debe ser igual a la de tu cédula: recepción la revisa en la puerta. No se puede cambiar después, y los demás solo ven tu edad.</T>
-    <Boton disabled={ocupado || nombre.trim().length < 2 || nac.length < 10} onPress={crear}>Continuar</Boton><Boton tono="texto" onPress={() => { sb.auth.signOut({ scope: 'local' }); }}>Salir</Boton></Pantalla>;
+    <Boton tono="coral" disabled={ocupado || nombre.trim().length < 2 || nac.length < 10} onPress={crear}>Continuar</Boton><Boton tono="texto" onPress={() => { sb.auth.signOut({ scope: 'local' }); }}>Salir</Boton></Pantalla>;
 }

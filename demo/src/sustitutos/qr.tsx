@@ -1,9 +1,6 @@
 import { create } from 'qrcode';
-import { useEffect } from 'react';
-import { mostrarQr } from '../pantalla';
-/** Dibuja el QR y avisa cuál está en la pantalla del teléfono, para que lo "vea" la cámara del local. */
+
 export default function QR({ value, size, color, backgroundColor }: { value: string; size: number; color: string; backgroundColor: string; ecl?: string }) {
-  useEffect(() => mostrarQr(value), [value]);
   return <DibujoQr valor={value} lado={size} color={color} fondo={backgroundColor} />;
 }
 export function DibujoQr({ valor, lado, color = '#120E1B', fondo = '#F4F1FA' }: { valor: string; lado: number | string; color?: string; fondo?: string }) {

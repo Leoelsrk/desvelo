@@ -15,7 +15,7 @@ export default function Moderacion({ local }: Ctx) {
     <h2>Denuncias</h2>
     {d?.denuncias.length === 0 && <Vacio>Sin denuncias.</Vacio>}
     {d?.denuncias.map((x: Fila) => <article key={x.id} className="caja pila">
-      <div className="fila entre"><div><h3>{x.motivo}</h3><p className="suave">Sobre {x.sobre ?? 'una cuenta eliminada'} · denuncia de {x.de ?? 'una cuenta eliminada'} · {x.noche} · hace {hace(x.creado)}</p></div>
+      <div className="fila entre"><div><h3>{x.motivo}</h3><p className="suave">Sobre {x.sobre ?? 'una cuenta eliminada'}, denuncia de {x.de ?? 'una cuenta eliminada'}, {x.noche}, hace {hace(x.creado)}</p></div>
         <span className={`eti ${x.estado === 'abierta' ? 'mal' : ''}`}>{x.estado === 'abierta' ? 'Abierta' : x.suspendido ? 'Perfil suspendido' : x.estado === 'suspendida' ? 'Suspensión levantada' : 'Descartada'}</span></div>
       {x.detalle && <p>{x.detalle}</p>}
       {x.mensajes.length > 0 && <details><summary>Ver los últimos {x.mensajes.length} mensajes</summary>{x.mensajes.map((m: Fila, i: number) => <p key={i}><b>{m.mio ? x.de : x.sobre}:</b> {m.texto}</p>)}</details>}

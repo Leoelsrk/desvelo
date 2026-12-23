@@ -1,11 +1,14 @@
-// Arma la demo de un solo enlace en demo/dist: las pantallas reales de la app y del portal, con la base corriendo en el navegador.
+// Arma dos demos de un solo enlace, con las pantallas reales y la base corriendo en el navegador:
+//   demo/dist/app    lo que ve cada persona en su teléfono
+//   demo/dist/local  lo que usa el equipo del local: administración, puerta y barra
 //   npm run demo:construir
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 const raiz = resolve(import.meta.dirname, '..'), aqui = join(raiz, 'demo'), sal = join(aqui, 'dist'), req = createRequire(join(raiz, 'package.json'));
-rmSync(sal, { recursive: true, force: true }); mkdirSync(sal, { recursive: true });
+rmSync(sal, { recursive: true, force: true }); const DEMOS = ['app', 'local']; for (const d of DEMOS) mkdirSync(join(sal, d), { recursive: true });
+const cada = (f, x) => DEMOS.forEach((d) => writeFileSync(join(sal, d, f), x));
 
 // Las migraciones se usan tal cual, salvo lo que PostgreSQL en el navegador no trae. Si una de estas piezas cambia, la construcción falla.
 const cambios = [
@@ -18,14 +21,14 @@ for (const [de, a, veces] of cambios) { const n = (sql.match(de) ?? []).length; 
 // El portal vive en su propio espacio de estilos, y sus medidas de pantalla pasan a ser las de su panel.
 const css = readFileSync(join(raiz, 'apps/portal/app/globals.css'), 'utf8')
   .replace(/^:root\{/m, ':host{').replace(/^body\{/m, '.cuerpo{').replace(/@media print\{.*\}\n?$/m, '')
-  .replace(/@media\(max-width:820px\)/g, '@container(max-width:820px)').replace(/min-height:100dvh/g, 'min-height:var(--alto)').replace(/height:100dvh/g, 'height:var(--alto)').replace(/62dvh/g, 'calc(var(--alto)*.62)');
+  .replace(/@media\(max-width:/g, '@container (max-width:').replace(/min-height:100dvh/g, 'min-height:var(--alto)').replace(/height:100dvh/g, 'height:var(--alto)').replace(/62dvh/g, 'calc(var(--alto)*.62)');
 
 const s = (f) => join(aqui, 'src/sustitutos', f);
 const nombres = {
   'react-native': req.resolve('react-native-web').replace(/dist[\\/]cjs[\\/]index\.js$/, 'dist/index.js'),
   '@supabase/supabase-js': join(aqui, 'src/cliente.ts'), pg: s('pg.ts'), 'expo-router': s('rutas.tsx'), '@/componentes/Escaner': s('escaner.tsx'),
   'react-native-qrcode-svg': s('qr.tsx'), 'react-native-svg': s('svg.tsx'), 'react-native-safe-area-context': s('area.tsx'),
-  ...Object.fromEntries(['expo-font', 'expo-status-bar', 'expo-image-picker', 'expo-image-manipulator', '@expo-google-fonts/inter', '@expo-google-fonts/space-grotesk', '@react-native-async-storage/async-storage'].map((m) => [m, s('varios.ts')])),
+  ...Object.fromEntries(['expo-font', 'expo-status-bar', 'expo-image-picker', 'expo-image-manipulator', '@expo-google-fonts/inter', '@expo-google-fonts/bricolage-grotesque', '@react-native-async-storage/async-storage'].map((m) => [m, s('varios.ts')])),
 };
 const puente = { name: 'puente', setup(b) {
   b.onResolve({ filter: /^virtual:/ }, (a) => ({ path: a.path, namespace: 'v' }));
@@ -40,25 +43,25 @@ const puente = { name: 'puente', setup(b) {
   });
 } };
 const env = { EXPO_PUBLIC_PAGO_SIMULADO: 'si', EXPO_PUBLIC_SUPABASE_URL: 'movil', EXPO_PUBLIC_SUPABASE_KEY: '-', NEXT_PUBLIC_SUPABASE_URL: 'portal', NEXT_PUBLIC_SUPABASE_KEY: '-', NEXT_PUBLIC_APP_URL: 'https://desvelo.example', SUPABASE_URL: 'http://localhost', SUPABASE_SECRET_KEY: '-', SUPABASE_DB_URL: '-', NODE_ENV: 'production' };
-await build({ entryPoints: [join(aqui, 'src/inicio.tsx')], outfile: join(sal, 'demo.js'), bundle: true, format: 'esm', target: 'es2022', jsx: 'automatic', minify: true, legalComments: 'none', logLevel: 'warning',
+await build({ entryPoints: DEMOS.map((d) => ({ in: join(aqui, `src/${d}.tsx`), out: `${d}/demo` })), outdir: sal, bundle: true, format: 'esm', target: 'es2022', jsx: 'automatic', minify: true, legalComments: 'none', logLevel: 'warning',
   resolveExtensions: ['.web.tsx', '.web.ts', '.web.js', '.tsx', '.ts', '.mjs', '.js', '.json'], mainFields: ['browser', 'module', 'main'], conditions: ['browser'],
-  define: { ...Object.fromEntries(Object.entries(env).map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)])), __DEV__: 'false' }, plugins: [puente] });
+  define: { ...Object.fromEntries(Object.entries(env).map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)])), __DEV__: 'false', global: 'globalThis' }, plugins: [puente] });
 
 const pg = join(dirname(req.resolve('@electric-sql/pglite')));
-for (const f of ['pglite.wasm', 'initdb.wasm']) cpSync(join(pg, f), join(sal, f));
+for (const f of ['pglite.wasm', 'initdb.wasm']) cada(f, readFileSync(join(pg, f)));
 // PostgreSQL trae sus archivos en un solo paquete. Aquí va solo lo que la demo usa: los textos en postgres.json, los dos módulos como .wasm, y las tablas de Unicode y la zona horaria de Chile en base64.
 const paquete = readFileSync(join(pg, 'pglite.data')), archivos = { largo: paquete.length, textos: [], modulos: [], tablas: [] };
 for (const [, n, a, b] of readFileSync(join(pg, 'pglite.js'), 'utf8').matchAll(/filename:\s*"([^"]+)",\s*start:\s*([\d.e]+),\s*end:\s*([\d.e]+)/g)) {
   const x = paquete.subarray(+a, +b), nombre = n.split('/').pop();
-  if (/\/(plpgsql|dict_snowball)\.so$/.test(n)) { const f = nombre.replace('.so', '.wasm'); writeFileSync(join(sal, f), x); archivos.modulos.push([+a, f]); }
+  if (/\/(plpgsql|dict_snowball)\.so$/.test(n)) { const f = nombre.replace('.so', '.wasm'); cada(f, x); archivos.modulos.push([+a, f]); }
   else if (/timezone\/(America\/Santiago|UTC|GMT)$|\/ucadata\.icu$/.test(n)) archivos.tablas.push([+a, x.toString('base64')]);
   else if (n.startsWith('/pglite/share/') && !n.includes('/timezone/')) archivos.textos.push([+a, x.toString('utf8')]);
 }
 if (archivos.modulos.length !== 2 || archivos.tablas.length !== 4 || archivos.textos.length < 50) throw new Error('Cambió el paquete de PGlite: revisa esta parte.');
-writeFileSync(join(sal, 'postgres.json'), JSON.stringify(archivos));
-const letra = (m, f) => cpSync(join(raiz, 'node_modules', m, 'files', f), join(sal, f));
-for (const p of [400, 600, 700]) letra('@fontsource/inter', `inter-latin-${p}-normal.woff2`);
-letra('@fontsource/space-grotesk', 'space-grotesk-latin-700-normal.woff2');
-letra('@fontsource-variable/inter', 'inter-latin-wght-normal.woff2'); letra('@fontsource-variable/space-grotesk', 'space-grotesk-latin-wght-normal.woff2');
-writeFileSync(join(sal, 'index.html'), readFileSync(join(aqui, 'index.html')));
-console.log('Demo lista en demo/dist');
+cada('postgres.json', JSON.stringify(archivos));
+const letra = (m, f, d) => cpSync(join(raiz, 'node_modules', m, 'files', f), join(sal, d, f));
+for (const p of [400, 600, 700]) letra('@fontsource/inter', `inter-latin-${p}-normal.woff2`, 'app');
+letra('@fontsource/bricolage-grotesque', 'bricolage-grotesque-latin-800-normal.woff2', 'app');
+for (const d of DEMOS) { letra('@fontsource-variable/inter', 'inter-latin-wght-normal.woff2', d); letra('@fontsource-variable/bricolage-grotesque', 'bricolage-grotesque-latin-wght-normal.woff2', d);
+  writeFileSync(join(sal, d, 'index.html'), readFileSync(join(aqui, `${d}.html`), 'utf8').replace('/*base*/', readFileSync(join(aqui, 'base.css'), 'utf8'))); }
+console.log('Demos listas en demo/dist/app y demo/dist/local');

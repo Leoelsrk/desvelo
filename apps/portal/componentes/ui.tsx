@@ -29,7 +29,7 @@ export function FotoPrivada({ ruta, alt }: { ruta: string; alt: string }) {
   const [u, setU] = useState<string | null>(null);
   useEffect(() => { let v = true; urlFoto(ruta).then((x) => v && setU(x)); return () => { v = false; }; }, [ruta]);
   // eslint-disable-next-line @next/next/no-img-element
-  return u ? <img src={u} alt={alt} /> : <div style={{ aspectRatio: '3/4', background: '#EFEBF7', borderRadius: 12 }} />;
+  return u ? <img src={u} alt={alt} /> : <div style={{ aspectRatio: '3/4', background: 'var(--tenue)', borderRadius: 14 }} />;
 }
 
 /** Lee un formulario como objeto; los casilleros quedan en true o false. */

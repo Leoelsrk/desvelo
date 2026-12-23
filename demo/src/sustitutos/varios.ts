@@ -1,7 +1,7 @@
 // Piezas del teléfono que en la demo hace el navegador.
 export const useFonts = () => [true, null] as const;
 export const StatusBar = () => null;
-export const Inter_400Regular = 0, Inter_600SemiBold = 0, Inter_700Bold = 0, SpaceGrotesk_700Bold = 0;
+export const Inter_400Regular = 0, Inter_600SemiBold = 0, Inter_700Bold = 0, BricolageGrotesque_800ExtraBold = 0;
 const m = new Map<string, string>();
 export default { getItem: async (k: string) => m.get(k) ?? null, setItem: async (k: string, v: string) => { m.set(k, v); }, removeItem: async (k: string) => { m.delete(k); } };
 

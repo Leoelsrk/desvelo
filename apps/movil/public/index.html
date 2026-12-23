@@ -5,12 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
     <meta name="description" content="Tu entrada, la barra y la gente de esta noche. Solo para mayores de 18 años." />
-    <meta name="theme-color" content="#0E0B16" />
+    <meta name="theme-color" content="#0C0914" />
     <meta name="referrer" content="no-referrer" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/icono-192.png" />
+    <link rel="preload" href="/letras/bricolage-800.woff2" as="font" type="font/woff2" crossorigin />
     <style id="expo-reset">
-      html, body { height: 100%; background: #0E0B16; overscroll-behavior: none; }
+      @font-face { font-family: BricolageGrotesque_800ExtraBold; src: url(/letras/bricolage-800.woff2) format("woff2"); font-display: swap; }
+      @font-face { font-family: Inter_400Regular; src: url(/letras/inter-400.woff2) format("woff2"); font-display: swap; }
+      @font-face { font-family: Inter_600SemiBold; src: url(/letras/inter-600.woff2) format("woff2"); font-display: swap; }
+      @font-face { font-family: Inter_700Bold; src: url(/letras/inter-700.woff2) format("woff2"); font-display: swap; }
+      * { -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; background: #0C0914; overscroll-behavior: none; }
       body { overflow: hidden; margin: 0; }
       #root { display: flex; height: 100%; flex: 1; }
       #carga { position: fixed; inset: 0; display: grid; place-items: center; z-index: -1; }

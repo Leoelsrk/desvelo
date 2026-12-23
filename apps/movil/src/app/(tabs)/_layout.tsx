@@ -1,17 +1,19 @@
 import { Tabs } from 'expo-router';
-import { View } from 'react-native';
 import { useDesvelo } from '@/lib/datos';
-import { c } from '@/ui';
+import { c, Icono, NombreIcono } from '@/ui';
+
+const icono = (n: NombreIcono) => ({ focused }: { focused: boolean }) => <Icono n={n} s={25} color={focused ? c.coral : '#A39ABA'} />;
 
 export default function Pestanas() {
-  const { pedidos } = useDesvelo();
+  const { pedidos, matches } = useDesvelo();
   const porAtender = pedidos.filter((p) => p.soy_quien_retira && (p.estado === 'listo' || p.estado === 'invitacion')).length;
-  return <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: c.tinta, tabBarInactiveTintColor: '#9C94AE', tabBarStyle: { backgroundColor: c.negro, borderTopColor: c.linea, minHeight: 64 }, tabBarLabelStyle: { fontFamily: 'Inter_700Bold', fontSize: 12 }, sceneStyle: { backgroundColor: c.fondo },
-    tabBarIcon: ({ focused }) => <View style={{ width: 24, height: 4, borderRadius: 2, backgroundColor: focused ? c.coral : 'transparent' }} /> }}>
-    <Tabs.Screen name="index" options={{ title: 'Entrada' }} />
-    <Tabs.Screen name="explorar" options={{ title: 'Explorar' }} />
-    <Tabs.Screen name="barra" options={{ title: 'Barra' }} />
-    <Tabs.Screen name="pedidos" options={{ title: 'Pedidos', tabBarBadge: porAtender || undefined, tabBarBadgeStyle: { backgroundColor: c.coral, color: c.negro } }} />
-    <Tabs.Screen name="perfil" options={{ title: 'Perfil' }} />
+  const porResponder = matches.filter((m) => !m.ultimo || !m.ultimo.mio).length;
+  return <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: c.coral, tabBarInactiveTintColor: '#A39ABA', tabBarStyle: { backgroundColor: c.negro, borderTopColor: c.linea, minHeight: 70, paddingTop: 6 }, tabBarLabelStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 12 }, tabBarBadgeStyle: { backgroundColor: c.coral, color: c.negro }, sceneStyle: { backgroundColor: c.fondo } }}>
+    <Tabs.Screen name="index" options={{ title: 'Noche', tabBarIcon: icono('noche') }} />
+    <Tabs.Screen name="explorar" options={{ title: 'Explorar', tabBarIcon: icono('explorar') }} />
+    <Tabs.Screen name="chats" options={{ title: 'Chats', tabBarIcon: icono('chats'), tabBarBadge: porResponder || undefined }} />
+    <Tabs.Screen name="barra" options={{ title: 'Barra', tabBarIcon: icono('barra'), tabBarBadge: porAtender || undefined }} />
+    <Tabs.Screen name="pedidos" options={{ title: 'Mis pedidos', href: null }} />
+    <Tabs.Screen name="perfil" options={{ title: 'Perfil', tabBarIcon: icono('perfil') }} />
   </Tabs>;
 }

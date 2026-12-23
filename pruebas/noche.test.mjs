@@ -345,6 +345,15 @@ test('resultados y caja: cuadran con los pagos y solo los ve administración', a
   await q(`delete from noches where id=$1`, [vieja]);
 });
 
+test('tablero: los tramos suman lo mismo que el resumen y solo lo ve administración', async () => {
+  await falla(rpc(S.barra, 'tablero', { p_local: id.local }), /rol/); await falla(rpc(S.ajeno, 'tablero', { p_local: id.local }), /rol/);
+  const t = await rpc(S.admin, 'tablero', { p_local: id.local }), suma = (k) => t.tramos.reduce((s, x) => s + (x[k] ?? 0), 0);
+  assert.equal(t.id, id.noche); assert.equal(suma('ingresos'), t.ingresados); assert.equal(suma('barra'), t.ventas_barra);
+  assert.ok(t.tramos.every((x) => (new Date(x.desde) > new Date()) === (x.ingresos === null)), 'lo que aún no pasa va sin valor');
+  const enCola = (await uno(`select count(*)::int n from pedidos where noche_id=$1 and estado in ('pagado','preparando','listo')`, [id.noche])).n;
+  assert.equal(t.cola.nuevos + t.cola.preparando + t.cola.listos, enCola);
+});
+
 test('cierre: se apaga todo, se reembolsa lo pendiente y las fotos quedan por borrar', async () => {
   const ruta = (await uno(`select ruta from fotos where user_id=$1 and tipo='espejo' and retirada_en is null`, [id.ana])).ruta;
   await falla(rpc(S.barra, 'cerrar_noche', { p_noche: id.noche }), /rol/);

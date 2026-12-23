@@ -5,40 +5,45 @@ import { View } from 'react-native';
 import QR from 'react-native-qrcode-svg';
 import { Pedido, useAccion, useDesvelo } from '@/lib/datos';
 import { rpc } from '@/lib/sb';
-import { Boton, c, Caja, Chips, Fila, Pantalla, T } from '@/ui';
+import { Boton, c, Caja, Cambio, Chips, Fila, Icono, Pantalla, T } from '@/ui';
+import { Producto as Dibujo } from '@/ui/dibujos';
 import type { Producto } from './barra';
 
 const PASOS = ['pagado', 'preparando', 'listo', 'entregado'];
-const TXT = ['Pagado', 'En preparación', 'Listo para retirar', 'Retirado'];
+const TXT = ['Pagado, en la fila de la barra', 'En preparación', 'Listo para retirar', 'Retirado'];
 
 function Retiro({ p }: { p: Pedido }) {
   const [qr, setQr] = useState('');
   useEffect(() => { let v = true, t: ReturnType<typeof setTimeout>; const f = () => rpc<string>('qr_retiro', { p_pedido: p.id }).then((x) => v && setQr(x)).catch(() => { if (v) t = setTimeout(f, 3000); }); f(); return () => { v = false; clearTimeout(t); }; }, [p.id]);
-  return <View style={{ backgroundColor: c.tinta, borderRadius: 18, padding: 18, alignItems: 'center', gap: 10 }}>
-    {qr ? <View testID="qr-retiro" accessible accessibilityLabel="Código QR de retiro"><QR value={qr} size={200} backgroundColor={c.tinta} color={c.negro} ecl="M" /></View> : <View style={{ height: 200 }} />}
-    <T t="gigante" color={c.negro}>#{p.codigo}</T><T fuerte color="#5B2A6B" style={{ textAlign: 'center' }}>Retira en {p.estacion} y muestra este código</T></View>;
+  return <View style={{ backgroundColor: '#fff', borderRadius: 26, overflow: 'hidden' }}>
+    <View style={{ backgroundColor: c.menta, padding: 18, alignItems: 'center' }}><T fuerte color="#0B3324">Listo. Retira en {p.estacion}</T><T t="gigante" color="#0B3324" style={{ fontSize: 46, lineHeight: 50 }}>#{p.codigo}</T></View>
+    <View style={{ padding: 18, alignItems: 'center', gap: 10 }}>{qr ? <View testID="qr-retiro" accessible accessibilityLabel="Código QR de retiro" style={{ padding: 8, backgroundColor: '#fff' }}><QR value={qr} size={200} backgroundColor="#fff" color={c.negro} ecl="M" /></View> : <View style={{ height: 216 }} />}
+      <T color="#4A3F66" style={{ textAlign: 'center' }}>Muestra este código en la barra. Te lo entregan sin hacer fila.</T></View></View>;
 }
 
 function Invitacion({ p }: { p: Pedido }) {
   const { noche, recargar } = useDesvelo(); const { ocupado, correr } = useAccion(); const [ops, setOps] = useState<Producto[]>([]); const [sel, setSel] = useState(p.items[0].nombre); const local = noche?.local_id;
   useEffect(() => { if (local) rpc<{ productos: Producto[] }>('carta', { p_local: local }).then((x) => setOps(x.productos.filter((y) => y.disponible && y.precio <= p.total && !(y.con_alcohol && noche?.alcohol_bloqueado)))).catch(() => {}); }, [local, p.total, noche?.alcohol_bloqueado]);
   const responder = (si: boolean) => correr(async () => { await rpc('responder_invitacion', { p_pedido: p.id, p_acepta: si, p_producto: si ? ops.find((o) => o.nombre === sel)?.id ?? null : null }); await recargar(); });
-  return <Caja style={{ borderColor: c.lila }}><T t="sub">{p.comprador} te invita: {p.items[0].nombre}</T><T t="chico" color={c.suave}>Puedes cambiarlo por otra cosa. Tú lo retiras directo de la barra con tu código.</T>
+  return <Caja style={{ backgroundColor: c.lilaFondo }}><T t="titulo">{p.comprador} te invita: {p.items[0].nombre}</T><T color={c.lila2}>Puedes cambiarlo por otra cosa. Tú lo retiras directo de la barra con tu código.</T>
     <Chips etiqueta="Qué quieres" ops={[...new Set([p.items[0].nombre, ...ops.map((o) => o.nombre)])]} sel={[sel]} onSel={setSel} />
     <Boton disabled={ocupado} onPress={() => responder(true)}>{`Aceptar: ${sel}`}</Boton><Boton tono="texto" disabled={ocupado} onPress={() => responder(false)}>No, gracias</Boton></Caja>;
 }
 
+const categoria = (n: string) => (/papas|pizza|empanada|tabla/i.test(n) ? 'Comida' : /schop|cerveza/i.test(n) ? 'Cervezas' : 'Tragos');
+
 export default function Pedidos() {
-  const { pedidos } = useDesvelo();
-  return <Pantalla><T t="titulo">Tus pedidos</T>
-    {pedidos.length === 0 && <><T color={c.suave}>Aún no pides nada. Pide y paga desde la app, y te avisamos cuando esté listo para retirar sin fila.</T><Boton onPress={() => router.navigate('/barra')}>Ver la carta</Boton></>}
-    {pedidos.map((p) => { if (p.estado === 'invitacion' && p.soy_quien_retira) return <Invitacion key={p.id} p={p} />; const paso = PASOS.indexOf(p.estado); return <View key={p.id} style={{ gap: 10 }}>
-      {p.estado === 'listo' && p.soy_quien_retira && <Retiro p={p} />}
-      <Caja><Fila style={{ justifyContent: 'space-between' }}><T t="sub">Pedido #{p.codigo}</T><T t="chico" color={c.suave}>{p.es_invitacion && p.soy_quien_retira ? `Invita ${p.comprador ?? 'alguien'}` : clp(p.total)}</T></Fila>
-        <T t="chico" color={c.claro}>{p.items.map((i) => `${i.cantidad} ${i.nombre}`).join(' · ')}{p.es_invitacion && !p.soy_quien_retira ? ` · para ${p.invitado}` : ''}</T>
-        {p.estado === 'invitacion' ? <T t="chico" color={c.lila2}>Esperando que {p.invitado} acepte.</T> : paso < 0 ? <T t="chico" color={c.alerta}>{p.estado === 'rechazado' ? 'Rechazado por la barra' : 'Anulado'}{p.motivo ? `: ${p.motivo.toLowerCase()}` : ''}.{p.reembolso === 'por_reembolsar' ? ' El reembolso está en curso.' : p.reembolso === 'reembolsado' ? ' Ya se devolvió el dinero.' : ''}</T>
-          : paso === 3 ? <T t="chico" color={c.menta}>Retirado{p.likes_dados ? ` · sumaste ${p.likes_dados} likes` : ''}</T>
-          : TXT.map((t, i) => <Fila key={t}><View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: i <= paso ? c.menta : '#4A4060', backgroundColor: i <= paso ? c.menta : 'transparent' }} /><T t="chico" fuerte color={i <= paso ? c.tinta : '#9C94AE'}>{t}</T></Fila>)}
-      </Caja></View>; })}
+  const { pedidos } = useDesvelo(), curso = pedidos.filter((p) => ['invitacion', 'pagado', 'preparando', 'listo'].includes(p.estado)), antes = pedidos.filter((p) => !curso.includes(p));
+  const tarjeta = (p: Pedido) => { const paso = PASOS.indexOf(p.estado); return <Caja key={`c${p.id}`}>
+    <Fila style={{ gap: 14 }}><View style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: c.panel2, alignItems: 'center', justifyContent: 'center' }}><Dibujo nombre={p.items[0].nombre} categoria={categoria(p.items[0].nombre)} s={54} /></View>
+      <View style={{ flex: 1, minWidth: 0 }}><Fila style={{ justifyContent: 'space-between' }}><T t="sub">Pedido #{p.codigo}</T><T fuerte color={c.claro}>{p.es_invitacion && p.soy_quien_retira ? `Invita ${p.comprador ?? 'alguien'}` : clp(p.total)}</T></Fila><T color={c.suave}>{p.items.map((i) => `${i.cantidad} ${i.nombre}`).join(', ')}{p.es_invitacion && !p.soy_quien_retira ? `, para ${p.invitado}` : ''}</T></View></Fila>
+    {p.estado === 'invitacion' ? <T fuerte color={c.lila2}>Esperando que {p.invitado} acepte.</T> : paso < 0 ? <T color={c.alerta}>{p.estado === 'rechazado' ? 'Rechazado por la barra' : 'Anulado'}{p.motivo ? `: ${p.motivo.toLowerCase()}` : ''}.{p.reembolso === 'por_reembolsar' ? ' El reembolso está en curso.' : p.reembolso === 'reembolsado' ? ' Ya se devolvió el dinero.' : ''}</T>
+      : paso === 3 ? <Fila><Icono n="listo" s={18} color={c.menta} /><T fuerte color={c.menta}>Retirado{p.likes_dados ? `, sumaste ${p.likes_dados} likes` : ''}</T></Fila>
+      : <View style={{ gap: 8 }}><Fila style={{ gap: 5 }}>{[0, 1, 2].map((i) => <View key={i} style={{ flex: 1, height: 7, borderRadius: 4, backgroundColor: i <= paso ? c.menta : c.borde }} />)}</Fila><T fuerte>{TXT[paso]}</T></View>}
+  </Caja>; };
+  return <Pantalla titulo="Barra"><Cambio ops={[{ k: 'barra', t: 'Carta' }, { k: 'pedidos', t: 'Mis pedidos', n: curso.length }]} sel="pedidos" onSel={(k) => { if (k === 'barra') router.navigate('/barra'); }} />
+    {pedidos.length === 0 && <View style={{ paddingTop: 40, gap: 14 }}><T t="gigante">Aún no pides nada</T><T color={c.suave}>Pide y paga desde la app. Te avisamos cuando esté listo para retirar sin fila.</T><Boton onPress={() => router.navigate('/barra')}>Ver la carta</Boton></View>}
+    {curso.map((p) => (p.estado === 'invitacion' && p.soy_quien_retira ? <Invitacion key={p.id} p={p} /> : <View key={p.id} style={{ gap: 12 }}>{p.estado === 'listo' && p.soy_quien_retira && <Retiro p={p} />}{tarjeta(p)}</View>))}
+    {antes.length > 0 && <><T t="sub">Anteriores</T>{antes.map(tarjeta)}</>}
   </Pantalla>;
 }

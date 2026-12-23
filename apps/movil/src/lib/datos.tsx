@@ -32,7 +32,7 @@ type Ctx = {
 const C = createContext<Ctx>(null!);
 export const useDesvelo = () => useContext(C);
 
-/** Estado de la noche. El tiempo real avisa los cambios y una consulta cada 12 s cubre los cortes de señal. */
+/** Estado de la noche. El tiempo real avisa los cambios y una consulta de respaldo cubre los cortes de señal: cada 12 s sin tiempo real, cada 30 s con él, salvo que falte la foto del espejo. */
 export function Datos({ children }: { children: ReactNode }) {
   const [uid, setUid] = useState<string | null | undefined>(undefined);
   const [perfil, setPerfil] = useState<Perfil | null | undefined>(undefined);
@@ -42,7 +42,7 @@ export function Datos({ children }: { children: ReactNode }) {
   const [aviso, avisar] = useState<Aviso | null>(null);
   const [error, setError] = useState('');
   const antes = useRef<{ adentro: boolean; pedidos: Map<string, string>; matches: Set<string>; mensajes: Map<string, string> } | null>(null);
-  const turno = useRef(0);
+  const turno = useRef(0), sinEspejo = useRef(false); // la foto del espejo no llega por tiempo real
 
   useEffect(() => { const { data } = sb.auth.onAuthStateChange((_e, s) => setUid(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); }, []);
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => avisar(null), 7000); return () => clearTimeout(t); }, [aviso]);
@@ -70,8 +70,9 @@ export function Datos({ children }: { children: ReactNode }) {
         }
         if (n?.adentro && !a.adentro) avisar({ texto: `Ya estás adentro. Tienes ${n.likes} likes para esta noche.`, ir: '/explorar' });
       }
+      sinEspejo.current = !!n?.adentro && !n.espejo;
       antes.current = { adentro: !!n?.adentro, pedidos: new Map(o.map((x) => [x.id, x.estado])), matches: new Set(m.map((x) => x.id)), mensajes: new Map(m.filter((x) => x.ultimo && !x.ultimo.mio).map((x) => [x.id, x.ultimo!.creado])) };
-      setPerfil(p); setNoche(n); setMatches(m); setPedidos(o); setError('');
+      setPerfil(igual<Perfil | null | undefined>(p)); setNoche(igual<Noche | null | undefined>(n)); setMatches(igual(m)); setPedidos(igual(o)); setError('');
     } catch (e) { if (t === turno.current) setError(mensaje(e)); }
   }, [uid]);
 
@@ -83,14 +84,17 @@ export function Datos({ children }: { children: ReactNode }) {
     const pronto = () => { clearTimeout(t); t = setTimeout(recargar, 150); };
     const canal = sb.channel(`yo-${uid}`);
     for (const table of ['entradas', 'matches', 'pedidos', 'mensajes']) canal.on('postgres_changes', { event: '*', schema: 'public', table }, pronto);
-    canal.subscribe();
-    const i = setInterval(() => { if (AppState.currentState !== 'background') recargar(); }, 12000);
+    let vivo = false, ultima = Date.now(); canal.subscribe((e) => { const v = e === 'SUBSCRIBED'; if (v && !vivo) recargar(); vivo = v; });
+    const i = setInterval(() => { if (AppState.currentState === 'background' || Date.now() - ultima < (vivo && !sinEspejo.current ? 29000 : 11000)) return; ultima = Date.now(); recargar(); }, 6000);
     const s = AppState.addEventListener('change', (e) => { if (e === 'active') recargar(); });
     return () => { clearTimeout(t); clearInterval(i); s.remove(); sb.removeChannel(canal); };
   }, [uid, recargar]);
 
   return <C.Provider value={{ uid, perfil, noche, matches, pedidos, aviso, avisar, recargar, error }}>{children}</C.Provider>;
 }
+
+/** Si llegó lo mismo que ya había, conserva lo anterior: así nada se vuelve a dibujar en cada consulta. */
+const igual = <X,>(n: X) => (v: X) => (JSON.stringify(v) === JSON.stringify(n) ? v : n);
 
 /** Ejecuta una acción sin dobles toques; si falla, muestra el motivo. */
 export function useAccion() {

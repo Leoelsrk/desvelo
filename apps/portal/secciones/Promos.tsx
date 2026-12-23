@@ -18,8 +18,8 @@ export default function Promos({ local }: Ctx) {
 
   return <><Error_ t={error} />{a.aviso}
     <div className="caja tabla"><table><thead><tr><th>Promoción</th><th>Vigencia</th><th>Beneficio</th><th>Estado</th><th /></tr></thead><tbody>
-      {datos?.map((p) => <tr key={p.id}><td><b>{p.titulo}</b><p className="suave">{TIPOS[p.tipo]}{p.marca && ` · ${p.marca}`} · {p.productos?.nombre ?? p.categoria ?? 'toda la carta'}</p></td><td>{fecha(p.desde)} {hora(p.desde)}<br />a {fecha(p.hasta)} {hora(p.hasta)}</td>
-        <td>{[p.descuento_pct && `${p.descuento_pct}% de descuento`, p.likes_bono && `+${p.likes_bono} likes por pedido`].filter(Boolean).join(' · ') || 'Solo difusión'}</td>
+      {datos?.map((p) => <tr key={p.id}><td><b>{p.titulo}</b><p className="suave">{TIPOS[p.tipo]}{p.marca && ` de ${p.marca}`}, {p.productos?.nombre ?? p.categoria ?? 'toda la carta'}</p></td><td>{fecha(p.desde)} {hora(p.desde)}<br />a {fecha(p.hasta)} {hora(p.hasta)}</td>
+        <td>{[p.descuento_pct && `${p.descuento_pct}% de descuento`, p.likes_bono && `+${p.likes_bono} likes por pedido`].filter(Boolean).join(' y ') || 'Solo difusión'}</td>
         <td><span className={`eti ${+new Date(p.hasta) < Date.now() ? '' : EST[p.estado][1]}`}>{+new Date(p.hasta) < Date.now() ? 'Terminó' : EST[p.estado][0]}</span></td>
         <td><div className="fila">{p.estado === 'activa' ? <button className="b chico" onClick={() => cambiar(p, { estado: 'pausada' })}>Pausar</button>
           : p.tipo === 'campana' && !p.revision_legal ? <button className="b chico" onClick={() => cambiar(p, { revision_legal: true, estado: 'activa' })}>Revisión legal lista, activar</button>

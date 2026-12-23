@@ -1,0 +1,10 @@
+const T = {
+  tablero: 'M4 13a8 8 0 1 1 16 0M12 13l4-4M4 13v5h16v-5', puerta: 'M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18M14 12h.01', barra: 'M4 4h16l-8 9-8-9zM12 13v7M8 20h8M7 7.5h10', venta: 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3zM9 8h6M9 12h6',
+  pausa: 'M9 5v14M15 5v14', escudo: 'M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3zM12 8v5M12 16h.01', ojo: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', caja: 'M3 7h18v12H3zM3 11h18M7 15h4',
+  subida: 'M4 19V5M4 19h16M8 15l4-5 3 3 5-7', vuelta: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', luna: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5zM17 2.5v4M15 4.5h4', carta: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4zM9 9h6M9 13h6', cajas: 'M3 8l9-5 9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8',
+  promo: 'M4 10v4h4l8 5V5l-8 5H4zM19.5 9.5a4 4 0 0 1 0 5', corazon: 'M12 20s-7-4.3-8.8-8.6C1.9 8 4 5 7.2 5c2 0 3.6 1 4.8 2.7C13.2 6 14.8 5 16.8 5 20 5 22.1 8 20.8 11.4 19 15.7 12 20 12 20z', qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2',
+  equipo: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.6c2.1.8 3.5 2.7 3.5 5.4', local: 'M4 10l1.5-6h13L20 10M4 10v10h16V10M4 10h16M10 20v-5h4v5', espejo: 'M7 3h10v18H7zM10 7l4-2M10 11l4-2', menu: 'M4 7h16M4 12h16M4 17h16', camara: 'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+};
+export type NombreIcono = keyof typeof T;
+export const Icono = ({ n, s = 21 }: { n: NombreIcono; s?: number }) => <svg className="icono" width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={T[n]} /></svg>;
+export const Marca = ({ corta }: { corta?: boolean }) => <div className="marca"><Icono n="luna" s={28} />{corta ? <span className="nombre">Desvelo</span> : <span>Desvelo <small>para el local</small></span>}</div>;

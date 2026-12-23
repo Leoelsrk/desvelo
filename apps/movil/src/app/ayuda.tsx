@@ -15,8 +15,8 @@ export default function Ayuda() {
   useEffect(() => { verBloq(); }, [verBloq]);
   const pedir = (z: string | null) => correr(async () => { await rpc('pedir_ayuda', { p_zona: n?.zonas.find((x) => x.nombre === z)?.id ?? null }); setEnviada(true); });
   const listo = async (t: string) => { setQuien(null); setMotivo(null); setDetalle(''); await recargar(); verBloq(); if (pr.user) router.dismissTo('/explorar'); avisar({ texto: t }); };
-  return <Pantalla volver><T t="titulo">Ayuda y seguridad</T>
-    {n?.adentro ? <><Boton tono="ayuda" style={{ minHeight: 64 }} disabled={ocupado} onPress={() => pedir(zona)}>{enviada ? 'Avisar otra vez al staff' : 'Pedir ayuda al staff ahora'}</Boton>
+  return <Pantalla volver titulo="Ayuda">
+    {n?.adentro ? <><Boton tono="ayuda" icono="escudo" style={{ minHeight: 76, borderRadius: 38 }} disabled={ocupado} onPress={() => pedir(zona)}>{enviada ? 'Avisar otra vez al staff' : 'Pedir ayuda al staff ahora'}</Boton>
       {enviada && <Caja style={{ backgroundColor: c.lilaFondo }}><T fuerte color={c.lila2}>El aviso llegó a seguridad del local.</T><T t="chico" color={c.lila2}>{zona ? `Te buscan en: ${zona}.` : 'Marca tu zona para que te encuentren más rápido.'} Si estás en peligro inmediato, llama a Carabineros al 133.</T></Caja>}
       <T t="chico" color={c.suave}>¿Dónde estás? No es obligatorio.</T><Chips etiqueta="Zona" ops={n.zonas.map((z) => z.nombre)} sel={zona ? [zona] : []} onSel={(z) => { setZona(z); if (enviada) pedir(z); }} /></>
       : <Caja><T color={c.suave}>El aviso al staff funciona cuando estás dentro del local. Si estás en peligro, llama a Carabineros al 133.</T></Caja>}

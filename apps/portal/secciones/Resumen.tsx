@@ -1,28 +1,45 @@
 'use client';
-import { clp } from 'comun';
-import { Ctx, Dato, Error_, Vacio } from '@/componentes/ui';
-import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
+import { clp, hace, hora } from 'comun';
+import Barras from '@/componentes/Barras';
+import { Icono, NombreIcono } from '@/componentes/iconos';
+import { Ctx, Error_, Vacio } from '@/componentes/ui';
+import { Fila, rpc, useDatos } from '@/lib/supabase';
 
+const Pendiente = ({ i, t, d, ir, urgente }: { i: NombreIcono; t: string; d: string; ir: string; urgente?: boolean }) => <a className={`pendiente ${urgente ? 'urgente' : ''}`} href={`#${ir}`}><Icono n={i} /><span><b>{t}</b><span>{d}</span></span></a>;
+const varios = (n: number, uno: string, mas: string) => `${n} ${n === 1 ? uno : mas}`;
+
+/** Lo que jefatura mira de un vistazo: cuánta gente hay, cuánto se vende, cómo va la barra y qué hay que atender. */
 export default function Resumen({ local }: Ctx) {
-  const { datos: d, error } = useDatos(async () => {
-    const [n] = await ok(sb.from('noches').select('*').eq('local_id', local).lte('abre', new Date().toISOString()).order('abre', { ascending: false }).limit(1));
-    return n ? { n, r: await rpc('resumen_noche', { p_noche: n.id }) } : { n: null, r: null };
-  }, [local], 10000);
-  if (error) return <Error_ t={error} />;
-  if (!d) return null;
-  if (!d.r) return <Vacio>Todavía no hay noches. Crea la primera en Noches.</Vacio>;
-  const r = d.r; const atender = r.denuncias + r.ayudas + r.fotos_pendientes;
-  return <>
-    <p className="suave">{d.n.nombre}{d.n.cerrada_en ? ' · cerrada' : ''}</p>
-    <div className="rejilla">
-      <Dato t="Personas adentro" v={`${r.ingresados} / ${r.aforo}`} n={r.sin_app ? `${r.con_app} con la app, ${r.sin_app} sin la app` : undefined} />
-      <Dato t="Ventas en barra" v={clp(r.ventas_barra)} n={r.barra_manual ? `${clp(r.barra_manual)} en venta manual` : undefined} />
-      <Dato t="Ventas de entradas" v={clp(r.ventas_entradas)} />
-      <Dato t="Pedidos entregados" v={r.pedidos} n={r.espera_min === null ? undefined : `${String(r.espera_min).replace('.', ',')} min de espera promedio`} />
-      <Dato t="Matches" v={r.matches} n={`${r.likes} likes enviados`} />
-      <Dato t="Fotos del espejo" v={r.con_espejo} n={r.con_app ? `${Math.round(100 * r.con_espejo / r.con_app)}% de quienes usan la app` : undefined} />
-      {atender > 0 && <Dato alerta t="Por atender" v={atender} n={`${r.ayudas} de ayuda · ${r.denuncias} denuncias · ${r.fotos_pendientes} fotos`} />}
-    </div>
-    <div className="caja tabla"><h3 style={{ marginBottom: 8 }}>Lo más vendido</h3>{r.top.length ? <table><thead><tr><th>Producto</th><th className="num">Unidades</th><th className="num">Venta</th></tr></thead><tbody>{r.top.map((t: Fila) => <tr key={t.nombre}><td>{t.nombre}</td><td className="num">{t.unidades}</td><td className="num">{clp(t.venta)}</td></tr>)}</tbody></table> : <p className="suave">Aparece con el primer pedido entregado.</p>}</div>
-  </>;
+  const { datos: r, error } = useDatos(() => rpc<Fila | null>('tablero', { p_local: local }).then((x) => ({ x })), [local], 8000);
+  if (error && !r) return <Error_ t={error} />;
+  if (!r) return <div className="tablero"><div className="noche hueco" /><div className="caja hueco" /><div className="caja hueco" /><div className="caja hueco" /></div>;
+  const d = r.x; if (!d) return <Vacio>Todavía no hay noches. Crea la primera en Noches y lista.</Vacio>;
+  const total = d.ventas_barra + d.ventas_entradas, lleno = Math.min(100, Math.round((100 * d.ingresados) / d.aforo)), tope = Math.max(1, ...d.top.map((t: Fila) => t.unidades));
+  const espera = d.cola.mas_antiguo ? Math.floor((Date.now() - +new Date(d.cola.mas_antiguo)) / 60000) : 0, abierta = !d.cerrada;
+  const nada = !d.ayuda && !d.denuncias && !d.fotos_pendientes && !d.bajo_minimo.length && espera < 6;
+  return <><Error_ t={error} /><div className="tablero">
+    <section className="noche"><div className="datos-noche"><div><h2>{d.nombre}</h2><p>{abierta ? `Abierta desde las ${hora(d.abre)}, cierra a las ${hora(d.cierra)}` : 'Noche cerrada'}</p></div>
+        <div><p className="enorme">{d.ingresados}<span> personas adentro</span></p><div className={`aforo ${lleno >= 95 ? 'lleno' : ''}`} role="meter" aria-valuenow={d.ingresados} aria-valuemin={0} aria-valuemax={d.aforo} aria-label="Aforo"><div style={{ width: `${lleno}%` }} /></div><p>{lleno}% del aforo de {d.aforo}. {d.con_app} con la app, {d.sin_app} sin ella.</p></div></div>
+      <div><h3>Llegadas cada media hora</h3><Barras que="Personas" datos={d.tramos.map((t: Fila) => ({ desde: t.desde, v: t.ingresos }))} formato={(n) => varios(n, 'persona', 'personas')} alto={176} /></div></section>
+
+    <section className="caja dos"><div className="fila entre"><h3>Venta en barra</h3><a href="#caja">Ver caja</a></div><p className="cifra">{clp(d.ventas_barra)}</p><Barras que="Venta en barra" datos={d.tramos.map((t: Fila) => ({ desde: t.desde, v: t.barra }))} formato={clp} alto={184} />
+      <div className="fila pares"><span>Entradas <b>{clp(d.ventas_entradas)}</b></span><span>Total de la noche <b>{clp(total)}</b></span><span>Barra por persona <b>{d.ingresados ? clp(Math.round(d.barra_total / d.ingresados)) : '—'}</b></span></div></section>
+
+    <section className="caja pila"><h3>Por atender</h3>
+      {d.ayuda && <Pendiente urgente i="escudo" ir="seguridad" t={`${d.ayuda.nombre ?? 'Una persona'} pidió ayuda`} d={`${d.ayuda.zona ?? 'Sin zona'}, hace ${hace(d.ayuda.creado).replace('recién', 'un momento')}`} />}
+      {abierta && espera >= 6 && <Pendiente i="barra" ir="barra" t="La barra va lenta" d={`El pedido más antiguo lleva ${espera} min`} />}
+      {d.denuncias > 0 && <Pendiente i="ojo" ir="moderacion" t={varios(d.denuncias, 'denuncia por revisar', 'denuncias por revisar')} d="Decide si suspender el perfil" />}
+      {d.fotos_pendientes > 0 && <Pendiente i="camara" ir="moderacion" t={varios(d.fotos_pendientes, 'foto por aprobar', 'fotos por aprobar')} d="Nadie las ve hasta que las apruebes" />}
+      {d.bajo_minimo.length > 0 && <Pendiente i="cajas" ir="inventario" t="Stock bajo el mínimo" d={d.bajo_minimo.join(', ')} />}
+      {nada && <p className="suave">Todo en orden por ahora.</p>}</section>
+
+    <section className="caja pila"><div className="fila entre"><h3>La barra ahora</h3><a href="#barra">Ver pedidos</a></div>
+      <div className="etapas">{[['Nuevos', d.cola.nuevos], ['Preparando', d.cola.preparando], ['Listos', d.cola.listos]].map(([t, n]) => <div key={t}><b>{n}</b><span>{t}</span></div>)}</div>
+      <p className="suave">{varios(d.pedidos, 'pedido entregado', 'pedidos entregados')}{d.espera_min !== null ? `, listos en ${String(d.espera_min).replace('.', ',')} min en promedio` : ''}.</p></section>
+
+    <section className="caja pila"><h3>Lo más vendido</h3>{d.top.length ? <ul className="ranking">{d.top.slice(0, 5).map((t: Fila) => <li key={t.nombre}><div className="fila entre"><span>{t.nombre}</span><span className="suave">{t.unidades} unid., <b>{clp(t.venta)}</b></span></div><div className="riel"><div style={{ width: `${(100 * t.unidades) / tope}%` }} /></div></li>)}</ul> : <p className="suave">Aparece con el primer pedido entregado.</p>}</section>
+
+    <section className="caja pila"><h3>La gente en la app</h3><div className="etapas"><div><b>{d.matches}</b><span>Matches</span></div><div><b>{d.likes}</b><span>Likes</span></div><div><b>{d.con_espejo}</b><span>Fotos espejo</span></div></div>
+      <p className="suave">{d.con_app ? `${Math.round((100 * d.con_match) / d.con_app)}% de quienes usan la app ya hizo match.` : 'Aparece con el primer ingreso.'} <a href="#resultados">Ver resultados</a></p></section>
+  </div></>;
 }

@@ -26,7 +26,7 @@ export default function Resultados({ local }: Ctx) {
   return <><Error_ t={error} />{a.aviso}
     {!d.noches.length ? <Vacio>Aparece con la primera noche.</Vacio> : <div className="caja tabla"><table>
       <thead><tr><th>Noche</th><th>Usó la app<br />meta 30%</th><th>Hizo match<br />meta 25%</th><th>Barra por persona<br />meta +8%</th><th>Entrega del pedido<br />meta menos de 3 min</th><th>Volvió en 30 días<br />meta 20%</th></tr></thead>
-      <tbody>{d.noches.map((n: Fila) => <tr key={n.id}><td><b>{n.nombre}</b><br /><span className="suave">{fecha(n.abre)}{n.cerrada ? '' : ' · en curso'}</span></td>
+      <tbody>{d.noches.map((n: Fila) => <tr key={n.id}><td><b>{n.nombre}</b><br /><span className="suave">{fecha(n.abre)}{n.cerrada ? '' : ', en curso'}</span></td>
         {filas(n).map(([v, t, bien], i) => <td key={i}><b style={{ fontSize: 17 }}>{v}</b> {bien !== null && <span className={`eti ${bien ? 'ok' : 'ojo'}`}>{bien ? 'Cumple' : 'Bajo la meta'}</span>}<br /><span className="suave">{t}</span></td>)}</tr>)}</tbody>
     </table></div>}
     <p className="suave">Las metas son una sugerencia inicial, no un estándar del rubro. Para que estos números sirvan, recepción debe contar a quienes entran sin la app, y en Caja debe estar anotado lo que la barra vendió fuera de Desvelo (si no hubo, anota 0). Una sola noche no prueba nada: compara varias del mismo día de la semana.</p>
@@ -35,7 +35,7 @@ export default function Resultados({ local }: Ctx) {
         await ok(sb.from('noches_base').insert({ local_id: local, nombre: f.nombre, fecha: f.fecha, asistentes: Number(f.asistentes), ventas_barra: Number(f.ventas) }).select()); form.reset(); await recargar(); return 'Noche agregada a la comparación.'; }); }}>
         <label>Noche<input name="nombre" required maxLength={80} placeholder="Viernes 12, sin la app" /></label><label>Fecha<input name="fecha" type="date" required /></label>
         <label>Personas que entraron<input name="asistentes" type="number" min={1} required /></label><label>Venta total de barra ($)<input name="ventas" type="number" min={0} required /></label><button className="b" disabled={a.ocupado}>Agregar noche</button></form>
-      {base.map((b) => <div key={b.id} className="fila entre"><span>{b.nombre} · {b.fecha.split('-').reverse().join('-')} · {b.asistentes} personas · {clp(Math.round(b.ventas_barra / b.asistentes))} por persona</span>
+      {base.map((b) => <div key={b.id} className="fila entre"><span>{b.nombre}, {b.fecha.split('-').reverse().join('-')}, {b.asistentes} personas, {clp(Math.round(b.ventas_barra / b.asistentes))} por persona</span>
         <button className="b chico" disabled={a.ocupado} onClick={() => a.correr(async () => { await ok(sb.from('noches_base').delete().eq('id', b.id).select()); await recargar(); })}>Quitar</button></div>)}
     </div></>;
 }

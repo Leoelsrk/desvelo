@@ -1,0 +1,96 @@
+// Demo de administración: lo que usa el equipo del local, cada puesto en su equipo. La noche avanza sola: llega gente y entran pedidos.
+import './reloj';
+import { useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import estilos from 'virtual:estilos';
+import { cambio, llamar, root } from './base';
+import { sesiones } from './cliente';
+import { $, arrancar, equipo, fallo, guardarFoto, uno } from './comun';
+import { foto, LOOKS } from './dibujo';
+import Portal from '../../apps/portal/app/page';
+
+const NOMBRES = 'Martina,Benjamín,Sofía,Vicente,Florencia,Matías,Josefa,Joaquín,Catalina,Tomás,Antonia,Lucas,Emilia,Agustín,Trinidad,Cristóbal,Amanda,Felipe,Constanza,Ignacio,Javiera,Sebastián,Valentina,Rodrigo,Daniela,Camilo,Paula,Gonzalo,Millaray,Andrés,Fernanda,Bastián,Isidora,Maximiliano,Renata,Diego,Laura,Esteban,Carla,Pablo'.split(',');
+const nueva = (n: number, estado: 'usada' | 'vigente', noche: string) => root(`with u as (insert into auth.users (phone, phone_confirmed_at) select '5698' || lpad(((random() * 9999999)::int)::text, 7, '0') || i, now() from generate_series(1, $1::int) i returning id), f as (select id, row_number() over () as i, random() as r from u),
+  p as (insert into perfiles (user_id, nombre, nacimiento) select id, ($4::text[])[1 + floor(random() * ${NOMBRES.length})::int], (now() - interval '18 years 2 months' - random() * interval '14 years')::date from f returning user_id)
+  insert into entradas (noche_id, user_id, estado, ingreso_en, creado) select $2, id, $3, case when $3 = 'usada' then now() - (0.03 + 0.97 * (0.5 * r + 0.5 * (random() + random()) / 2 + 0.12 * random()) / 1.12) * interval '132 minutes' end, now() - interval '1 day' * random() from f`, [n, noche, estado, NOMBRES]);
+
+/** Una noche ya andando, para que los tableros tengan de qué hablar. */
+async function llenar(noche: string) {
+  await nueva(176, 'usada', noche); await nueva(34, 'vigente', noche);
+  const { local } = await uno('select local_id as local from noches where id = $1', [noche]);
+  await root(`insert into pagos (local_id, user_id, entrada_id, monto, proveedor, referencia, estado) select $1, user_id, id, 8000, 'simulado', 'demo', 'pagado' from entradas where noche_id = $2`, [local, noche]);
+  await root(`insert into conteo_puerta (noche_id, delta, creado) select $1, 1, now() - random() * interval '125 minutes' from generate_series(1, 46)`, [noche]);
+  await root(`do $$ declare e record; pd record; p uuid; t timestamptz; c int := 1000; k int; est uuid[];
+    begin select array_agg(id) into est from estaciones;
+      for e in select x.user_id, x.ingreso_en, x.noche_id, n.local_id from entradas x join noches n on n.id = x.noche_id, generate_series(1, 3) g where x.estado = 'usada' and random() < 0.75 order by random() loop
+        t := e.ingreso_en + interval '4 minutes' + random() * interval '80 minutes'; if t > now() - interval '9 minutes' or t < e.ingreso_en then continue; end if;
+        select * into pd from productos where activo order by random() * (case when nombre like 'Schop%' then 0.4 when nombre like 'Mojito%' then 0.55 when nombre like 'Pisco%' then 0.6 else 1 end) limit 1;
+        c := c + 1; k := 1 + (random() < 0.4)::int;
+        insert into pedidos (codigo, local_id, noche_id, estacion_id, comprador, retira, estado, total, likes_dados, creado, pagado_en, listo_en, entregado_en) values (c, e.local_id, e.noche_id, est[1 + c % 2], e.user_id, e.user_id, 'entregado', pd.precio * k, 2, t, t, t + interval '100 seconds' + random() * interval '3 minutes', t + interval '5 minutes' + random() * interval '3 minutes') returning id into p;
+        insert into pedido_items (pedido_id, producto_id, nombre, con_alcohol, cantidad, precio_lista, precio) values (p, pd.id, pd.nombre, pd.con_alcohol, k, pd.precio, pd.precio);
+        insert into pagos (local_id, user_id, pedido_id, monto, proveedor, referencia, estado, creado) values (e.local_id, e.user_id, p, pd.precio * k, 'simulado', 'demo', 'pagado', t);
+      end loop; update noches set ultimo_codigo = c where nombre = 'Viernes de lanzamiento'; end $$`);
+  await root(`insert into likes_movimientos (noche_id, user_id, tipo, cantidad) select noche_id, user_id, 'espejo', 5 from entradas where estado = 'usada' and random() < 0.42 on conflict do nothing`);
+  await root(`insert into likes (noche_id, de, a) select $1, x.user_id, y.user_id from entradas x, entradas y where x.user_id <> y.user_id and x.estado = 'usada' and y.estado = 'usada' and random() < 0.018 on conflict do nothing`, [noche]);
+  await root(`insert into matches (noche_id, a, b, creado) select $1, x.user_id, y.user_id, now() - random() * interval '70 minutes' from entradas x, entradas y where x.user_id < y.user_id and x.estado = 'usada' and y.estado = 'usada' and random() < 0.0042 on conflict do nothing`, [noche]);
+  await root(`insert into denuncias (local_id, noche_id, de, sobre, motivo, detalle, creado) select $1, $2, (select user_id from perfiles where nombre = 'Cami'), (select user_id from perfiles where nombre = 'Javi' limit 1), 'Mensajes insistentes o agresivos', 'Me escribió muchas veces seguidas.', now() - interval '11 minutes'`, [local, noche]);
+  await root(`insert into ayudas (local_id, noche_id, user_id, zona, creado) select $1, $2, (select user_id from perfiles where nombre = 'Anto' limit 1), 'Terraza', now() - interval '2 minutes'`, [local, noche]);
+  const cam = await root(`select user_id, nombre from perfiles where nombre in ('Nico', 'Isi')`);
+  for (const p of cam) { const ruta = `galeria/pendiente/${p.nombre}.jpg`; await guardarFoto(ruta, await foto(LOOKS[p.nombre], 2)); await root(`insert into fotos (user_id, tipo, ruta) values ($1, 'galeria', $2)`, [p.user_id, ruta]); }
+  for (let i = 0; i < 6; i++) await pedido();
+  await root(`update pedidos set pagado_en = now() - (12 - (codigo - (select min(codigo) from pedidos where estado = 'pagado'))) * interval '25 seconds' where estado = 'pagado'`);
+  const barra = await equipo('barra'), cola = await root(`select id from pedidos where estado = 'pagado' order by codigo`); for (const i of [0, 0, 1, 1, 2]) await llamar(barra, 'barra_avanzar', { p_pedido: cola[i].id });
+}
+async function pedido() {
+  const e = await uno(`select user_id from entradas where estado = 'usada' and not alcohol_bloqueado order by random() limit 1`), pd = await root(`select id from productos where activo and not pausado order by random() limit 1 + (random() < 0.4)::int`);
+  const r = await llamar(e.user_id, 'crear_pedido', { p_items: JSON.stringify(pd.map((x) => ({ producto_id: x.id, cantidad: Math.random() < 0.35 ? 2 : 1 }))) }), { id } = await uno(`select id from pagos where pedido_id = $1`, [r.pedido_id ?? r.pedido ?? r.id]);
+  await llamar(e.user_id, 'pagar_simulado', { p_pago: id });
+}
+
+let puesto = 'admin', vuelta = 0;
+/** Cada pocos segundos pasa algo, con las mismas funciones que usarían la puerta, la barra y cada teléfono. Nadie toca el puesto que se está mirando. */
+async function vida(noche: string) {
+  if (document.hidden) return; vuelta++;
+  const enBarra = puesto === 'barra' || location.hash === '#barra', enPuerta = puesto === 'recepcion' || location.hash === '#puerta';
+  const n = await uno(`select count(*) filter (where estado = 'pagado')::int as nuevos, count(*) filter (where estado in ('pagado','preparando','listo'))::int as todos from pedidos where noche_id = $1`, [noche]);
+  if (n.nuevos < 4 && n.todos < 9 && vuelta % 2) await pedido();
+  if (!enBarra) { const b = await equipo('barra'), p = await uno(`select id, estado, retira from pedidos where estado in ('pagado','preparando','listo') and coalesce(listo_en, pagado_en) < now() - interval '20 seconds' order by pagado_en limit 1`);
+    if (p?.estado === 'listo') await llamar(b, 'barra_entregar', { p_qr: await llamar(p.retira, 'qr_retiro', { p_pedido: p.id }) }); else if (p) await llamar(b, 'barra_avanzar', { p_pedido: p.id }); }
+  if (!enPuerta && vuelta % 2 === 0) { const r = await equipo('recepcion'); if (vuelta % 6 === 0) await llamar(r, 'puerta_sin_app', { p_local: (await uno('select local_id from noches where id = $1', [noche])).local_id });
+    else { const e = await uno(`select id, user_id from entradas where noche_id = $1 and estado = 'vigente' order by creado limit 1`, [noche]); if (e) { await llamar(r, 'puerta_escanear', { p_qr: (await llamar(e.user_id, 'qr_entrada', { p_entrada: e.id })).qr }); await llamar(r, 'puerta_confirmar', { p_entrada: e.id }); } } }
+  if ((await uno(`select count(*)::int as n from entradas where noche_id = $1 and estado = 'vigente'`, [noche])).n < 14) await nueva(12, 'vigente', noche);
+}
+
+type Equipo = 'computador' | 'tablet' | 'telefono';
+const PUESTOS: [string, string, string, Equipo[]][] = [
+  ['admin', 'Administración', 'Jefatura ve toda la noche y configura el local.', ['computador', 'tablet', 'telefono']],
+  ['recepcion', 'Puerta', 'Recepción escanea entradas y revisa la cédula.', ['tablet', 'telefono']],
+  ['barra', 'Barra', 'Recibe pedidos pagados y los entrega con el código.', ['tablet']],
+];
+const MEDIDAS: Record<Equipo, [number, number]> = { computador: [1360, 850], tablet: [1112, 800], telefono: [390, 800] }, NOMBRE = { computador: 'Computador', tablet: 'Tablet', telefono: 'Teléfono' };
+
+function Mando({ ids }: { ids: Record<string, string> }) {
+  const [p, setP] = useState('admin'), [q, setQ] = useState<Equipo>('computador'), actual = PUESTOS.find((x) => x[0] === p)!;
+  useEffect(() => { puesto = p; location.hash = ''; sesiones.portal.entrar(ids[p]); document.body.dataset.puesto = p; }, [p, ids]);
+  useEffect(() => {
+    const m = $('marco'), f = () => { // en un teléfono o tablet de verdad no se dibuja otro equipo encima: se usa la pantalla completa
+      const real = innerWidth < 1000, alto = innerHeight - $('mando').offsetHeight - (real ? 0 : 58), ancho = innerWidth - 56; m.dataset.equipo = real ? 'real' : q;
+      if (real) { m.style.cssText = `--ancho:${innerWidth}px;--alto:${alto}px;--escala:1`; return; }
+      let [w, h] = MEDIDAS[q]; if (q === 'computador' && ancho > w) { w = Math.min(ancho, 1680); h = Math.max(h, alto); }
+      const e = Math.min(1, ancho / w, alto / h); m.style.cssText = `--ancho:${w}px;--alto:${h}px;--escala:${e}`;
+    };
+    f(); addEventListener('resize', f); const o = new ResizeObserver(f); o.observe($('mando')); return () => { removeEventListener('resize', f); o.disconnect(); };
+  }, [q]);
+  return <><div className="puestos" role="group" aria-label="Quién lo usa">{PUESTOS.map(([k, t, , eq]) => <button key={k} aria-pressed={p === k} onClick={() => { setP(k); if (!eq.includes(q)) setQ(eq[0]); }}>{t}</button>)}</div>
+    <p className="quees">{actual[2]}</p>
+    <div className="equipos" role="group" aria-label="En qué equipo">{actual[3].map((x) => <button key={x} aria-pressed={q === x} onClick={() => setQ(x)}>{NOMBRE[x]}</button>)}</div></>;
+}
+
+arrancar().then(async (noche) => {
+  $('avance').textContent = 'Llenando la noche de gente'; await llenar(noche);
+  const ids = Object.fromEntries(await Promise.all(PUESTOS.map(async ([k]) => [k, await equipo(k)])));
+  const s = $('local').attachShadow({ mode: 'open' }); s.innerHTML = '<style></style><div class="cuerpo"></div>'; s.querySelector('style')!.textContent = estilos + ':host{container-type:inline-size;contain:layout paint}.cuerpo{height:var(--alto);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#7A69A6 #1B1429}';
+  createRoot(s.querySelector('.cuerpo')!).render(<Portal />); createRoot($('mando')).render(<Mando ids={ids} />);
+  let ocupado = false; setInterval(async () => { if (ocupado) return; ocupado = true; await vida(noche).catch(() => {}); ocupado = false; }, 4000); setInterval(cambio, 60000);
+  document.body.dataset.listo = 'si';
+}).catch(fallo);

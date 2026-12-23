@@ -26,7 +26,7 @@ export type Tarjeta = {
 export type EstadoPedido = 'invitacion' | 'pagado' | 'preparando' | 'listo' | 'entregado' | 'rechazado' | 'anulado';
 
 export const clp = (n: number) => '$' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-export const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false });
+export const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 export const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' });
 export function hace(iso: string, ahora = Date.now()) {
   const m = Math.max(0, Math.floor((ahora - new Date(iso).getTime()) / 60000));

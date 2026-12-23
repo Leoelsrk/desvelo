@@ -25,7 +25,7 @@ export default function Caja({ local }: Ctx) {
     l.href = u; l.download = `caja-${c.abre.slice(0, 10)}.csv`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
   };
   return <><Error_ t={error} />{a.aviso}
-    <div className="fila entre"><label style={{ width: 300, maxWidth: '100%' }}>Noche<select value={id} onChange={(e) => setCual(e.target.value)}>{noches.datos?.map((n) => <option key={n.id} value={n.id}>{n.nombre} · {fecha(n.abre)}</option>)}</select></label>
+    <div className="fila entre"><label style={{ width: 300, maxWidth: '100%' }}>Noche<select value={id} onChange={(e) => setCual(e.target.value)}>{noches.datos?.map((n) => <option key={n.id} value={n.id}>{n.nombre}, {fecha(n.abre)}</option>)}</select></label>
       <button className="b p" disabled={!c.movimientos.length} onClick={bajar}>Descargar para Excel</button></div>
     {!c.cerrada && <p className="aviso info">La noche sigue abierta: estos montos todavía pueden cambiar.</p>}
     <div className="rejilla"><Dato t="Total cobrado" v={clp(suma('cobrado'))} /><Dato t="Ya reembolsado" v={clp(suma('reembolsado'))} /><Dato t="Por reembolsar" v={clp(suma('por_reembolsar'))} alerta={suma('por_reembolsar') > 0} /><Dato t="Queda para el local" v={clp(suma('neto'))} n="Antes de comisiones e impuestos" /></div>

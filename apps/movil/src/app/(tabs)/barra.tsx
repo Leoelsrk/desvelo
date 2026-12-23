@@ -1,17 +1,18 @@
 import { ADVERTENCIA_ALCOHOL, CATEGORIAS, clp } from 'comun';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useAccion, useDesvelo } from '@/lib/datos';
 import { ES_DEMO, pagar } from '@/lib/pago';
 import { rpc } from '@/lib/sb';
-import { Boton, c, Caja, Chips, Corazon, Fila, Pantalla, T } from '@/ui';
+import { Boton, BotonIcono, c, Caja, Cambio, Corazon, Fila, Hueco, Pantalla, T } from '@/ui';
+import { Producto as Dibujo } from '@/ui/dibujos';
 
 export type Producto = { id: string; nombre: string; descripcion: string; categoria: string; con_alcohol: boolean; precio: number; precio_lista: number; disponible: boolean };
 type Promo = { id: string; tipo: string; titulo: string; descripcion: string; marca: string | null; descuento_pct: number; likes_bono: number; promueve_alcohol: boolean };
 
 export default function Barra() {
-  const { noche: n, matches, recargar } = useDesvelo(); const { ocupado, correr } = useAccion();
+  const { noche: n, matches, pedidos, recargar } = useDesvelo(); const { ocupado, correr } = useAccion();
   const { match } = useLocalSearchParams<{ match?: string }>(); const inv = matches.find((m) => m.id === match);
   const [carta, setCarta] = useState<{ productos: Producto[]; promociones: Promo[] } | null>(null);
   const [cat, setCat] = useState('Todo'); const [carro, setCarro] = useState<Record<string, number>>({});
@@ -29,20 +30,26 @@ export default function Barra() {
     setCarro({}); await recargar(); router.setParams({ match: undefined }); router.navigate('/pedidos');
   });
 
-  if (n === undefined) return <Pantalla>{null}</Pantalla>;
-  if (!n) return <Pantalla><Caja><T t="titulo">La barra se abre con tu entrada</T><T color={c.suave}>Primero elige una noche en Entrada.</T></Caja></Pantalla>;
-  return <Pantalla pie={elegidos.length > 0 && n.adentro ? <View style={{ padding: 12, borderTopWidth: 1, borderColor: c.linea }}><Boton tono="coral" disabled={ocupado} onPress={comprar}>{`${inv ? `Invitar a ${inv.persona.nombre}` : 'Pagar'} · ${clp(total)}${ES_DEMO ? ' (demo)' : ''}`}</Boton></View> : undefined}>
-    <T t="titulo">{inv ? `Invitar a ${inv.persona.nombre}` : 'Pide en la barra'}</T>
-    {inv ? <Caja style={{ backgroundColor: c.lilaFondo }}><T t="chico" color={c.lila2}>Elige un producto. {inv.persona.nombre} lo acepta, puede cambiarlo por otro del mismo valor o menos, y lo retira con su código.</T><Boton tono="texto" onPress={() => router.setParams({ match: undefined })}>Cancelar invitación</Boton></Caja>
-      : <Caja style={{ flexDirection: 'row' }}><Corazon s={18} /><T t="chico" color={c.claro} style={{ flex: 1 }}>{n.extra_ganados < n.reglas.tope ? `Sumas ${n.reglas.pedido} likes por pedido retirado, sin importar cuántos productos lleve. Cuenta igual si pides agua o algo sin alcohol. Llevas ${n.extra_ganados} de ${n.reglas.tope} extra.` : `Ya sumaste los ${n.reglas.tope} likes extra de esta noche.`}</T></Caja>}
-    {!n.adentro && <Caja><T t="chico" color={c.suave}>Puedes mirar la carta. Los pedidos se activan cuando recepción confirma tu entrada.</T></Caja>}
-    {n.alcohol_bloqueado && <Caja><T t="chico" color={c.alerta}>La barra pausó la venta de alcohol para ti esta noche. Puedes pedir agua, algo sin alcohol o comida.</T></Caja>}
-    {!inv && carta?.promociones.map((p) => <Caja key={p.id} style={{ borderColor: c.lila, backgroundColor: c.panel2 }}>{p.marca && <T t="chico" fuerte color={c.suave}>Publicidad · {p.marca}</T>}<T fuerte>{p.titulo}</T>{!!p.descripcion && <T t="chico" color={c.claro}>{p.descripcion}</T>}{(p.descuento_pct > 0 || p.likes_bono > 0) && <T t="chico" fuerte color={c.lila2}>{[p.descuento_pct > 0 && `${p.descuento_pct}% de descuento`, p.likes_bono > 0 && `+${p.likes_bono} likes al retirar`].filter(Boolean).join(' · ')}</T>}{p.promueve_alcohol && <T t="chico" color={c.suave}>{ADVERTENCIA_ALCOHOL}</T>}</Caja>)}
-    <Chips etiqueta="Categorías" ops={['Todo', ...CATEGORIAS]} sel={[cat]} onSel={setCat} />
-    {carta?.productos.filter((p) => cat === 'Todo' || p.categoria === cat).map((p) => { const q = carro[p.id] ?? 0, bloq = !p.disponible || (p.con_alcohol && n.alcohol_bloqueado); return <Caja key={p.id} style={{ flexDirection: 'row', alignItems: 'center', opacity: bloq ? 0.5 : 1 }}>
-      <View style={{ flex: 1 }}><T fuerte>{p.nombre}</T><T t="chico" color={c.suave}>{p.descripcion}</T><T t="chico" color={c.claro}>{clp(p.precio)}{p.precio < p.precio_lista && <>{'  '}<T t="chico" color={c.suave} style={{ textDecorationLine: 'line-through' }}>{clp(p.precio_lista)}</T></>}{!p.disponible && ' · agotado por ahora'}</T></View>
-      {q > 0 && <><Boton tono="linea" etiqueta={`Quitar uno de ${p.nombre}`} style={{ width: 46, minHeight: 46, paddingHorizontal: 0 }} onPress={() => poner(p, -1)}>−</Boton><T fuerte style={{ width: 22, textAlign: 'center' }}>{q}</T></>}
-      <Boton etiqueta={`Agregar ${p.nombre}`} style={{ width: 46, minHeight: 46, paddingHorizontal: 0 }} disabled={bloq || !n.adentro} onPress={() => poner(p, 1)}>+</Boton></Caja>; })}
+  const unidades = elegidos.reduce((x, p) => x + carro[p.id], 0), enCurso = pedidos.filter((p) => ['invitacion', 'pagado', 'preparando', 'listo'].includes(p.estado)).length;
+  const lateral = { marginHorizontal: -18 }, cats = ['Todo', ...CATEGORIAS.filter((x) => carta?.productos.some((p) => p.categoria === x))];
+
+  if (n === undefined) return <Pantalla titulo="Barra">{null}</Pantalla>;
+  if (!n) return <Pantalla titulo="Barra"><View style={{ paddingTop: 60, gap: 14 }}><T t="gigante">La barra se abre con tu entrada</T><T color={c.suave}>Primero elige una noche.</T><Boton onPress={() => router.navigate('/')}>Ver las noches</Boton></View></Pantalla>;
+  return <Pantalla titulo={inv ? `Invitar a ${inv.persona.nombre}` : 'Barra'} pie={elegidos.length > 0 && n.adentro ? <View style={{ padding: 12, gap: 6 }}><Boton tono="coral" style={{ minHeight: 60, borderRadius: 30, justifyContent: 'center' }} disabled={ocupado} onPress={comprar}>{`${inv ? `Invitar a ${inv.persona.nombre}` : `Pagar ${unidades} ${unidades === 1 ? 'producto' : 'productos'}`} · ${clp(total)}`}</Boton>{ES_DEMO && <T t="chico" color={c.suave} style={{ textAlign: 'center' }}>Demostración: no se cobra dinero.</T>}</View> : undefined}>
+    {inv ? <Caja style={{ backgroundColor: c.lilaFondo }}><T color={c.lila2}>Elige un producto. {inv.persona.nombre} lo acepta, puede cambiarlo por otro del mismo valor o menos, y lo retira con su código.</T><Boton tono="linea" onPress={() => router.setParams({ match: undefined })}>Cancelar invitación</Boton></Caja>
+      : <Cambio ops={[{ k: 'barra', t: 'Carta' }, { k: 'pedidos', t: 'Mis pedidos', n: enCurso }]} sel="barra" onSel={(k) => { if (k === 'pedidos') router.navigate('/pedidos'); }} />}
+    {!n.adentro && <T color={c.suave}>Puedes mirar la carta. Los pedidos se activan cuando recepción confirma tu entrada.</T>}
+    {n.alcohol_bloqueado && <Caja><T color={c.alerta}>La barra pausó la venta de alcohol para ti esta noche. Puedes pedir agua, algo sin alcohol o comida.</T></Caja>}
+    {!inv && !!carta?.promociones.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={lateral} contentContainerStyle={{ gap: 12, paddingHorizontal: 18 }}>{carta.promociones.map((p, i) => { const tinta = i % 2 ? c.tinta : c.negro; return <View key={p.id} style={{ width: 268, borderRadius: 22, padding: 18, gap: 5, backgroundColor: i % 2 ? '#4A2F96' : c.coral }}>{p.marca && <T t="chico" fuerte color={tinta}>Publicidad de {p.marca}</T>}<T t="titulo" color={tinta} style={{ fontSize: 22, lineHeight: 25 }}>{p.titulo}</T>{!!p.descripcion && <T color={tinta} style={{ opacity: 0.85 }}>{p.descripcion}</T>}{(p.descuento_pct > 0 || p.likes_bono > 0) && <T fuerte color={tinta}>{[p.descuento_pct > 0 && `${p.descuento_pct}% menos`, p.likes_bono > 0 && `${p.likes_bono} likes extra al retirar`].filter(Boolean).join(' y ')}</T>}{p.promueve_alcohol && <T t="chico" color={tinta}>{ADVERTENCIA_ALCOHOL}</T>}</View>; })}</ScrollView>}
+    {!inv && <Fila style={{ gap: 12, alignItems: 'flex-start' }}><View style={{ paddingTop: 2 }}><Corazon s={20} /></View><T color={c.claro} style={{ flex: 1 }}>{n.extra_ganados < n.reglas.tope ? `Cada pedido que retiras suma ${n.reglas.pedido} likes, también si es agua. Llevas ${n.extra_ganados} de ${n.reglas.tope}.` : `Ya sumaste los ${n.reglas.tope} likes extra de esta noche.`}</T></Fila>}
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={lateral} contentContainerStyle={{ gap: 8, paddingHorizontal: 18 }}>{cats.map((x) => <Pressable key={x} accessibilityRole="button" aria-pressed={cat === x} onPress={() => setCat(x)} style={{ minHeight: 42, borderRadius: 21, paddingHorizontal: 18, justifyContent: 'center', backgroundColor: cat === x ? c.lila : c.panel2 }}><T fuerte color={cat === x ? c.negro : c.claro}>{x}</T></Pressable>)}</ScrollView>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+      {!carta && [0, 1, 2, 3].map((i) => <Hueco key={i} style={{ flexBasis: '46%', flexGrow: 1, height: 226 }} />)}
+      {carta?.productos.filter((p) => cat === 'Todo' || p.categoria === cat).map((p) => { const q = carro[p.id] ?? 0, bloq = !p.disponible || (p.con_alcohol && n.alcohol_bloqueado); return <View key={p.id} style={{ flexBasis: '46%', flexGrow: 1, maxWidth: '50%', backgroundColor: c.panel, borderRadius: 22, padding: 14, gap: 8, opacity: bloq ? 0.5 : 1, borderWidth: 2, borderColor: q ? c.lila : 'transparent' }}>
+        <View style={{ alignItems: 'center', paddingVertical: 4 }}><Dibujo nombre={p.nombre} categoria={p.categoria} />{p.precio < p.precio_lista && <View style={{ position: 'absolute', top: 0, left: 0, backgroundColor: c.coral, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 9 }}><T t="chico" fuerte color={c.negro}>−{Math.round(100 * (1 - p.precio / p.precio_lista))}%</T></View>}</View>
+        <View style={{ flex: 1 }}><T fuerte style={{ fontSize: 16 }}>{p.nombre}</T><T t="chico" color={c.suave}>{p.disponible ? p.descripcion : 'Agotado por ahora'}</T></View>
+        <Fila style={{ justifyContent: 'space-between', minHeight: 44, flexWrap: 'wrap' }}><View><T fuerte style={{ fontSize: 16 }}>{clp(p.precio)}</T>{p.precio < p.precio_lista && <T t="chico" color={c.suave} style={{ textDecorationLine: 'line-through' }}>{clp(p.precio_lista)}</T>}</View>
+          {n.adentro && <Fila style={{ gap: 6 }}>{q > 0 && <><BotonIcono n="menos" etiqueta={`Quitar uno de ${p.nombre}`} style={{ width: 36 }} onPress={() => poner(p, -1)} /><T fuerte>{q}</T></>}{!bloq && <BotonIcono n="mas" etiqueta={`Agregar ${p.nombre}`} color={c.negro} style={{ backgroundColor: c.lila, ...(q > 0 && { width: 36 }) }} onPress={() => poner(p, 1)} />}</Fila>}</Fila></View>; })}</View>
     <T t="chico" color={c.suave}>Alcohol solo para mayores de 18 años, con edad verificada en puerta. {ADVERTENCIA_ALCOHOL}</T>
   </Pantalla>;
 }

@@ -14,7 +14,7 @@ export default function Seguridad({ local }: Ctx) {
   return <><Error_ t={error} />{a.aviso}
     {datos?.length === 0 && <Vacio>Sin avisos por ahora. Deja esta pantalla abierta: los avisos de ayuda aparecen al instante.</Vacio>}
     {datos?.map((x) => <div key={x.id} className={`caja fila entre ${x.estado === 'abierta' ? 'dato alerta' : ''}`}>
-      <div><p style={{ fontSize: 18, fontWeight: 700 }}>{x.nombre ?? 'Una persona'} pidió ayuda</p><p>{x.zona ? `Zona: ${x.zona}` : 'No indicó zona'} · hace {hace(x.creado)}</p></div>
-      {x.estado === 'abierta' ? <button className="b p" disabled={a.ocupado} onClick={() => a.correr(async () => { await rpc('atender_ayuda', { p_ayuda: x.id }); recargar(); })}>Marcar atendida</button> : <span className="eti ok">Atendida</span>}
+      <div><p style={{ fontSize: 22, fontWeight: 700 }}>{x.nombre ?? 'Una persona'} pidió ayuda</p><p>{x.zona ? `Zona: ${x.zona}` : 'No indicó zona'}, hace {hace(x.creado)}</p></div>
+      {x.estado === 'abierta' ? <button className="b p grande" disabled={a.ocupado} onClick={() => a.correr(async () => { await rpc('atender_ayuda', { p_ayuda: x.id }); recargar(); })}>Marcar atendida</button> : <span className="eti ok">Atendida</span>}
     </div>)}</>;
 }

@@ -1,13 +1,14 @@
 import { clp, fecha, hora } from 'comun';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import QR from 'react-native-qrcode-svg';
-import { useAccion, useDesvelo } from '@/lib/datos';
+import { Noche, useAccion, useDesvelo } from '@/lib/datos';
 import { elegirLocal, useLocal } from '@/lib/local';
 import { ES_DEMO, pagar } from '@/lib/pago';
 import { rpc } from '@/lib/sb';
-import { Boton, c, Caja, Fila, Pantalla, T } from '@/ui';
+import { Boton, c, Caja, Corazon, Fila, Foto, Hueco, Icono, NombreIcono, Pantalla, Sombra, T } from '@/ui';
+import { Afiche } from '@/ui/dibujos';
 
 type Disp = { id: string; nombre: string; local: string; local_codigo: string; direccion: string | null; abre: string; cierra: string; precio: number; en_lista: boolean };
 
@@ -24,9 +25,24 @@ function QrEntrada({ id }: { id: string }) {
     pedir(); const i = setInterval(() => setSeg((s) => Math.max(0, s - 1)), 1000);
     return () => { vivo = false; clearTimeout(t); clearInterval(i); };
   }, [id]);
-  return <View style={{ backgroundColor: c.tinta, borderRadius: 20, padding: 20, alignItems: 'center', gap: 12 }}>
-    {qr ? <View testID="qr" accessible accessibilityLabel="Código QR de tu entrada"><QR value={qr} size={216} backgroundColor={c.tinta} color={c.negro} ecl="M" /></View> : <View style={{ height: 216 }} />}
-    <T t="chico" color="#2A2338" style={{ textAlign: 'center' }}>{error ? 'Sin conexión. El código se actualiza apenas vuelva la señal.' : `Cambia en ${seg} s. Una captura de pantalla no sirve.`}</T></View>;
+  return <View style={{ alignItems: 'center', gap: 12 }}>
+    {qr ? <View testID="qr" accessible accessibilityLabel="Código QR de tu entrada" style={{ padding: 8, backgroundColor: '#fff' }}><QR value={qr} size={208} backgroundColor="#fff" color={c.negro} ecl="M" /></View> : <View style={{ height: 224 }} />}
+    <T t="chico" color="#4A3F66" style={{ textAlign: 'center' }}>{error ? 'Sin conexión. El código se actualiza apenas vuelva la señal.' : `Se renueva en ${seg} s. Una captura no sirve.`}</T></View>;
+}
+
+/** El boleto: talón con la noche arriba, corte perforado y código abajo. */
+function Boleto({ n }: { n: Noche }) {
+  const hueco = { position: 'absolute' as const, top: -13, width: 26, height: 26, borderRadius: 13, backgroundColor: c.fondo };
+  return <View style={{ borderRadius: 26, overflow: 'hidden', backgroundColor: '#fff' }}>
+    <View style={{ minHeight: 178, justifyContent: 'flex-end' }}><Afiche clave={n.noche} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra alto="85%" fuerza={0.8} />
+      <View style={{ padding: 20, paddingBottom: 24, gap: 6 }}><T t="gigante">{n.noche}</T><T fuerte color={c.claro}>{n.local}</T></View></View>
+    <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 16, backgroundColor: '#fff' }}><View style={[hueco, { left: -13 }]} /><View style={[hueco, { right: -13 }]} /><View style={{ position: 'absolute', top: 0, left: 22, right: 22, borderTopWidth: 2, borderStyle: 'dashed', borderColor: '#C9BFE0' }} />
+      <Fila style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>{[['Fecha', fecha(n.abre)], ['Abre', hora(n.abre)], ['Cierra', hora(n.cierra)], ['Entrada', n.tipo]].map(([t, v]) => <View key={t}><T t="chico" color="#665C80">{t}</T><T fuerte color={c.negro}>{v}</T></View>)}</Fila>
+      <QrEntrada id={n.entrada_id} /></View></View>;
+}
+
+function Acceso({ icono, titulo, texto, onPress, fondo, tinta = c.tinta }: { icono: NombreIcono; titulo: string; texto: string; onPress: () => void; fondo: string; tinta?: string }) {
+  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flex: 1, minHeight: 138, borderRadius: 22, padding: 16, backgroundColor: fondo, justifyContent: 'space-between', transform: [{ scale: pressed ? 0.97 : 1 }] })}><Icono n={icono} s={28} color={tinta} /><View><T t="sub" color={tinta}>{titulo}</T><T t="chico" color={tinta} style={{ opacity: 0.8 }}>{texto}</T></View></Pressable>;
 }
 
 export default function Entrada() {
@@ -40,20 +56,25 @@ export default function Entrada() {
   useEffect(() => { cargar(); }, [cargar, n?.entrada_id]);
   const obtener = (d: Disp) => correr(async () => { await pagar(await rpc('obtener_entrada', { p_noche: d.id })); await recargar(); });
 
+  const gastados = n ? n.reglas.ingreso + n.extra_ganados + (n.espejo_likes_dados ? n.reglas.espejo : 0) : 0, lleno = gastados ? Math.min(1, n!.likes / gastados) : 0;
   return <Pantalla>
-    {n && <><View><T t="chico" fuerte color={c.suave}>Tu entrada · {n.tipo}</T><T t="gigante">{n.noche}</T><T color={c.suave}>{n.local} · {fecha(n.abre)} · {hora(n.abre)} a {hora(n.cierra)}</T></View>
-      {(!n.adentro || verQr) && <QrEntrada id={n.entrada_id} />}
-      <Caja><Fila style={{ alignItems: 'flex-start' }}><View style={{ width: 10, height: 10, borderRadius: 5, marginTop: 6, backgroundColor: n.adentro ? c.menta : '#F5C26B' }} /><View style={{ flex: 1 }}>
-        <T fuerte>{n.adentro ? 'Ingresaste, mayoría de edad verificada' : 'Falta verificar tu edad en la puerta'}</T>
-        <T t="chico" color={c.suave}>{n.adentro ? 'Tu perfil solo se ve dentro del local y se apaga al cierre.' : `Muestra este código en recepción junto a tu cédula. Al entrar recibes ${n.reglas.ingreso} likes y se activa el modo noche. No guardamos foto de tu cédula.`}</T></View></Fila></Caja>
-      {n.adentro && <><Boton tono="coral" onPress={() => router.navigate('/explorar')}>Ver quién está esta noche</Boton>
-        <Caja><T fuerte>Espejo de la entrada</T><T t="chico" color={c.suave}>{n.espejo ? `Tu foto de esta noche ya es tu primera foto, visible para ${n.espejo.visibilidad === 'todos' ? 'todos en modo noche' : 'tus matches'}. Se borra al cierre.` : `Opcional. Una foto de cómo vienes hoy, sin retoques. Será tu primera foto${n.espejo_likes_dados ? '.' : ` y desbloquea ${n.reglas.espejo} likes.`}`}</T>
-          <Boton tono="linea" onPress={() => router.push('/espejo')}>{n.espejo ? 'Ver o quitar mi foto' : 'Cómo usar el espejo'}</Boton></Caja>
-        <Boton tono="texto" onPress={() => setVerQr(!verQr)}>{verQr ? 'Ocultar mi código' : 'Mostrar mi código de entrada'}</Boton></>}</>}
-    {!!visibles?.length && <><T t="titulo">{n ? 'Próximas noches' : '¿A qué noche vas?'}</T>{visibles.map((d) => <Caja key={d.id}><T t="sub">{d.nombre}</T><T t="chico" color={c.suave}>{d.local}{d.direccion ? ` · ${d.direccion}` : ''}{'\n'}{fecha(d.abre)} · {hora(d.abre)} a {hora(d.cierra)}</T>
-      {d.en_lista && <T t="chico" color={c.menta}>Estás en la lista: tu entrada es liberada.</T>}
-      <Boton disabled={ocupado} onPress={() => obtener(d)}>{d.precio ? `Comprar entrada · ${clp(d.precio)}${ES_DEMO ? ' (demo)' : ''}` : 'Obtener mi entrada'}</Boton></Caja>)}</>}
+    {n && !n.adentro && <><Boleto n={n} />
+      <Fila style={{ alignItems: 'flex-start', gap: 14 }}><Icono n="info" color="#F5C26B" /><View style={{ flex: 1, gap: 2 }}><T fuerte>Falta verificar tu edad en la puerta</T><T color={c.suave}>Muestra este código junto a tu cédula. Al entrar recibes {n.reglas.ingreso} likes. No guardamos foto de tu cédula.</T></View></Fila></>}
+    {n?.adentro && <><View style={{ borderRadius: 26, overflow: 'hidden', minHeight: 236, justifyContent: 'flex-end' }}><Afiche clave={n.noche} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra alto="96%" />
+        <View style={{ padding: 20, gap: 12 }}><View><T fuerte color={c.menta}>Estás adentro, edad verificada</T><T t="gigante">{n.noche}</T><T color={c.claro}>{n.local}, hasta las {hora(n.cierra)}</T></View>
+          <View style={{ gap: 7 }}><Fila><Corazon s={18} /><T fuerte>{n.likes === 1 ? 'Te queda 1 like' : `Te quedan ${n.likes} likes`}</T></Fila><View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.18)' }}><View style={{ width: `${lleno * 100}%`, height: 8, borderRadius: 4, backgroundColor: c.coral }} /></View></View></View></View>
+      <Boton tono="coral" onPress={() => router.navigate('/explorar')}>Ver quién está esta noche</Boton>
+      <Fila style={{ gap: 12, alignItems: 'stretch' }}><Acceso icono="barra" titulo="Pedir en la barra" texto={n.extra_ganados < n.reglas.tope ? `Sin fila, y suma ${n.reglas.pedido} likes` : 'Paga y retira sin fila'} fondo={c.lila} tinta={c.negro} onPress={() => router.navigate('/barra')} />
+        {n.espejo ? <Pressable accessibilityRole="button" accessibilityLabel="Ver o quitar mi foto del espejo" onPress={() => router.push('/espejo')} style={{ flex: 1, minHeight: 138, borderRadius: 22, overflow: 'hidden', justifyContent: 'flex-end' }}><Foto foto={n.espejo} alt="Tu foto del espejo" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra /><View style={{ padding: 16 }}><T t="sub">Tu foto de hoy</T><T t="chico" color={c.claro}>Se borra al cierre</T></View></Pressable>
+          : <Acceso icono="camara" titulo="Foto del espejo" texto={n.espejo_likes_dados ? 'Opcional, en la entrada' : `Opcional, suma ${n.reglas.espejo} likes`} fondo={c.panel2} onPress={() => router.push('/espejo')} />}</Fila>
+      {verQr ? <><Boleto n={n} /><Boton tono="texto" onPress={() => setVerQr(false)}>Ocultar mi código</Boton></> : <Boton tono="linea" icono="qr" onPress={() => setVerQr(true)}>Mostrar mi código de entrada</Boton>}</>}
+    {disp === null && !n && <><Hueco style={{ height: 40, width: '70%' }} /><Hueco style={{ height: 300 }} /></>}
+    {!!visibles?.length && <><T t={n ? 'titulo' : 'gigante'}>{n ? 'Próximas noches' : '¿A qué noche vas?'}</T>{visibles.map((d) => <View key={d.id} style={{ backgroundColor: c.panel, borderRadius: 26, overflow: 'hidden' }}>
+      <View style={{ height: n ? 120 : 176 }}><Afiche clave={d.nombre} style={{ flex: 1 }} /></View>
+      <View style={{ padding: 18, gap: 12 }}><View style={{ gap: 3 }}><T t="titulo">{d.nombre}</T><T color={c.suave}>{d.local}{d.direccion ? `, ${d.direccion}` : ''}</T><T fuerte color={c.claro}>{fecha(d.abre)}, de {hora(d.abre)} a {hora(d.cierra)}</T></View>
+        {d.en_lista && <T fuerte color={c.menta}>Estás en la lista: tu entrada es liberada.</T>}
+        <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => obtener(d)}>{d.precio ? `Comprar entrada · ${clp(d.precio)}` : 'Obtener mi entrada'}</Boton>{!!d.precio && ES_DEMO && <T t="chico" color={c.suave} style={{ textAlign: 'center' }}>Demostración: no se cobra dinero.</T>}</View></View>)}</>}
     {!!otras && <Boton tono="texto" onPress={() => elegirLocal(null)}>{`Ver noches de otros locales (${otras})`}</Boton>}
-    {visibles?.length === 0 && n === null && <Caja><T fuerte>Todavía no hay noches publicadas</T><T t="chico" color={c.suave}>Cuando el local abra la próxima, aparece aquí.</T></Caja>}
+    {visibles?.length === 0 && n === null && <Caja><T fuerte>Todavía no hay noches publicadas</T><T color={c.suave}>Cuando el local abra la próxima, aparece aquí.</T></Caja>}
   </Pantalla>;
 }

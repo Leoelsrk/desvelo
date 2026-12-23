@@ -5,7 +5,7 @@ type Dest = string | { pathname: string; params?: Record<string, string | undefi
 type Lugar = { ruta: string; params: Record<string, string | undefined> };
 let pila: Lugar[] = [{ ruta: '/', params: {} }]; const oyen = new Set<() => void>();
 const poner = (p: Lugar[]) => { pila = p; oyen.forEach((f) => f()); };
-const TABS: Record<string, string> = { '/': 'index', '/explorar': 'explorar', '/barra': 'barra', '/pedidos': 'pedidos', '/perfil': 'perfil' };
+const TABS: Record<string, string> = { '/': 'index', '/explorar': 'explorar', '/chats': 'chats', '/barra': 'barra', '/pedidos': 'pedidos', '/perfil': 'perfil' };
 const lugar = (d: Dest): Lugar => (typeof d === 'string' ? { ruta: d, params: {} } : { ruta: d.pathname, params: d.params ?? {} });
 const pantalla = (r: string): [string, Record<string, string>] => { if (TABS[r]) return ['(tabs)', {}]; const [, a, b] = r.split('/'); return b ? (a === 'l' ? ['l/[codigo]', { codigo: b }] : [`${a}/[id]`, { id: b }]) : [a, {}]; };
 const ir = (d: Dest) => { const l = lugar(d); if (TABS[l.ruta]) poner([l]); else poner([...pila, l]); };
@@ -28,12 +28,12 @@ export function Stack({ children }: { children: ReactNode; screenOptions?: objec
   return <V key={final + (l.ruta.split('/')[2] ?? '')} />;
 }
 Stack.Protected = Protegida; Stack.Screen = Nada;
-type OpTab = { title: string; tabBarBadge?: number; tabBarBadgeStyle?: { backgroundColor: string; color: string } };
+type OpTab = { title: string; tabBarBadge?: number; href?: null; tabBarIcon?: (p: { focused: boolean }) => ReactNode };
 export function Tabs({ children, screenOptions: o }: { children: ReactNode; screenOptions: any }) {
   const l = useLugar(), tabs = Children.toArray(children).filter(isValidElement).map((h) => (h as ReactElement<{ name: string; options: OpTab }>).props), act = TABS[l.ruta] ?? 'index', V = vistas[act];
   return <View style={{ flex: 1 }}><View style={[{ flex: 1 }, o.sceneStyle]}><V key={act} /></View>
-    <View accessibilityRole="tablist" style={[{ flexDirection: 'row', borderTopWidth: 1 }, o.tabBarStyle]}>{tabs.map((t) => { const on = t.name === act, b = t.options.tabBarBadge; return <Pressable key={t.name} accessibilityRole="tab" aria-selected={on} onPress={() => router.navigate(t.name === 'index' ? '/' : `/${t.name}`)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-      {o.tabBarIcon({ focused: on })}<Text style={[o.tabBarLabelStyle, { color: on ? o.tabBarActiveTintColor : o.tabBarInactiveTintColor }]}>{t.options.title}</Text>
-      {!!b && <Text style={{ position: 'absolute', top: 8, right: '18%', minWidth: 18, borderRadius: 9, textAlign: 'center', fontSize: 12, lineHeight: 18, fontFamily: 'Inter_700Bold', ...t.options.tabBarBadgeStyle }}>{b}</Text>}</Pressable>; })}</View></View>;
+    <View accessibilityRole="tablist" style={[{ flexDirection: 'row', borderTopWidth: 1 }, o.tabBarStyle]}>{tabs.filter((t) => t.options.href !== null).map((t) => { const on = t.name === act || (act === 'pedidos' && t.name === 'barra'), b = t.options.tabBarBadge; return <Pressable key={t.name} accessibilityRole="tab" aria-selected={on} onPress={() => router.navigate(t.name === 'index' ? '/' : `/${t.name}`)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+      {t.options.tabBarIcon?.({ focused: on })}<Text style={[o.tabBarLabelStyle, { color: on ? o.tabBarActiveTintColor : o.tabBarInactiveTintColor }]}>{t.options.title}</Text>
+      {!!b && <Text style={{ position: 'absolute', top: 0, right: '22%', minWidth: 18, borderRadius: 9, textAlign: 'center', fontSize: 12, lineHeight: 18, fontFamily: 'Inter_700Bold', ...o.tabBarBadgeStyle }}>{b}</Text>}</Pressable>; })}</View></View>;
 }
 Tabs.Screen = Nada;

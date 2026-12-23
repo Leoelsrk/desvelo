@@ -11,7 +11,7 @@ export default function Acceso({ local }: Ctx) {
   const { datos: l, error } = useDatos(() => ok(sb.from('locales').select('nombre, codigo').eq('id', local).single()), [local]);
   const [qr, setQr] = useState(''); const a = useAccion();
   const enlace = l && APP ? `${APP}/l/${l.codigo}` : '';
-  useEffect(() => { if (enlace) QRCode.toDataURL(enlace, { width: 1200, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#0E0B16', light: '#FFFFFF' } }).then(setQr); }, [enlace]);
+  useEffect(() => { if (enlace) QRCode.toDataURL(enlace, { width: 1200, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#1B1429', light: '#FFFFFF' } }).then(setQr); }, [enlace]);
   if (!APP) return <Error_ t="Falta configurar la dirección de la app web (NEXT_PUBLIC_APP_URL) en el servidor del portal." />;
   return <><Error_ t={error} />{l && qr && <div className="acceso">
     <section className="afiche" aria-label="Vista previa del afiche"><p className="af-local">{l.nombre}</p><h2>Escanea y conoce la noche</h2>
