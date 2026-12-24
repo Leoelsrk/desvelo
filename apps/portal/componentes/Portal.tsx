@@ -21,6 +21,7 @@ import Moderacion from '@/secciones/Moderacion';
 import Codigos from '@/secciones/Codigos';
 import Instagram from '@/secciones/Instagram';
 import MiAcceso from '@/secciones/MiAcceso';
+import Mesas from '@/secciones/Mesas';
 import Noches from '@/secciones/Noches';
 import Promos from '@/secciones/Promos';
 import Puerta from '@/secciones/Puerta';
@@ -32,10 +33,10 @@ import VentaManual from '@/secciones/VentaManual';
 
 const VISTAS: Record<string, React.ComponentType<Ctx>> = {
   resumen: Resumen, puerta: Puerta, barra: Barra, venta: VentaManual, disponible: Disponibilidad, seguridad: Seguridad, moderacion: Moderacion, caja: Caja, resultados: Resultados, reembolsos: Reembolsos,
-  noches: Noches, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
+  mesas: Mesas, noches: Noches, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
 };
 const DE_PUESTO = ['puerta', 'barra', 'venta', 'disponible', 'seguridad', 'inventario', 'mi-acceso'];
-const CORTOS: Record<string, string> = { codigos: 'Cortesías', 'mi-acceso': 'Acceso', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Ayuda', caja: 'Caja' };
+const CORTOS: Record<string, string> = { codigos: 'Cortesías', mesas: 'Mesas', 'mi-acceso': 'Acceso', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Ayuda', caja: 'Caja' };
 
 function Reloj() {
   const [h, setH] = useState('');

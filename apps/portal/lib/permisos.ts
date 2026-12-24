@@ -11,7 +11,7 @@ export const ROLES: Record<string, [string, string]> = {
 /** Lo que administración puede sumar a cualquier persona, además de su rol. */
 export const PERMISOS: [string, [string, string, string][]][] = [
   ['Puestos', [['recepcion', 'Puerta', 'Escanear entradas y ver el aforo'], ['barra', 'Barra', 'Pedidos, venta manual e inventario'], ['seguridad', 'Avisos de ayuda', 'Recibir y atender avisos']]],
-  ['Mantenedores', [['carta', 'Carta y recetas', 'Productos, precios y fotos'], ['inventario', 'Inventario', 'Compras, mermas y ajustes'], ['eventos', 'Eventos', 'Crear y publicar noches'], ['cortesias', 'Cortesías y códigos', 'Regalar entradas y crear descuentos'], ['promos', 'Promociones', 'Descuentos por horario y campañas'], ['instagram', 'Instagram', 'Imágenes y enlaces para publicar'], ['numeros', 'Números', 'Ventas, caja y resultados']]],
+  ['Mantenedores', [['carta', 'Carta y recetas', 'Productos, precios y fotos'], ['inventario', 'Inventario', 'Compras, mermas y ajustes'], ['eventos', 'Eventos', 'Crear y publicar noches'], ['mesas', 'Mesas y reservas', 'Anotar reservas, abonos y precios'], ['cortesias', 'Cortesías y códigos', 'Regalar entradas y crear descuentos'], ['promos', 'Promociones', 'Descuentos por horario y campañas'], ['instagram', 'Instagram', 'Imágenes y enlaces para publicar'], ['numeros', 'Números', 'Ventas, caja y resultados']]],
 ];
 export const nombrePermiso = (p: string) => PERMISOS.flatMap((g) => g[1]).find((x) => x[0] === p)?.[1] ?? p;
 
@@ -24,6 +24,7 @@ export const GRUPOS: [string, Seccion[]][] = [
     ['barra', 'Pedidos en barra', ['admin', 'barra'], 'barra'],
     ['venta', 'Venta manual', ['admin', 'barra'], 'venta'],
     ['disponible', 'Disponibilidad', ['barra'], 'pausa'],
+    ['mesas', 'Mesas y reservas', ['admin', 'mesas'], 'mesa'],
     ['seguridad', 'Avisos de ayuda', ['admin', 'seguridad'], 'escudo'],
     ['moderacion', 'Moderación', ['admin'], 'ojo'],
   ]],

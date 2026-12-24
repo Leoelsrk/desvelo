@@ -31,7 +31,7 @@ const TRAZOS = {
   chats: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 10h8M8 13h5', barra: 'M4 4h16l-8 9-8-9zM12 13v7M8 20h8M7 7.5h10', perfil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-7 8-7s8 3 8 7',
   volver: 'M15 5l-7 7 7 7', cerrar: 'M6 6l12 12M18 6L6 18', enviar: 'M12 20V5M5.5 11.5L12 5l6.5 6.5', escudo: 'M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3zM12 8v5M12 16h.01', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.5h.01',
   abajo: 'M6 9l6 6 6-6', camara: 'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', mas: 'M12 5v14M5 12h14', menos: 'M5 12h14', listo: 'M5 12.5l4.5 4.5L19 7.5',
-  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2', lugar: 'M12 21c4.5-4.6 7-8 7-11a7 7 0 1 0-14 0c0 3 2.5 6.4 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', bolsa: 'M6 8h12l1 12H5L6 8zM9 8a3 3 0 0 1 6 0',
+  mesa: 'M3 9h18M5 9c0-2 3-3.5 7-3.5S19 7 19 9M12 9v10M8 19h8', qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2', lugar: 'M12 21c4.5-4.6 7-8 7-11a7 7 0 1 0-14 0c0 3 2.5 6.4 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', bolsa: 'M6 8h12l1 12H5L6 8zM9 8a3 3 0 0 1 6 0',
 };
 export type NombreIcono = keyof typeof TRAZOS;
 export const Icono = ({ n, s = 24, color = c.tinta }: { n: NombreIcono; s?: number; color?: string }) => <Svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d={TRAZOS[n]} /></Svg>;

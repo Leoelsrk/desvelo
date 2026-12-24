@@ -36,6 +36,7 @@ curl -X POST https://local.tudominio.cl/api/v1/invitados \
 
 - Categorías: `Tragos`, `Cervezas`, `Sin alcohol` y `Comida`. Precios en pesos, sin decimales.
 - En la carta, lo que no se envía no cambia. Las fotos y las recetas se conservan. Si un producto del envío está mal, no se guarda ninguno.
+- En las ventas, `tipo` puede ser `entrada`, `barra` o `mesa` (abono de una reserva).
 - Repetir un envío de personas no las duplica. Máximo 1.000 personas o 500 productos por envío.
 - Errores: `401` llave ausente o anulada, `403` sin permiso, `404` consulta inexistente, `400` datos por corregir. El detalle viene en `error`.
 - Las consultas nunca entregan perfiles, fotos, teléfonos ni matches.

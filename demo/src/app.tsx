@@ -23,8 +23,9 @@ import Match from '../../apps/movil/src/app/match/[id]';
 import Chat from '../../apps/movil/src/app/chat/[id]';
 import Llegada from '../../apps/movil/src/app/l/[codigo]';
 import LlegadaCodigo from '../../apps/movil/src/app/c/[codigo]';
+import ReservarMesa from '../../apps/movil/src/app/mesa/[id]';
 
-registrar({ '(tabs)': Pestanas, index: Entrada, explorar: Explorar, chats: Chats, barra: Barra, pedidos: Pedidos, perfil: Perfil, ingresar: Ingresar, 'crear-perfil': CrearPerfil, ayuda: Ayuda, espejo: EspejoApp, 'match/[id]': Match, 'chat/[id]': Chat, 'l/[codigo]': Llegada, 'c/[codigo]': LlegadaCodigo });
+registrar({ '(tabs)': Pestanas, index: Entrada, explorar: Explorar, chats: Chats, barra: Barra, pedidos: Pedidos, perfil: Perfil, ingresar: Ingresar, 'crear-perfil': CrearPerfil, ayuda: Ayuda, espejo: EspejoApp, 'match/[id]': Match, 'chat/[id]': Chat, 'l/[codigo]': Llegada, 'c/[codigo]': LlegadaCodigo, 'mesa/[id]': ReservarMesa });
 const yo = () => sesiones.movil.uid;
 
 async function ejemplo() {
@@ -33,7 +34,7 @@ async function ejemplo() {
   await root(`with g as (insert into likes (noche_id, de, a) select n.id, p.user_id, $1 from noches n, perfiles p where n.nombre = 'Viernes de lanzamiento' and p.nombre in ('Cami','Fran','Isi') returning noche_id, de) insert into likes_movimientos (noche_id, user_id, tipo, cantidad) select noche_id, de, 'gasto', -1 from g`, [id]);
   sesiones.movil.entrar(id); router.replace('/');
 }
-const qrEntrada = async () => { const e = await uno(`select id from entradas where user_id = $1 and estado <> 'pendiente_pago' order by creado limit 1`, [yo()]); return (await llamar(yo(), 'qr_entrada', { p_entrada: e.id })).qr as string; };
+const qrEntrada = async () => { const e = await uno(`select id from entradas where user_id = $1 and estado <> 'pendiente_pago' and noche_id in (select id from noches where abre <= now()) order by creado limit 1`, [yo()]); return (await llamar(yo(), 'qr_entrada', { p_entrada: e.id })).qr as string; };
 async function entrarAlLocal() { const r = await equipo('recepcion'), e = await llamar(r, 'puerta_escanear', { p_qr: await qrEntrada() }); await llamar(r, 'puerta_confirmar', { p_entrada: e.entrada_id }); router.navigate('/'); }
 async function espejo() {
   const t = await equipo('totem'), s = await llamar(t, 'espejo_iniciar', { p_qr: await qrEntrada() }), ruta = `${s.carpeta}/foto.jpg`;
@@ -44,7 +45,7 @@ async function retirar(id: string) { const qr = await llamar(yo(), 'qr_retiro', 
 type Paso = { t: string; d: string; b?: string; f?: () => Promise<unknown> | void };
 async function ahora(): Promise<Paso> {
   const u = yo(); if (!u) return { t: 'Empieza por aquí', d: 'Regístrate con cualquier número de 9 cifras y el código 123456, o usa un perfil listo.', b: 'Usar perfil de ejemplo', f: ejemplo };
-  const r = await uno(`select exists (select 1 from perfiles where user_id = $1) as perfil, (select max(estado) filter (where estado <> 'pendiente_pago') from entradas where user_id = $1) as entrada, (select count(*)::int from matches where $1 in (a, b)) as m,
+  const r = await uno(`select exists (select 1 from perfiles where user_id = $1) as perfil, (select max(estado) filter (where estado <> 'pendiente_pago') from entradas where user_id = $1 and noche_id in (select id from noches where abre <= now())) as entrada, (select count(*)::int from matches where $1 in (a, b)) as m,
     exists (select 1 from fotos where user_id = $1 and tipo = 'espejo' and retirada_en is null) as espejo, (select id from pedidos where retira = $1 and estado = 'listo' order by creado limit 1) as listo,
     exists (select 1 from pedidos where retira = $1 and estado in ('pagado','preparando')) as curso, exists (select 1 from pedidos where retira = $1 and estado = 'entregado') as retiro`, [u]);
   if (!r.perfil) return { t: 'Crea tu perfil', d: 'Un nombre y una fecha de nacimiento, por ejemplo 15 03 1995.' };

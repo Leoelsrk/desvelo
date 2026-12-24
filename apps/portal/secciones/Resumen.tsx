@@ -14,7 +14,7 @@ export default function Resumen({ local }: Ctx) {
   if (error && !r) return <Error_ t={error} />;
   if (!r) return <div className="tablero"><div className="noche hueco" /><div className="caja hueco" /><div className="caja hueco" /><div className="caja hueco" /></div>;
   const d = r.x; if (!d) return <Vacio>Todavía no hay eventos. Crea el primero en Eventos.</Vacio>;
-  const total = d.ventas_barra + d.ventas_entradas, lleno = Math.min(100, Math.round((100 * d.ingresados) / d.aforo)), tope = Math.max(1, ...d.top.map((t: Fila) => t.unidades));
+  const total = d.ventas_barra + d.ventas_entradas + d.ventas_mesas, lleno = Math.min(100, Math.round((100 * d.ingresados) / d.aforo)), tope = Math.max(1, ...d.top.map((t: Fila) => t.unidades));
   const espera = d.cola.mas_antiguo ? Math.floor((Date.now() - +new Date(d.cola.mas_antiguo)) / 60000) : 0, abierta = !d.cerrada;
   const nada = !d.ayuda && !d.denuncias && !d.fotos_pendientes && !d.bajo_minimo.length && espera < 6;
   return <><Error_ t={error} /><div className="tablero">
@@ -23,7 +23,7 @@ export default function Resumen({ local }: Ctx) {
       <div><h3>Llegadas cada media hora</h3><Barras que="Personas" datos={d.tramos.map((t: Fila) => ({ desde: t.desde, v: t.ingresos }))} formato={(n) => varios(n, 'persona', 'personas')} alto={176} /></div></section>
 
     <section className="caja dos"><div className="fila entre"><h3>Venta en barra</h3><a href="#caja">Ver caja</a></div><p className="cifra">{clp(d.ventas_barra)}</p><Barras que="Venta en barra" datos={d.tramos.map((t: Fila) => ({ desde: t.desde, v: t.barra }))} formato={clp} alto={184} />
-      <div className="fila pares"><span>Entradas <b>{clp(d.ventas_entradas)}</b></span><span>Total de la noche <b>{clp(total)}</b></span><span>Barra por persona <b>{d.ingresados ? clp(Math.round(d.barra_total / d.ingresados)) : '—'}</b></span></div></section>
+      <div className="fila pares"><span>Entradas <b>{clp(d.ventas_entradas)}</b></span>{d.ventas_mesas > 0 && <span>Abonos de mesas <b>{clp(d.ventas_mesas)}</b></span>}<span>Total de la noche <b>{clp(total)}</b></span><span>Barra por persona <b>{d.ingresados ? clp(Math.round(d.barra_total / d.ingresados)) : '—'}</b></span></div></section>
 
     <section className="caja pila"><h3>Por atender</h3>
       {d.ayuda && <Pendiente urgente i="escudo" ir="seguridad" t={`${d.ayuda.nombre ?? 'Una persona'} pidió ayuda`} d={`${d.ayuda.zona ?? 'Sin zona'}, hace ${hace(d.ayuda.creado).replace('recién', 'un momento')}`} />}
@@ -36,6 +36,8 @@ export default function Resumen({ local }: Ctx) {
     <section className="caja pila"><div className="fila entre"><h3>La barra ahora</h3><a href="#barra">Ver pedidos</a></div>
       <div className="etapas">{[['Nuevos', d.cola.nuevos], ['Preparando', d.cola.preparando], ['Listos', d.cola.listos]].map(([t, n]) => <div key={t}><b>{n}</b><span>{t}</span></div>)}</div>
       <p className="suave">{varios(d.pedidos, 'pedido entregado', 'pedidos entregados')}{d.espera_min !== null ? `, listos en ${String(d.espera_min).replace('.', ',')} min en promedio` : ''}.</p></section>
+
+    {d.mesas.reservadas > 0 && <section className="caja pila"><div className="fila entre"><h3>Mesas</h3><a href="#mesas">Ver mesas</a></div><div className="etapas"><div><b>{d.mesas.reservadas}</b><span>Reservadas</span></div><div><b>{d.mesas.llegaron}</b><span>Llegaron</span></div><div><b>{d.mesas.personas}</b><span>Personas</span></div></div></section>}
 
     <section className="caja pila"><h3>Lo más vendido</h3>{d.top.length ? <ul className="ranking">{d.top.slice(0, 5).map((t: Fila) => <li key={t.nombre}><div className="fila entre"><span>{t.nombre}</span><span className="suave">{t.unidades} unid., <b>{clp(t.venta)}</b></span></div><div className="riel"><div style={{ width: `${(100 * t.unidades) / tope}%` }} /></div></li>)}</ul> : <p className="suave">Aparece con el primer pedido entregado.</p>}</section>
 

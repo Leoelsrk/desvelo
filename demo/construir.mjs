@@ -42,7 +42,7 @@ const puente = { name: 'puente', setup(b) {
     return b.resolve('./' + a.path.slice(2), { resolveDir: join(raiz, app), kind: a.kind });
   });
 } };
-const env = { EXPO_PUBLIC_PAGO_SIMULADO: 'si', EXPO_PUBLIC_SUPABASE_URL: 'movil', EXPO_PUBLIC_SUPABASE_KEY: '-', NEXT_PUBLIC_SUPABASE_URL: 'portal', NEXT_PUBLIC_SUPABASE_KEY: '-', NEXT_PUBLIC_APP_URL: 'https://desvelo.example', SUPABASE_URL: 'http://localhost', SUPABASE_SECRET_KEY: '-', SUPABASE_DB_URL: '-', NODE_ENV: 'production' };
+const env = { EXPO_PUBLIC_PAGO_SIMULADO: 'si', EXPO_PUBLIC_APP_URL: 'https://desvelo.example', EXPO_PUBLIC_SUPABASE_URL: 'movil', EXPO_PUBLIC_SUPABASE_KEY: '-', NEXT_PUBLIC_SUPABASE_URL: 'portal', NEXT_PUBLIC_SUPABASE_KEY: '-', NEXT_PUBLIC_APP_URL: 'https://desvelo.example', SUPABASE_URL: 'http://localhost', SUPABASE_SECRET_KEY: '-', SUPABASE_DB_URL: '-', NODE_ENV: 'production' };
 await build({ entryPoints: DEMOS.map((d) => ({ in: join(aqui, `src/${d}.tsx`), out: `${d}/demo` })), outdir: sal, bundle: true, format: 'esm', target: 'es2022', jsx: 'automatic', minify: true, legalComments: 'none', logLevel: 'warning',
   resolveExtensions: ['.web.tsx', '.web.ts', '.web.js', '.tsx', '.ts', '.mjs', '.js', '.json'], mainFields: ['browser', 'module', 'main'], conditions: ['browser'],
   define: { ...Object.fromEntries(Object.entries(env).map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)])), __DEV__: 'false', global: 'globalThis' }, plugins: [puente] });

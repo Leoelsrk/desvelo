@@ -30,6 +30,9 @@ await q(`insert into codigos (local_id, noche_id, codigo, nombre, tipo, aplica, 
   ($1,$2,'CATARRPP','Cata, relaciones públicas','enlace','entrada',0,5000), ($1,$2,'INSTAVIERNES','Instagram','enlace','entrada',0,5000),
   ($1,$2,'AGUA50','Hidrátate','descuento','barra_sin_alcohol',50,100)`, [local, noche]);
 
+for (const [nombre, sector, cap, abono, minimo, entradas, desc] of [['VIP 1', 'VIP', 10, 80000, 200000, 5, 'Junto a la cabina, con atención en la mesa.'], ['VIP 2', 'VIP', 10, 80000, 200000, 5, 'Frente a la pista, con atención en la mesa.'], ['VIP 3', 'VIP', 8, 60000, 150000, 4, ''], ['Terraza 1', 'Terraza', 6, 30000, 80000, 2, 'Al aire libre, techada.'], ['Terraza 2', 'Terraza', 6, 30000, 80000, 2, ''], ['Terraza 3', 'Terraza', 6, 30000, 80000, 2, ''], ['Alta 1', 'Pista', 4, 0, 0, 0, 'Mesa alta, sin sillas.'], ['Alta 2', 'Pista', 4, 0, 0, 0, ''], ['Alta 3', 'Pista', 4, 0, 0, 0, '']])
+  await q(`insert into mesas (local_id, nombre, sector, capacidad, abono, minimo, entradas, descripcion) values ($1,$2,$3,$4,$5,$6,$7,$8)`, [local, nombre, sector, cap, abono, minimo, entradas, desc]);
+
 const crear = async (datos) => { const { data, error } = await sb.auth.admin.createUser(datos); if (error) throw error; return data.user.id; };
 const CLAVE = 'desvelo-demo-2026';
 for (const [correo, nombre, rol, permisos = []] of [['admin', 'Administración', 'admin'], ['recepcion', 'Recepción', 'recepcion'], ['barra', 'Barra', 'barra'], ['seguridad', 'Seguridad', 'seguridad'], ['espejo', 'Tótem espejo', 'totem'], ['redes', 'Redes y eventos', 'oficina', ['eventos', 'cortesias', 'instagram']]]) {

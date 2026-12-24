@@ -6,6 +6,7 @@ import QR from 'react-native-qrcode-svg';
 import { Noche, useAccion, useDesvelo } from '@/lib/datos';
 import { beneficio, Codigo } from '@/lib/codigos';
 import { elegirLocal, guardarCodigo, useCodigo, useLocal } from '@/lib/local';
+import { cargarMesas, useMesas } from '@/lib/mesas';
 import { ES_DEMO, pagar } from '@/lib/pago';
 import { rpc } from '@/lib/sb';
 import { Boton, c, Caja, Campo, Corazon, Fila, Foto, Hueco, Icono, NombreIcono, Pantalla, Portada, Sombra, T } from '@/ui';
@@ -52,7 +53,9 @@ export default function Entrada() {
   const visibles = local ? disp?.filter((d) => d.local_codigo === local.codigo) : disp;
   const otras = (disp?.length ?? 0) - (visibles?.length ?? 0);
   const [verQr, setVerQr] = useState(false);
-  const cargar = useCallback(() => rpc<Disp[]>('noches_disponibles').then(setDisp).catch(() => {}), []);
+  const mesas = useMesas(), mesaDe = (id: string) => mesas?.reservas.some((r) => r.noche_id === id), quedan = (id: string) => !!mesas?.noches[id] && !mesaDe(id);
+  const cargar = useCallback(async () => { await Promise.all([rpc<Disp[]>('noches_disponibles').then(setDisp).catch(() => {}), cargarMesas().catch(() => {})]); }, []);
+  const reservarMesa = (id: string) => <Boton tono="linea" icono="mesa" onPress={() => router.push({ pathname: '/mesa/[id]', params: { id } })}>Reservar mesa</Boton>;
   useEffect(() => { cargar(); }, [cargar, n?.entrada_id]);
   // Un código que llegó por enlace se canjea solo, una vez, cuando ya hay cuenta.
   const pendiente = useCodigo(), canjeando = useRef(''); const [escribe, setEscribe] = useState<string | null>(null);
@@ -77,6 +80,8 @@ export default function Entrada() {
         {n.espejo ? <Pressable accessibilityRole="button" accessibilityLabel="Ver o quitar mi foto del espejo" onPress={() => router.push('/espejo')} style={{ flex: 1, minHeight: 138, borderRadius: 22, overflow: 'hidden', justifyContent: 'flex-end' }}><Foto foto={n.espejo} alt="Tu foto del espejo" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra /><View style={{ padding: 16 }}><T t="sub">Tu foto de hoy</T><T t="chico" color={c.claro}>Se borra al cierre</T></View></Pressable>
           : <Acceso icono="camara" titulo="Foto del espejo" texto={n.espejo_likes_dados ? 'Opcional, en la entrada' : `Opcional, suma ${n.reglas.espejo} likes`} fondo={c.panel2} onPress={() => router.push('/espejo')} />}</Fila>
       {verQr ? <><Boleto n={n} /><Boton tono="texto" onPress={() => setVerQr(false)}>Ocultar mi código</Boton></> : <Boton tono="linea" icono="qr" onPress={() => setVerQr(true)}>Mostrar mi código de entrada</Boton>}</>}
+    {mesas?.reservas.map((r) => <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`Tu mesa ${r.mesa} en ${r.noche}`} onPress={() => router.push({ pathname: '/mesa/[id]', params: { id: r.noche_id } })} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, padding: 18, backgroundColor: c.lilaFondo, opacity: pressed ? 0.8 : 1 })}><Icono n="mesa" s={28} color={c.lila2} /><View style={{ flex: 1 }}><T t="sub">{r.mesa}, {r.sector}</T><T color={c.claro}>{r.noche_id === n?.noche_id ? 'Tu mesa de esta noche' : `${r.noche}, ${fecha(r.abre)}`}. {r.entradas > r.usadas ? `Quedan ${r.entradas - r.usadas} entradas para tu grupo` : `${r.personas} personas`}</T></View><T fuerte color={c.lila2}>Ver</T></Pressable>)}
+    {n && quedan(n.noche_id) && reservarMesa(n.noche_id)}
     {disp === null && !n && <><Hueco style={{ height: 40, width: '70%' }} /><Hueco style={{ height: 300 }} /></>}
     {!!visibles?.length && <><T t={n ? 'titulo' : 'gigante'}>{n ? 'Próximas noches' : '¿A qué noche vas?'}</T>{visibles.map((d) => <View key={d.id} style={{ backgroundColor: c.panel, borderRadius: 26, overflow: 'hidden' }}>
       <View style={{ height: n ? 120 : 176 }}><Portada ruta={d.imagen} clave={d.nombre} style={{ flex: 1 }} /></View>
@@ -85,7 +90,7 @@ export default function Entrada() {
         {d.en_lista && <T fuerte color={c.menta}>Estás en la lista: tu entrada es liberada.</T>}
         {d.cortesia && <T fuerte color={c.menta}>Tienes una entrada de cortesía.</T>}
         {d.descuento_pct > 0 && d.precio_lista > 0 && <T fuerte color={c.menta}>Con tu código pagas {d.descuento_pct}% menos. Antes <T fuerte color={c.suave} style={{ textDecorationLine: 'line-through' }}>{clp(d.precio_lista)}</T></T>}
-        <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => obtener(d)}>{d.precio ? `Comprar entrada · ${clp(d.precio)}` : 'Obtener mi entrada'}</Boton>{!!d.precio && ES_DEMO && <T t="chico" color={c.suave} style={{ textAlign: 'center' }}>Demostración: no se cobra dinero.</T>}</View></View>)}</>}
+        <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => obtener(d)}>{d.precio ? `Comprar entrada · ${clp(d.precio)}` : 'Obtener mi entrada'}</Boton>{!!d.precio && ES_DEMO && <T t="chico" color={c.suave} style={{ textAlign: 'center' }}>Demostración: no se cobra dinero.</T>}{quedan(d.id) && reservarMesa(d.id)}</View></View>)}</>}
     {disp !== null && (escribe === null ? <Boton tono="texto" onPress={() => setEscribe('')}>Tengo un código</Boton> : <Caja style={{ gap: 12 }}><Campo etiqueta="Código de cortesía o descuento" value={escribe} onChangeText={setEscribe} autoCapitalize="characters" autoCorrect={false} maxLength={20} autoFocus />
       <Boton disabled={ocupado || escribe.trim().length < 4} onPress={() => correr(async () => { await canjear(escribe); setEscribe(null); })}>Usar código</Boton></Caja>)}
     {!!otras && <Boton tono="texto" onPress={() => elegirLocal(null)}>{`Ver noches de otros locales (${otras})`}</Boton>}

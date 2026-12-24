@@ -14,7 +14,7 @@ function Rutas() {
     <Stack.Protected guard={!uid}><Stack.Screen name="ingresar" /></Stack.Protected>
     <Stack.Protected guard={!!uid && !perfil}><Stack.Screen name="crear-perfil" /></Stack.Protected>
     <Stack.Protected guard={!!uid && !!perfil}>
-      <Stack.Screen name="(tabs)" /><Stack.Screen name="match/[id]" /><Stack.Screen name="chat/[id]" /><Stack.Screen name="ayuda" /><Stack.Screen name="espejo" />
+      <Stack.Screen name="(tabs)" /><Stack.Screen name="match/[id]" /><Stack.Screen name="chat/[id]" /><Stack.Screen name="ayuda" /><Stack.Screen name="espejo" /><Stack.Screen name="mesa/[id]" />
     </Stack.Protected>
     <Stack.Screen name="l/[codigo]" /><Stack.Screen name="c/[codigo]" />
   </Stack>;

@@ -75,6 +75,16 @@ En local la biometría funciona solo en `http://localhost:3000`, no en `127.0.0.
 
 **Cortesías y códigos** crea QR y enlaces con tope de usos: entrada gratis, descuento en entrada o barra, o enlace que solo mide. **Instagram** arma la imagen del evento con un enlace que cuenta entradas y ventas; se sube a mano. El Instagram de cada cliente es opcional: solo lo ve el match con quien lo comparte.
 
+## Mesas y reservas
+
+**Mesas y reservas → Mesas y precios** define cada mesa: sector, personas, abono, consumo mínimo y entradas incluidas. Los clientes reservan desde la app y el equipo anota las de WhatsApp o teléfono.
+
+- La mesa queda apartada 10 minutos mientras se paga. Si el pago llega después, el abono queda en Reembolsos.
+- Al confirmar, la reserva crea un enlace para que el grupo saque sus entradas incluidas.
+- El cliente recupera el abono si cancela con la anticipación que fija el local (24 horas si no se cambia). Si no llega, el abono queda en caja.
+- El abono aparece en la caja como "Mesa". Se descuenta a mano al cobrar la cuenta: la barra anota solo la diferencia.
+- Los teléfonos y las notas de las reservas se borran 30 días después del evento.
+
 Si el local ya usa otro sistema: [docs/CONEXIONES.md](docs/CONEXIONES.md).
 
 ## Acceso por QR, sin descargar la app

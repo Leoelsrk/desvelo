@@ -433,6 +433,50 @@ test('Instagram personal: solo lo ve el match con quien se comparte, y se puede 
   await falla(rpc(S.admin, 'compartir_instagram', { p_match: mt.id, p_si: true }), /disponible/);
 });
 
+test('mesas: una sola persona por mesa, abono, entradas del grupo, llegada y reembolsos que cuadran', async () => {
+  const l = (await uno(`insert into locales (nombre, mesas_cancela_h) values ('Mesas ${run}', 24) returning id`)).id; await q('insert into reglas_likes (local_id) values ($1)', [l]);
+  for (const r of ['admin', 'recepcion', 'barra']) await q('insert into equipo (local_id,user_id,nombre,rol) values ($1,$2,$3,$3)', [l, id[r], r]);
+  const ev = async (n, abre) => (await uno(`insert into noches (local_id,nombre,abre,cierra,precio_entrada) values ($1,$2,now()+$3::interval,now()+$3::interval+interval '5 hours',8000) returning id`, [l, n, abre])).id;
+  const hoy = await ev('Hoy', '-1 hour'), prox = await ev('Próxima', '7 days');
+  const mesa = async (d) => { const { data, error } = await S.admin.from('mesas').insert({ local_id: l, sector: 'VIP', ...d }).select().single(); if (error) throw error; return data.id; };
+  const vip = await mesa({ nombre: 'VIP 1', capacidad: 6, abono: 60000, minimo: 150000, entradas: 3 }), alta = await mesa({ nombre: 'Alta 1', capacidad: 4 }), interna = await mesa({ nombre: 'Dueños', capacidad: 8, en_app: false });
+  assert.ok((await S.recepcion.from('mesas').insert({ local_id: l, nombre: 'X', capacidad: 2 })).error); assert.ok((await S.ana.from('reservas').select('*')).error, 'los teléfonos no se leen directo');
+  const res = (p, m, n = prox, k = 4) => rpc(S[p], 'reservar_mesa', { p_noche: n, p_mesa: m, p_personas: k, p_motivo: 'Cumpleaños' });
+  await falla(res('ana', vip, prox, 7), /6 personas/); await falla(res('ana', interna), /disponible/); assert.equal((await rpc(S.ana, 'mesas_noche', { p_noche: prox })).mesas.length, 2);
+
+  const dos = await Promise.allSettled([res('dani', vip), res('eva', vip)]); assert.equal(dos.filter((x) => x.status === 'fulfilled').length, 1, 'dos a la vez: gana una');
+  const g = dos[0].status === 'fulfilled' ? 'dani' : 'eva', otra = g === 'dani' ? 'eva' : 'dani', r1 = dos.find((x) => x.status === 'fulfilled').value; assert.equal(r1.monto, 60000);
+  assert.equal((await rpc(S[g], 'mis_mesas')).reservas.length, 0, 'sin pagar no hay reserva'); assert.equal((await rpc(S[otra], 'mesas_noche', { p_noche: prox })).mesas.find((m) => m.id === vip).libre, false);
+  // Se venció el plazo para pagar, otra persona la tomó, y el pago que llega tarde queda por devolver.
+  await q(`update reservas set vence = now() - interval '1 minute' where id = $1`, [r1.reserva_id]); const r2 = await res(otra, vip);
+  await rpc(S[g], 'pagar_simulado', { p_pago: r1.pago_id }); assert.equal((await uno('select estado from pagos where id=$1', [r1.pago_id])).estado, 'por_reembolsar');
+  await falla(rpc(S[g], 'pagar_simulado', { p_pago: r2.pago_id }), /no encontrado/); await rpc(S[otra], 'pagar_simulado', { p_pago: r2.pago_id });
+  const mia = (await rpc(S[otra], 'mis_mesas')).reservas[0]; assert.equal(mia.estado, 'confirmada'); assert.equal(mia.entradas, 3); assert.equal(mia.usadas, 1, 'quien reserva usa una entrada'); await falla(res(otra, alta), /Ya tienes/);
+  assert.equal((await rpc(nuevo(PUB), 'ver_codigo', { p_codigo: mia.codigo })).mesa, 'VIP 1'); assert.ok(!(await rpc(S.admin, 'codigos_local', { p_local: l })).length, 'no se mezclan con las cortesías');
+  await rpc(S.fito, 'canjear_codigo', { p_codigo: mia.codigo }); const inv = await rpc(S.fito, 'obtener_entrada', { p_noche: prox }); assert.equal(inv.pago_id, undefined, 'invitada sin pagar');
+  // Cancelar a tiempo devuelve el abono y anula las entradas que regalaba la mesa.
+  await falla(rpc(S.fito, 'cancelar_mi_reserva', { p_reserva: mia.id }), /cancelar/); assert.equal((await rpc(S[otra], 'cancelar_mi_reserva', { p_reserva: mia.id })).devuelve, true);
+  assert.equal((await q('select 1 from entradas where noche_id=$1', [prox])).length, 0); assert.equal((await rpc(S.admin, 'reembolsos', { p_local: l })).filter((x) => x.mesa === 'VIP 1' && x.estado === 'por_reembolsar').length, 2);
+  await falla(rpc(S.caro, 'canjear_codigo', { p_codigo: mia.codigo }), /venció/); assert.equal((await rpc(S.caro, 'mesas_noche', { p_noche: prox })).mesas.find((m) => m.id === vip).libre, true);
+
+  // Hoy: una por la app fuera de plazo y otra que anota el equipo por teléfono.
+  const r3 = await res('caro', vip, hoy); await rpc(S.caro, 'pagar_simulado', { p_pago: r3.pago_id });
+  const nuevaRes = { p_noche: hoy, p_mesa: alta, p_nombre: 'Marta', p_telefono: '+56 9 1234 5678', p_personas: 4, p_motivo: 'Empresa', p_nota: '', p_abono: 20000, p_medio: 'transferencia' };
+  await falla(rpc(S.recepcion, 'reservar_en_local', nuevaRes), /rol/); await falla(rpc(S.admin, 'reservar_en_local', { ...nuevaRes, p_medio: null }), /cómo pagó/); const r4 = await rpc(S.admin, 'reservar_en_local', nuevaRes);
+  await falla(rpc(S.admin, 'reservar_en_local', nuevaRes), /acaba de tomar/); await falla(rpc(S.admin, 'abonar_reserva', { p_reserva: r4, p_monto: 100, p_medio: 'efectivo' }), /ya tiene/);
+  const rec = await rpc(S.recepcion, 'reservas_noche', { p_noche: hoy }); assert.doesNotMatch(JSON.stringify(rec), /56912345678|telefono|pagado/); await falla(rpc(S.barra, 'reservas_noche', { p_noche: hoy }), /rol/); await falla(rpc(S.ajeno, 'reservas_noche', { p_noche: hoy }), /rol/);
+  const e = await rpc(S.caro, 'obtener_entrada', { p_noche: hoy }); assert.equal(e.pago_id, undefined); const { qr } = await rpc(S.caro, 'qr_entrada', { p_entrada: e.entrada_id });
+  assert.equal((await rpc(S.recepcion, 'puerta_escanear', { p_qr: qr })).mesa.nombre, 'VIP 1'); await rpc(S.recepcion, 'puerta_confirmar', { p_entrada: e.entrada_id });
+  assert.equal((await rpc(S.admin, 'reservas_noche', { p_noche: hoy })).mesas.find((m) => m.id === vip).reserva.estado, 'llego'); await falla(rpc(S.caro, 'cancelar_mi_reserva', { p_reserva: r3.reserva_id }), /cancelar/);
+  await falla(rpc(S.recepcion, 'marcar_reserva', { p_reserva: r4, p_estado: 'no_llego' }), /rol/); await rpc(S.admin, 'marcar_reserva', { p_reserva: r4, p_estado: 'no_llego' });
+  assert.equal((await rpc(S.beto, 'mesas_noche', { p_noche: hoy })).mesas.find((m) => m.id === alta).libre, true, 'si no llegó, la mesa se vuelve a ofrecer');
+  const caja = await rpc(S.admin, 'caja_noche', { p_noche: hoy }), venta = await rpc(S.admin, 'exportar_ventas', { p_noche: hoy }), suma = (x, k) => x.reduce((t, y) => t + y[k], 0);
+  assert.equal(suma(caja.medios.filter((x) => x.concepto === 'Mesa'), 'neto'), 80000); assert.equal(suma(venta.filter((x) => x.tipo === 'mesa'), 'monto'), 80000); assert.equal((await rpc(S.admin, 'resumen_noche', { p_noche: hoy })).ventas_mesas, 80000);
+  await rpc(S.admin, 'cancelar_reserva', { p_reserva: r4, p_devolver: true }); assert.equal((await rpc(S.admin, 'resumen_noche', { p_noche: hoy })).ventas_mesas, 60000);
+  await q(`update noches set abre = now() - interval '40 days', cierra = now() - interval '40 days' + interval '5 hours' where id = $1`, [hoy]); await q('select public.tarea_cerrar_vencidas()'); assert.equal((await q('select 1 from reservas where noche_id=$1 and telefono is not null', [hoy])).length, 0, 'los teléfonos no se guardan para siempre');
+  await q('delete from locales where id = $1', [l]);
+});
+
 test('permisos: cada persona hace solo lo que le marcaron, y nadie se los da a sí mismo', async () => {
   await sesion('oficina', false); const of = S.oficina, { id: fila } = await uno(`insert into equipo (local_id, user_id, nombre, rol) values ($1,$2,'Oficina','oficina') returning id`, [id.local, id.oficina]);
   const dar = async (permisos) => { const { data, error } = await S.admin.from('equipo').update({ permisos }).eq('id', fila).select(); assert.ok(!error && data.length === 1, error?.message); };
