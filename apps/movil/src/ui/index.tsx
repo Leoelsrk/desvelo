@@ -64,7 +64,7 @@ export function Cabecera({ volver, titulo }: { volver?: boolean; titulo?: ReactN
   const { noche } = useDesvelo();
   return <View style={e.cab}>
     <Fila style={{ flex: 1, minWidth: 0 }}>{volver && <BotonIcono n="volver" etiqueta="Volver" style={{ marginLeft: -8, backgroundColor: 'transparent' }} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
-      {typeof titulo === 'string' ? <T t="titulo" style={{ flexShrink: 1 }}>{titulo}</T> : titulo ?? (!volver && <Fila><Luna /><T t="titulo">Desvelo</T></Fila>)}</Fila>
+      {typeof titulo === 'string' ? <T t="titulo" style={[{ flexShrink: 1 }, volver && { fontSize: 21, lineHeight: 25 }]}>{titulo}</T> : titulo ?? (!volver && <Fila style={{ gap: 6 }}><Luna s={24} /><T t="titulo" style={{ fontSize: 24 }}>Desvelo</T></Fila>)}</Fila>
     <Fila>{noche?.adentro && <View style={e.likes} accessible accessibilityLabel={`${noche.likes} likes disponibles`}><Corazon /><Text style={{ color: c.tinta, fontFamily: 'Inter_700Bold', fontSize: 15 }}>{noche.likes}</Text></View>}
       {noche?.adentro ? <Pressable accessibilityRole="button" accessibilityLabel="Ayuda y seguridad" onPress={() => router.push('/ayuda')} hitSlop={4} style={({ pressed }) => [e.likes, { opacity: pressed ? 0.6 : 1 }]}><Icono n="escudo" s={20} color={c.alerta} /><T fuerte color={c.alerta}>Ayuda</T></Pressable>
         : <BotonIcono n="escudo" etiqueta="Ayuda y seguridad" onPress={() => router.push('/ayuda')} />}</Fila></View>;
