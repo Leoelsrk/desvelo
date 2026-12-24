@@ -1,0 +1,25 @@
+// Convierte las animaciones en video: node campana/grabar.mjs [historia] [--fotos t1,t2,...]. Antes: npm install aquí y node campana/pantallas.mjs. Necesita Playwright, ffmpeg y python3 con numpy.
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join, normalize } from 'node:path';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const aqui = import.meta.dirname, sale = join(aqui, 'dist'), rutas = { fuentes: join(aqui, '../demo/dist/local'), pantallas: join(sale, 'pantallas'), lib: join(aqui, 'node_modules') }, tipo = { html: 'text/html', js: 'text/javascript', jpg: 'image/jpeg', woff2: 'font/woff2' }; mkdirSync(join(sale, 'fotos'), { recursive: true });
+const s = createServer(async (q, r) => { const u = normalize(q.url.split('?')[0]).slice(1), [a, ...f] = u.split('/'), ruta = !u ? join(aqui, 'escena.html') : rutas[a] ? join(rutas[a], ...f) : join(aqui, u); try { const b = await readFile(ruta); r.writeHead(200, { 'content-type': tipo[ruta.split('.').pop()] ?? 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0, '127.0.0.1');
+const FPS = 24, k = process.argv.indexOf('--fotos'), fotos = k > 0 && process.argv[k + 1].split(',').map(Number), una = process.argv[2]?.startsWith('--') ? null : process.argv[2], TODAS = ['fila', 'control', 'match', 'cumple'], EQUIPO = 4;
+const abrir = async (h) => { const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.on('pageerror', (e) => { console.log('✗', h, e.message); process.exitCode = 1; }); p.on('console', (m) => m.type() === 'error' && console.log('·', h, m.text())); await p.goto(`http://127.0.0.1:${s.address().port}/?h=${h}`); await p.waitForFunction('window.ready === true', null, { timeout: 180000 }); return [b, p]; };
+const foto = async (p, t, q = .93) => Buffer.from((await p.evaluate(async ([t, q]) => { await cuadro(t); return document.getElementById('out').toDataURL('image/jpeg', q); }, [t, q])).split(',')[1], 'base64');
+const lista = una ? una.split(',') : TODAS;
+if (fotos) await Promise.all(lista.map(async (h) => { const [b, p] = await abrir(h), t0 = Date.now(); for (const t of fotos) writeFileSync(join(sale, 'fotos', `${h}-${t.toFixed(2).padStart(5, '0')}.jpg`), await foto(p, t, .85)); console.log(h, Math.round((Date.now() - t0) / fotos.length), 'ms por dibujo'); await b.close(); }));
+else {
+  // Los efectos, la música y la pintura se juntan aquí. Pintar es lento (unos 5 segundos por dibujo): los cuatro videos demoran unos 20 minutos.
+  await Promise.all(lista.map(async (h) => {
+    const [b, p] = await abrir(h), sonido = await p.evaluate(() => sonido), son = join(sale, `${h}.wav`), fin = join(sale, `desvelo-${h}.mp4`); execFileSync('python3', [join(aqui, 'musica.py'), son, h, JSON.stringify(sonido)]);
+    const f = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-i', son, '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', fin], { stdio: ['pipe', 'inherit', 'inherit'] }), listo = new Promise((r, x) => f.on('close', (c) => (c ? x(new Error(`ffmpeg ${c}`)) : r())));
+    for (let i = 0; i < sonido.dura * FPS; i++) { const c = await foto(p, i / FPS); if (!f.stdin.write(c)) await new Promise((r) => f.stdin.once('drain', r)); if (i % 48 === 0) console.log(h, `${i / FPS} s`); }
+    f.stdin.end(); await listo; await b.close(); console.log(`✓ ${fin}`);
+  }));
+}
+s.close();

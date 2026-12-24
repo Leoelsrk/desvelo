@@ -1,0 +1,7 @@
+{
+  "name": "campana-desvelo",
+  "private": true,
+  "type": "commonjs",
+  "scripts": { "pantallas": "node pantallas.mjs", "videos": "node grabar.mjs" },
+  "dependencies": { "p5": "2.3.3", "p5.brush": "2.2.3" }
+}
