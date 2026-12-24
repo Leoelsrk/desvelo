@@ -1,6 +1,6 @@
 # Estudio de mercado
 
-Sistema simple para validar Desvelo con encuestas en persona. Presupuesto: 40 encuestas a $5.000.
+Sistema simple para validar Desvelo con encuestas en persona. Presupuesto: 57 encuestas a $3.500 ($199.500).
 
 - `encuesta/`: página que usa quien encuesta, en su teléfono. Guía la conversación, abre la app de prueba y envía el resultado por WhatsApp.
 - `panel/`: página privada. Se pegan los mensajes, revisa los mínimos, muestra resultados y lleva la cuenta de los pagos.

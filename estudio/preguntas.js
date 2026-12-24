@@ -1,6 +1,6 @@
 // Preguntas y reglas del estudio. Las usan la página de quien encuesta y el panel. Si cambias el orden de las opciones, cambia también «version»: las respuestas se guardan por posición.
 window.ESTUDIO = {
-  version: 1, meta: 40, pago: 5000, minutos: 5, demo: 90, letras: 15,
+  version: 1, meta: 57, pago: 3500, minutos: 5, demo: 90, letras: 15,
   pasos: [
     { id: 'antes', t: 'Antes de partir', lee: 'Hola. Estamos probando una idea para las salidas nocturnas y nos sirve tu opinión sincera, buena o mala. Son unos 10 minutos, no anotamos tu nombre y puedes parar cuando quieras. ¿Participas?', pre: [
       { id: 'acepta', t: '¿Aceptó participar?', ops: ['Sí', 'No'], corta: [1] },
