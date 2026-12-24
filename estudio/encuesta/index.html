@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Encuesta Desvelo</title>
+<meta name="claude:search" content="Página para quienes encuestan sobre la app Desvelo: guía la conversación paso a paso, abre la app de prueba, revisa que la encuesta esté completa y la envía por WhatsApp. Se usa en el teléfono, con fondo claro y lila.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="estilo.css">
+<style>
+html{scroll-padding:16px 0 100px}main{max-width:620px;margin:auto;padding:24px 18px 120px;display:grid;gap:26px}#inicio{display:grid;gap:26px}
+.franja{background:var(--lila);margin:-24px calc(50% - 50vw) 0;padding:34px calc(50vw - 50%) 28px;display:grid;gap:14px}.cuenta{display:flex;gap:28px;flex-wrap:wrap}.cuenta b{font:800 40px/1 Titulo;display:block}
+.lista{padding-left:22px;margin-top:10px;display:grid;gap:8px}.hechas{list-style:none;padding:0;display:grid}.hechas li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--linea)}.hechas a{min-height:44px;padding:8px 16px}
+.lee{background:var(--lila);border-radius:18px;padding:18px}.lee b{display:block;margin-bottom:4px}.sua{color:var(--sua)}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:9px}legend,.leyenda{font-weight:700;font-size:19px;line-height:1.3;padding:0;margin-bottom:9px}.tuya{color:var(--sua);font-weight:400;font-size:15px;display:block}
+.op{position:relative;display:flex;align-items:center;gap:12px;border:1.5px solid var(--linea);border-radius:14px;padding:11px 15px;min-height:50px;cursor:pointer}.op:has(:checked){background:var(--lila);border-color:var(--vio);font-weight:600}.op input{width:21px;height:21px;flex:none;margin:0;accent-color:var(--vio)}.op:has(:focus-visible){outline:3px solid var(--coral)}
+.esc{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.esc .op{justify-content:center;padding:0;font:800 22px Titulo;min-height:56px}.esc input,.tres input{position:absolute;inset:0;opacity:0;pointer-events:none}.puntas{display:flex;justify-content:space-between;color:var(--sua);font-size:15px}
+.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tres .op{justify-content:center;text-align:center;padding:6px;font-size:15px;line-height:1.2}
+#pasos{display:grid;gap:26px}.avance{height:8px;border-radius:8px;background:var(--lila);overflow:hidden}.avance i{display:block;height:100%;background:var(--coral);transition:width .25s}
+.falta legend,.falta .leyenda{color:light-dark(#B3202C,#FF9C9C)}.falta legend::after,.falta .leyenda::after{content:' Falta responder';font-size:15px;font-weight:600}
+.pie{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--linea);padding:12px 18px}.pie div{max-width:584px;margin:auto;display:grid;grid-template-columns:auto 1fr;gap:10px}
+#visor{position:fixed;inset:0;z-index:9;display:grid;grid-template-rows:auto 1fr;background:#0C0914;color:#F6F3FC;visibility:hidden}#visor.abierto{visibility:visible}#visor header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;background:#241A3A;font-size:15px}#visor button{min-height:44px;font-size:15px;padding:0 16px}#visor iframe{border:0;width:100%;height:100%}
+.ok,.mal{border-radius:18px;padding:18px;display:grid;gap:8px}.ok{background:var(--menta)}.mal{background:var(--rojo)}.acc{display:grid;gap:10px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main>
+<section id="inicio">
+  <div class="franja"><h1>Encuesta Desvelo</h1><p>Conversa, muestra la app y anota lo que dice la persona. Toma unos 10 minutos.</p><div class="cuenta"><div><b id="n-listas">0</b>completas</div><div><b id="n-pend">0</b>sin enviar</div></div></div>
+  <label><span class="leyenda">Tu nombre</span><input id="quien" autocomplete="given-name" maxlength="30" placeholder="Como te conoce quien te paga"></label>
+  <div class="acc"><button id="nueva" class="fuerte">Nueva encuesta</button><button id="seguir" class="claro" hidden>Seguir la que dejé a medias</button><button id="practica" class="claro">Conocer la app antes de salir</button></div>
+  <div><h3>Para que cuente y se pague</h3><ul class="lista" id="reglas"></ul></div>
+  <div><h3>Cuídate</h3><p>Encuesta de día y en lugares con gente, como una universidad o una plaza. No entres a casas de personas que no conoces ni encuestes a alguien que haya bebido.</p></div>
+  <div id="caja-hechas" hidden><h3>Tus encuestas</h3><ul class="hechas" id="hechas"></ul><p class="sua">Se guardan solo en este teléfono. Envía cada una apenas la termines.</p></div>
+</section>
+<section id="pasos" hidden></section>
+</main>
+<div class="pie" id="pie" hidden><div><button id="atras" class="claro">Atrás</button><button id="sigue">Siguiente</button></div></div>
+<div id="visor" aria-hidden="true"><header><span id="reloj">App de prueba</span><button id="cierra" class="fuerte">Volver a la encuesta</button></header><iframe id="demo" title="App de prueba de Desvelo"></iframe></div>
+<script src="preguntas.js"></script>
+<script>{
+const E = ESTUDIO, $ = (i) => document.getElementById(i), CAJA = 'desvelo-estudio-1', el = (t, a = {}, ...h) => { const n = document.createElement(t); for (const k in a) k === 'on' ? n.addEventListener(a.on[0], a.on[1]) : k in n && k !== 'list' ? (n[k] = a[k]) : n.setAttribute(k, a[k]); n.append(...h.filter((x) => x != null)); return n; };
+let G = { quien: '', hechas: [], borrador: null }; try { G = { ...G, ...JSON.parse(localStorage.getItem(CAJA)) }; } catch {}
+let guardado = true; const guarda = () => { try { localStorage.setItem(CAJA, JSON.stringify(G)); } catch { guardado = false; } };
+let paso = -1, marca = false, abierto = 0, aparte = 0; const B = () => G.borrador, R = () => B().r;
+const pesos = '$' + String(E.pago).replace(/\B(?=(\d{3})+$)/g, '.');
+$('reglas').append(...[`Vale ${pesos} cuando queda aprobada.`, 'La persona tiene 18 años o más y salió a bailar en los últimos 3 meses.', 'Todas las preguntas tienen respuesta y los textos dicen algo de verdad.', `Dura al menos ${E.minutos} minutos y la app se usa al menos ${E.demo} segundos.`, 'Es una persona que no conoces. Amistades y familia no cuentan.', 'Pide el contacto. Es voluntario, pero sirve para confirmar: a algunas personas les escribiremos.', 'Una opinión mala vale lo mismo que una buena.'].map((t) => el('li', {}, t)));
+const mensaje = (h) => `Encuesta Desvelo de ${G.quien}, ${new Date(h.fin).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}\n${h.codigo}`;
+const envia = (h, clase) => el('a', { className: 'boton ' + clase, href: 'https://wa.me/?text=' + encodeURIComponent(mensaje(h)), target: '_blank', rel: 'noopener', on: ['click', () => { h.enviada = true; guarda(); setTimeout(inicio, 400); }] }, h.enviada ? 'Enviar otra vez' : 'Enviar por WhatsApp');
+function inicio() { if (paso >= 0) return; $('n-listas').textContent = G.hechas.length; $('n-pend').textContent = G.hechas.filter((h) => !h.enviada).length; $('seguir').hidden = !B(); $('caja-hechas').hidden = !G.hechas.length; $('hechas').replaceChildren(...G.hechas.slice().reverse().map((h, i) => el('li', {}, el('span', {}, `Encuesta ${G.hechas.length - i}, ${new Date(h.fin).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })}`), envia(h, h.enviada ? 'claro' : 'fuerte')))); }
+const verInicio = () => { paso = -1; $('inicio').hidden = false; $('pasos').hidden = $('pie').hidden = true; inicio(); scrollTo(0, 0); };
+// ── La app de prueba ──
+// Abrirla ocupa todo el teléfono por unos segundos: se hace al entrar y al terminar cada encuesta, nunca mientras se responde.
+let usada = false; const recarga = () => { usada = false; $('demo').src = 'demo/index.html'; }; setTimeout(() => { if (!$('demo').src && !(B()?.paso > 3)) recarga(); }, 1200);
+function visor(si) { $('visor').classList.toggle('abierto', si); $('visor').setAttribute('aria-hidden', !si); if (si) { if (!$('demo').src) recarga(); usada = true; abierto = Date.now(); $('cierra').textContent = paso < 0 ? 'Volver' : 'Volver a la encuesta'; $('cierra').focus(); } else if (abierto) { suma(); abierto = 0; if (paso >= 0) pinta(false); } }
+const suma = () => { if (abierto && B() && paso >= 0 && !document.hidden) { B().demo += (Date.now() - abierto) / 1000; guarda(); } abierto = abierto && Date.now(); };
+setInterval(() => { if (!abierto) return; suma(); $('reloj').textContent = paso < 0 ? 'App de prueba' : B().demo < E.demo ? `Faltan ${Math.ceil(E.demo - B().demo)} segundos` : 'Tiempo mínimo listo'; }, 1000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (abierto) abierto = Date.now(); } else { if (abierto) abierto = Date.now(); if (aparte && B()) { B().demo += Math.min(900, (Date.now() - aparte) / 1000); aparte = 0; guarda(); if (paso >= 0) pinta(false); } } });
+$('cierra').onclick = () => visor(false); $('practica').onclick = () => visor(true);
+// ── Preguntas ──
+const pon = (id, v) => { R()[id] = v; guarda(); };
+function campo(q) {
+  const r = R(), id = 'p-' + q.id, tit = [q.t, q.tuya && el('span', { className: 'tuya' }, 'Esto lo respondes tú, no lo leas'), q.opcional && !q.tuya && el('span', { className: 'tuya' }, 'Opcional')].filter(Boolean), clase = marca && E.falta(q, r) ? 'falta' : '';
+  if (q.texto || q.contacto) return el('div', { className: clase }, q.lee ? el('p', { className: 'lee', style: 'margin-bottom:12px' }, el('b', {}, 'Léele esto'), q.lee) : null, el('label', { className: 'leyenda', htmlFor: id, style: 'display:block' }, ...tit), el(q.texto ? 'textarea' : 'input', { id, value: r[q.id] ?? '', maxLength: 600, autocomplete: 'off', on: ['input', (e) => { const antes = !!(r.contacto ?? '').trim(); pon(q.id, e.target.value); if (!E.falta(q, r)) e.target.parentElement.classList.remove('falta'); if (q.contacto && antes !== !!e.target.value.trim()) { if (antes) delete r.permiso; const p = E.todas.find((x) => x.si === q.id), viejo = $('c-' + p.id); viejo.hidden = !e.target.value.trim(); } }] }));
+  const ops = q.escala ? [1, 2, 3, 4, 5] : E.ops(q), val = (i) => (q.escala ? i + 1 : i);
+  const f = el('fieldset', { className: clase, id: 'c-' + q.id }, el('legend', {}, ...tit), el('div', { className: q.escala ? 'esc' : q.tarea ? 'tres' : '', style: q.escala || q.tarea ? '' : 'display:grid;gap:9px' }, ...ops.map((o, i) => el('label', { className: 'op' }, el('input', { type: q.varias ? 'checkbox' : 'radio', name: id, id: `${id}-${i}`, checked: q.varias ? (r[q.id] ?? []).includes(i) : r[q.id] === val(i), on: ['change', (e) => { if (!q.varias) pon(q.id, val(i)); else { let v = new Set(R()[q.id] ?? []); e.target.checked ? v.add(i) : v.delete(i); if (e.target.checked && i === q.sola) v = new Set([i]); else if (i !== q.sola) v.delete(q.sola); pon(q.id, [...v].sort((a, b) => a - b)); for (const x of f.querySelectorAll('input')) x.checked = v.has(+x.id.split('-').pop()); } f.classList.remove('falta'); }] }), el('span', {}, String(o))))), q.escala ? el('div', { className: 'puntas' }, el('span', {}, q.escala[0]), el('span', {}, q.escala[1])) : null);
+  f.hidden = !E.aplica(q, r); return f;
+}
+function pinta(arriba = true) {
+  const p = E.pasos[paso], c = $('pasos'), h = el('h2', { tabIndex: -1 }, p.t); $('inicio').hidden = true; c.hidden = $('pie').hidden = false; $('atras').hidden = false; $('sigue').hidden = false; $('atras').textContent = paso ? 'Atrás' : 'Salir'; $('sigue').textContent = paso === E.pasos.length - 1 ? 'Terminar' : 'Siguiente';
+  c.replaceChildren(el('div', { className: 'avance', role: 'progressbar', 'aria-valuenow': paso + 1, 'aria-valuemax': E.pasos.length, 'aria-label': 'Avance' }, el('i', { style: `width:${(paso + 1) / E.pasos.length * 100}%` })), h, ...[p.lee && el('p', { className: 'lee' }, el('b', {}, 'Léele esto'), p.lee), p.nota && el('p', { className: 'sua' }, p.nota),
+    p.demo && el('div', { className: 'acc' }, el('button', { className: 'fuerte', on: ['click', () => visor(true)] }, 'Abrir la app'), el('p', { className: marca && B().demo < E.demo ? 'mal' : 'sua', role: 'status' }, B().demo < E.demo ? `Llevan ${Math.round(B().demo)} de ${E.demo} segundos usando la app.` : 'Ya usaron la app el tiempo mínimo.'), el('p', { className: 'sua' }, 'Toca «Usar perfil de ejemplo» para partir. ¿No carga? ', el('a', { href: 'https://claude.ai/artifact/95T2pzqNMHdxzrLrR43rae', target: '_blank', rel: 'noopener', on: ['click', () => { aparte = Date.now(); }] }, 'Ábrela aparte'), '.'))].filter(Boolean), ...p.pre.map(campo)); if (arriba) { scrollTo(0, 0); h.focus({ preventScroll: true }); }
+}
+function nueva() { G.quien = $('quien').value.trim(); if (!G.quien) { $('quien').focus(); $('quien').placeholder = 'Escribe tu nombre para partir'; return; } G.borrador = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ini: Date.now(), demo: 0, paso: 0, r: {} }; guarda(); if (usada) recarga(); paso = 0; marca = false; pinta(); }
+$('nueva').onclick = () => { if (B() && !$('nueva').dataset.seguro) { $('nueva').dataset.seguro = 1; $('nueva').textContent = 'Toca otra vez para borrar la que dejaste a medias'; setTimeout(() => { delete $('nueva').dataset.seguro; $('nueva').textContent = 'Nueva encuesta'; }, 5000); return; } delete $('nueva').dataset.seguro; $('nueva').textContent = 'Nueva encuesta'; nueva(); };
+$('seguir').onclick = () => { if (!$('demo').src) recarga(); paso = B().paso; marca = false; pinta(); };
+$('atras').onclick = () => { marca = false; if (paso) { B().paso = --paso; guarda(); pinta(); } else verInicio(); };
+const aviso = (t, d) => { $('pie').hidden = true; $('pasos').replaceChildren(el('h2', { tabIndex: -1 }, t), el('p', {}, d), el('button', { on: ['click', verInicio] }, 'Volver al inicio')); scrollTo(0, 0); };
+$('sigue').onclick = () => {
+  const p = E.pasos[paso], c = E.corta(R()); if (c && p.pre.includes(c)) { G.borrador = null; guarda(); return aviso('Hasta aquí con esta persona', 'Dale las gracias. Esta vez no cumple lo que buscamos, así que no cuenta ni se guarda nada. Busca a otra persona.'); }
+  if (p.pre.some((q) => E.falta(q, R())) || (p.demo && B().demo < E.demo)) { marca = true; pinta(false); ($('pasos').querySelector('.falta,.mal') ?? $('pasos')).scrollIntoView({ block: 'center' }); return; }
+  marca = false; if (paso < E.pasos.length - 1) { B().paso = ++paso; guarda(); return pinta(); }
+  const e = { id: B().id, quien: G.quien, ini: B().ini, fin: Date.now(), demo: Math.round(B().demo), r: { ...R() } }, av = E.revisa(e, G.hechas.flatMap((h) => E.lee(h.codigo).ok)).filter((a) => a.grave), h = { id: e.id, fin: e.fin, codigo: E.escribe(e), enviada: false }; if (!av.length || av.every((a) => !/Duró/.test(a.t))) { G.hechas.push(h); G.borrador = null; guarda(); recarga(); }
+  const corta = B(); $('pie').hidden = true; $('pasos').replaceChildren(...[el('h2', { tabIndex: -1 }, corta ? 'Todavía no está lista' : 'Encuesta completa'), av.length ? el('div', { className: 'mal' }, ...av.map((a) => el('p', {}, a.t + '.')), el('p', {}, corta ? 'Vuelve y profundiza en sus respuestas: pregúntale por qué.' : 'Puedes enviarla, pero es probable que no se apruebe.')) : el('div', { className: 'ok' }, el('p', {}, 'Cumple todos los mínimos. Dale las gracias a la persona y envíala ahora.')),
+    el('div', { className: 'acc' }, ...(corta ? [el('button', { on: ['click', () => pinta()] }, 'Volver a la encuesta')] : [envia(h, 'fuerte'), el('button', { className: 'claro', on: ['click', async (x) => { try { await navigator.clipboard.writeText(mensaje(h)); x.target.textContent = 'Copiada, pégala en WhatsApp'; h.enviada = true; guarda(); } catch { x.target.textContent = 'No se pudo copiar. Usa el otro botón'; } }] }, 'Copiar para pegarla'), el('button', { className: 'claro', on: ['click', verInicio] }, 'Volver al inicio')])), guardado || corta ? null : el('p', { className: 'mal' }, 'Este navegador no guarda datos. Envíala antes de cerrar.')].filter(Boolean)); scrollTo(0, 0);
+};
+$('quien').value = G.quien; $('quien').oninput = (e) => { G.quien = e.target.value.trim(); guarda(); }; inicio();
+}</script></body></html>
