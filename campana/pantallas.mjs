@@ -19,11 +19,14 @@ const app = async () => {
 // La miniserie de Fran: la misma demo, abierta con su cuenta. Javi le da like antes, desde la suya, para que el match sea de verdad.
 const fran = async () => {
   const p = await abrir('app', '.texto{height:0!important;overflow:hidden}'), T = p.locator('#telefono'), bt = (n, exact) => T.getByRole('button', { name: n, exact }), tab = (n) => T.getByRole('tab', { name: n }).click(), pasar = async () => { await bt('Pasar', true).click(); await p.waitForTimeout(800); };
+  // Los dos salieron en grupo, pero vienen a bailar: así la app les propone un baile y no juntar los grupos.
+  const quiereBailar = async (...n) => { await tab('Perfil'); await bt(/^Qué buscas esta noche/).click(); for (const x of [...n, 'Bailar y pasarlo bien']) await bt(x, true).click(); await p.waitForTimeout(900); };
   const entrar = async (tel) => { await bt('Continuar con mi teléfono').click().catch(() => {}); await T.getByLabel('Tu teléfono').fill(tel); await bt('Enviarme un código').click(); await T.getByLabel(/Código enviado/).fill('123456'); await bt('Entrar', true).click(); await T.getByRole('tab', { name: 'Perfil' }).waitFor(); }, ve = (n) => T.getByText(new RegExp(`^${n}, \\d\\d$`)).first().isVisible();
   await bt('Continuar con mi teléfono').waitFor(); await p.waitForTimeout(800); await foto(p, 'llegada');
   await entrar('9 0000 0005'); await tab('Explorar'); await bt('Dar like').waitFor(); while (!(await ve('Fran'))) await pasar(); await bt('Dar like').click(); await p.waitForTimeout(1200);
-  await tab('Perfil'); await bt(/^Privacidad y cuenta/).click(); await bt('Cerrar sesión').click(); await p.waitForTimeout(600); await entrar('9 0000 0004');
-  await tab('Perfil'); await bt('Qué buscas esta noche').click(); await bt('En grupo', true).click(); await bt('Amistad', true).click(); await p.waitForTimeout(1500);
+  await quiereBailar(); await bt(/^Sobre ti/).click(); await T.getByLabel(/^Tu frase/).fill('Salí con mis amigos, pero busco con quién bailar.'); await bt(/^Guardar/).first().click(); await p.waitForTimeout(900);
+  await bt(/^Privacidad y cuenta/).click(); await bt('Cerrar sesión').click(); await p.waitForTimeout(600); await entrar('9 0000 0004');
+  await quiereBailar('En grupo');
   await tab('Noche'); await bt(/Ver o compartir mi foto/).click(); await T.getByText('Tu match está activo').waitFor(); await p.waitForTimeout(7000); await foto(p, 'fran-foto'); await bt('Ver quién está esta noche').click();
   await bt('Dar like').waitFor(); const falta = new Set(['Diego', 'Javi']); for (let i = 0; i < 12 && falta.size; i++) { for (const n of falta) if (await ve(n)) { await p.waitForTimeout(500); await foto(p, `fran-${n.toLowerCase()}`); falta.delete(n); } if (falta.size) await pasar(); }
   if (!(await ve('Javi'))) { while (!(await bt('Volver a ver a quienes pasé').isVisible())) await pasar(); await bt('Volver a ver a quienes pasé').click(); await bt('Dar like').waitFor(); while (!(await ve('Javi'))) await pasar(); }

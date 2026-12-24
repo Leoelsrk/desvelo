@@ -12,14 +12,14 @@ Animaciones verticales (1080×1920, de 30 a 35 segundos cada una) con los mismos
 
 ### La noche de Fran
 
-Miniserie de cuatro capítulos de poco más de 30 segundos. Fran sale con dos amigas a Club Demo, le da vergüenza hablarle a otra gente y la app le ayuda a conocer a otro grupo. `desvelo-fran-completo.mp4` los junta en un video de unos dos minutos.
+Miniserie de cuatro capítulos de poco más de 30 segundos. Fran sale con dos amigas a Club Demo, le da vergüenza hablarle a otra gente y la app le ayuda a conocer a alguien con ganas de bailar. Llega en grupo, pero baila con quien ella quiere: la app sirve igual si sales con gente o por tu cuenta. `desvelo-fran-completo.mp4` los junta en un video de unos dos minutos.
 
 | Video | Qué cuenta |
 |---|---|
 | `desvelo-fran1.mp4` | Le da vergüenza, ve el código del local y entra sin descargar nada |
 | `desvelo-fran2.mp4` | El espejo mágico: primero la vergüenza y después la risa. Su foto activa el match |
 | `desvelo-fran3.mp4` | Que te hablen de la nada incomoda. Aquí nadie escribe sin match y hay ayuda a un toque |
-| `desvelo-fran4.mp4` | Da like a Javi, que también tenía vergüenza, y juntan los grupos: llegaron tres, ahora son siete |
+| `desvelo-fran4.mp4` | Da like a Javi, que también tenía vergüenza. La app les propone un baile y bailan los dos, con sus amigas cerca |
 
 Las pantallas son las reales de la app, abierta con la cuenta de Fran. Lo que prometen los capítulos existe: los mensajes necesitan match, la app no avisa a quien pasaste y el botón Ayuda le llega a seguridad del local.
 
@@ -29,7 +29,7 @@ El público y el equipo del local nunca comparten cara, para que se entienda qui
 
 - **Equipo**, con polera amarilla y la luna de Desvelo: Mara en la barra (pelo fucsia y tatuajes), Teo en la puerta (alto y musculoso) y Luz en las mesas. El jefe (`Nico` en el código) va de chaqueta verde.
 - **Público**: Cami, Diego, Fran, Javi, Vale, Anto, Isi y el protagonista de camisa lila. Ninguno usa amarillo.
-- **La serie de Fran**: ella, Vale (pelo lila y lentes) y Anto (moño y vestido rosado). El otro grupo es Javi, Diego, el de camisa lila y Cami.
+- **La serie de Fran**: ella, Vale (pelo lila y lentes) y Anto (moño y vestido rosado). Javi es con quien baila y Diego es su amigo.
 
 ## Textos para publicar
 
@@ -49,9 +49,9 @@ El público y el equipo del local nunca comparten cara, para que se entienda qui
 
 **Fran, capítulo 3.** Nadie te escribe si no hay match, puedes pasar sin que se entere y la ayuda del local está a un toque. Salir tranquila también es parte de pasarlo bien.
 
-**Fran, capítulo 4.** Javi también tenía vergüenza. Llegaron tres y ahora son siete. ¿Con qué grupo juntarías al tuyo? Síguenos y te contamos dónde.
+**Fran, capítulo 4.** Javi también tenía vergüenza. Fran vino con sus amigas y bailó con quien quiso. ¿Sales en grupo o por tu cuenta? Síguenos y te contamos dónde.
 
-**Fran, completo.** Tres amigas, un código en la entrada y una noche que terminó en grupo grande. Síguenos y te contamos dónde.
+**Fran, completo.** Tres amigas, un código en la entrada y un baile con quien ella quiso. Síguenos y te contamos dónde.
 
 ## Orden sugerido
 
