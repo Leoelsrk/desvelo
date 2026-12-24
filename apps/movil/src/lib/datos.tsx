@@ -1,6 +1,7 @@
 import type { EstadoPedido, Tarjeta } from 'comun';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { pantallaEspejo } from './espejo';
 import { mensaje, rpc, sb } from './sb';
 
 export type Noche = {
@@ -70,7 +71,7 @@ export function Datos({ children }: { children: ReactNode }) {
           if (x.estado === 'rechazado') avisar({ texto: `La barra no pudo entregar el pedido #${x.codigo}.`, ir: '/pedidos', mal: true });
         }
         if (n?.adentro && !a.adentro) avisar({ texto: `Ya estás adentro. Tienes ${n.likes} likes para esta noche.`, ir: n.match_activo ? '/explorar' : '/espejo' });
-        else if (n?.espejo && a.adentro && !a.espejo) avisar({ texto: n.match_con_espejo ? 'Tu foto quedó lista. Ya puedes hacer match.' : 'Tu foto quedó lista.', ir: '/espejo' });
+        else if (n?.espejo && a.adentro && !a.espejo && !pantallaEspejo.abierta) avisar({ texto: n.match_con_espejo ? 'Tu foto quedó lista. Ya puedes hacer match.' : 'Tu foto quedó lista.', ir: '/espejo' });
       }
       sinEspejo.current = !!n?.adentro && !n.espejo;
       antes.current = { adentro: !!n?.adentro, espejo: !!n?.espejo, pedidos: new Map(o.map((x) => [x.id, x.estado])), matches: new Set(m.map((x) => x.id)), mensajes: new Map(m.filter((x) => x.ultimo && !x.ultimo.mio).map((x) => [x.id, x.ultimo!.creado])) };

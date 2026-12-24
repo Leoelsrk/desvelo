@@ -61,7 +61,7 @@ async function grabar(cual, guion, corto) {
   try { await guion(z); } catch (e) { console.log(`✗ ${cual}: ${e.message.split('\n').slice(0, 5).join(' | ')}`); await p.screenshot({ path: join(sale, `error-${cual}.png`) }); process.exitCode = 1; }
   const fin = Date.now() / 1000 - corte; await cdp.send('Page.stopScreencast'); await b.close(); if (err.length) { console.log(`✗ ${cual}:`, err.slice(0, 3)); process.exitCode = 1; }
   const lista = cuadros.map(([f, t], i) => `file '${f}'\nduration ${Math.max(.001, (cuadros[i + 1]?.[1] ?? fin) - t).toFixed(4)}`).join('\n') + `\nfile '${cuadros.at(-1)[0]}'\n`; writeFileSync(join(dir, 'lista.txt'), lista);
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-i', join(dir, 'lista.txt'), '-vf', `fps=30,scale=${corto ? '1080:1920' : '1920:1080'}:flags=lanczos:in_range=pc:out_range=tv,format=yuv420p`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', join(sale, `${archivo}.mp4`)]);
+  execFileSync('nice', ['-n', '19', 'ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-i', join(dir, 'lista.txt'), '-vf', `fps=30,scale=${corto ? '1080:1920' : '1920:1080'}:flags=lanczos:in_range=pc:out_range=tv,format=yuv420p`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', join(sale, `${archivo}.mp4`)]);
   console.log(`✓ ${cual}: ${(fin - cuadros[0][1]).toFixed(0)} s, ${cuadros.length} cuadros`); if (!process.env.CUADROS) rmSync(dir, { recursive: true });
 }
 

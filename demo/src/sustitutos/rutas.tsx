@@ -10,7 +10,7 @@ const lugar = (d: Dest): Lugar => (typeof d === 'string' ? { ruta: d, params: {}
 const pantalla = (r: string): [string, Record<string, string>] => { if (TABS[r]) return ['(tabs)', {}]; const [, a, b] = r.split('/'); return b ? (a === 'l' || a === 'c' ? [`${a}/[codigo]`, { codigo: b }] : [`${a}/[id]`, { id: b }]) : [a, {}]; };
 const ir = (d: Dest) => { const l = lugar(d); if (TABS[l.ruta]) poner([l]); else poner([...pila, l]); };
 export const router = {
-  push: ir, navigate: ir, dismissTo: ir, replace: (d: Dest) => { const l = lugar(d); poner(TABS[l.ruta] ? [l] : [...pila.slice(0, -1), l]); },
+  push: ir, navigate: (d: Dest) => { if (lugar(d).ruta !== pila[pila.length - 1].ruta) ir(d); }, dismissTo: ir, replace: (d: Dest) => { const l = lugar(d); poner(TABS[l.ruta] ? [l] : [...pila.slice(0, -1), l]); },
   back: () => poner(pila.length > 1 ? pila.slice(0, -1) : [lugar('/')]), canGoBack: () => pila.length > 1,
   setParams: (p: Lugar['params']) => { const u = pila[pila.length - 1]; poner([...pila.slice(0, -1), { ...u, params: { ...u.params, ...p } }]); },
 };

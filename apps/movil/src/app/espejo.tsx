@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Image, View } from 'react-native';
 import { Lista, preparar } from '@/lib/compartir';
 import { Noche, useAccion, useDesvelo } from '@/lib/datos';
-import { ahoraNo } from '@/lib/espejo';
+import { ahoraNo, pantallaEspejo } from '@/lib/espejo';
 import { rpc } from '@/lib/sb';
 import { Boton, c, Caja, Chips, Fila, Foto, Hueco, Icono, Pantalla, T } from '@/ui';
 import { QrEntrada } from '@/ui/qr';
@@ -21,11 +21,11 @@ function MiFoto({ n }: { n: Noche }) {
   }, [foto.ruta, n.noche, n.local, n.instagram]);
   const enviar = (x: Lista | null) => correr(async () => { if (!x) throw new Error(mal ? 'No se pudo preparar la foto. Revisa tu señal y vuelve a abrir esta pantalla.' : 'Estamos preparando la foto. Intenta en un momento.'); const t = await x.enviar(); if (t) avisar({ texto: t }); });
 
-  if (ver) return <Pantalla volver titulo="Tu historia">
+  if (ver) return <Pantalla volver titulo="Historia">
     {historia ? <Image source={{ uri: historia.uri }} accessibilityLabel="Vista previa de tu historia" resizeMode="cover" style={{ width: '78%', alignSelf: 'center', aspectRatio: 9 / 16, borderRadius: 24 }} /> : mal ? <T color={c.alerta}>No se pudo preparar la foto. Revisa tu señal y vuelve a abrir esta pantalla.</T> : <Hueco style={{ width: '78%', alignSelf: 'center', aspectRatio: 9 / 16, borderRadius: 24 }} />}
     <Boton tono="coral" icono="instagram" disabled={ocupado || !historia} onPress={() => enviar(historia)}>Llevar a Instagram</Boton><Boton tono="linea" onPress={() => setVer(false)}>Volver a mi foto</Boton>
     <T t="chico" color={c.suave}>Se verá en qué local estás. Si sale alguien más, pregúntale antes de publicar.</T></Pantalla>;
-  return <Pantalla volver titulo="Tu foto de hoy">
+  return <Pantalla volver titulo="Tu foto">
     {n.match_con_espejo && <Fila style={{ gap: 12, borderRadius: 20, padding: 16, backgroundColor: '#143B33' }}><Icono n="listo" color={c.menta} /><View style={{ flex: 1 }}><T t="sub" color={c.menta}>Tu match está activo</T><T color={c.claro}>Ya puedes ver quién está y dar likes.</T></View></Fila>}
     <Foto foto={foto} alt="Tu foto del espejo" style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 28 }} />
     {n.match_activo && <Boton onPress={() => router.dismissTo('/explorar')}>Ver quién está esta noche</Boton>}
@@ -38,12 +38,13 @@ function MiFoto({ n }: { n: Noche }) {
 
 export default function Espejo() {
   const { noche: n, recargar } = useDesvelo(), [texto, setTexto] = useState(''), espera = !!n?.adentro && !n.espejo;
+  useEffect(() => { pantallaEspejo.abierta = true; return () => { pantallaEspejo.abierta = false; }; }, []);
   useEffect(() => { rpc<string>('texto_consentimiento', { p_tipo: 'espejo' }).then(setTexto).catch(() => {}); }, []);
   // Mientras está frente al espejo se consulta seguido: la foto aparece aquí apenas la publica.
   useEffect(() => { if (!espera) return; const i = setInterval(recargar, 3000); return () => clearInterval(i); }, [espera, recargar]);
   if (!n) return <Pantalla volver><T>Necesitas una entrada para usar el espejo.</T></Pantalla>;
   if (n.espejo) return <MiFoto n={n} />;
-  return <Pantalla volver titulo="Espejo mágico"><T style={{ fontSize: 17, lineHeight: 25 }}>Está junto a la entrada. Te toma una foto de cuerpo entero de cómo vienes hoy, para que te reconozcan de verdad.</T>
+  return <Pantalla volver titulo="Espejo"><T style={{ fontSize: 17, lineHeight: 25 }}>El espejo mágico está junto a la entrada. Te toma una foto de cuerpo entero de cómo vienes hoy, para que te reconozcan de verdad.</T>
     {n.adentro ? <View style={{ borderRadius: 26, padding: 20, backgroundColor: '#fff' }}><T t="sub" color={c.negro} style={{ textAlign: 'center', marginBottom: 14 }}>Muéstrale este código al espejo</T><QrEntrada id={n.entrada_id} /></View> : <T fuerte color={c.lila2}>Podrás usarlo cuando la puerta confirme tu entrada.</T>}
     <Caja>{['Acerca este código al espejo.', 'Lee y acepta. Puedes decir que no.', 'Tienes hasta 3 tomas. Publicas la que te guste o ninguna.', 'Tu foto llega aquí y decides si la compartes.'].map((t, i) => <Fila key={t} style={{ alignItems: 'flex-start', gap: 14 }}><T t="titulo" color={c.lila} style={{ width: 24 }}>{i + 1}</T><T style={{ flex: 1, paddingTop: 4 }}>{t}</T></Fila>)}</Caja>
     <T fuerte color={c.lila2}>{n.match_con_espejo ? 'Con tu foto se activa el match de esta noche' : 'Tu foto es opcional'}{n.espejo_likes_dados ? '.' : ` y sumas ${n.reglas.espejo} likes.`} Sin ella igual usas la barra y las mesas.</T>
