@@ -16,10 +16,12 @@ if (fotos) await Promise.all(lista.map(async (h) => { const [b, p] = await abrir
 else {
   // Los efectos, la música y la pintura se juntan aquí. Pintar es lento (unos 5 segundos por dibujo): los cuatro videos demoran unos 20 minutos.
   await Promise.all(lista.map(async (h) => {
-    const [b, p] = await abrir(h), sonido = await p.evaluate(() => sonido), son = join(sale, `${h}.wav`), fin = join(sale, `desvelo-${h}.mp4`); execFileSync('python3', [join(aqui, 'musica.py'), son, h, JSON.stringify(sonido)]);
+    const manos = await Promise.all(Array.from({ length: Math.max(1, Math.floor(EQUIPO / lista.length)) }, () => abrir(h))), p = manos[0][1], sonido = await p.evaluate(() => sonido), son = join(sale, `${h}.wav`), fin = join(sale, `desvelo-${h}.mp4`); execFileSync('python3', [join(aqui, 'musica.py'), son, h, JSON.stringify(sonido)]);
     const f = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-i', son, '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', fin], { stdio: ['pipe', 'inherit', 'inherit'] }), listo = new Promise((r, x) => f.on('close', (c) => (c ? x(new Error(`ffmpeg ${c}`)) : r())));
-    for (let i = 0; i < sonido.dura * FPS; i++) { const c = await foto(p, i / FPS); if (!f.stdin.write(c)) await new Promise((r) => f.stdin.once('drain', r)); if (i % 48 === 0) console.log(h, `${i / FPS} s`); }
-    f.stdin.end(); await listo; await b.close(); console.log(`✓ ${fin}`);
+    // Cada navegador pinta un tramo seguido; los dibujos se entregan en orden.
+    const N = sonido.dura * FPS, tramo = Math.ceil(N / manos.length), hechos = []; manos.forEach(([, m], k) => { let antes = Promise.resolve(); for (let i = k * tramo; i < Math.min(N, (k + 1) * tramo); i++) hechos[i] = antes = antes.then(() => foto(m, i / FPS)); });
+    for (let i = 0; i < N; i++) { const c = await hechos[i]; hechos[i] = null; if (!f.stdin.write(c)) await new Promise((r) => f.stdin.once('drain', r)); if (i % 48 === 0) console.log(h, `${i / FPS} s`); }
+    f.stdin.end(); await listo; await Promise.all(manos.map(([b]) => b.close())); console.log(`✓ ${fin}`);
   }));
 }
 s.close();

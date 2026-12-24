@@ -9,6 +9,13 @@ Cuatro animaciones verticales (1080×1920, 18 segundos) con los mismos personaje
 | `desvelo-match.mp4` | Personas que salen | Del "se miran" al "bailan" |
 | `desvelo-cumple.mp4` | Personas que salen | El cumpleaños sin mil mensajes |
 
+## Personajes
+
+El público y el equipo del local nunca comparten cara, para que se entienda quién atiende y quién sale de fiesta.
+
+- **Equipo**, con polera amarilla y la luna de Desvelo: Mara en la barra (pelo fucsia y tatuajes), Teo en la puerta (alto y musculoso) y Luz en las mesas. El jefe es Nico, de chaqueta verde.
+- **Público**: Cami, Diego, Fran, Javi, Vale, Isi y el protagonista de camisa lila. Ninguno usa amarillo. Anto queda fuera mientras su ropa sea de ese color.
+
 ## Textos para publicar
 
 **La fila.** El que espera en la barra no está bailando ni pidiendo otro. Con Desvelo la gente pide y paga desde la pista, y retira con un QR. ¿Tienes un local? Escríbenos y te lo mostramos.
