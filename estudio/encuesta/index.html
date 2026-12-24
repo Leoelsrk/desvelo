@@ -31,13 +31,13 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:9px}legend,.leyenda{font-w
 <section id="pasos" hidden></section>
 </main>
 <div class="pie" id="pie" hidden><div><button id="atras" class="claro">Atrás</button><button id="sigue">Siguiente</button></div></div>
-<div id="visor" aria-hidden="true"><header><span id="reloj">App de prueba</span><button id="cierra" class="fuerte">Volver a la encuesta</button></header><iframe id="demo" title="App de prueba de Desvelo"></iframe></div>
+<div id="visor" aria-hidden="true"><header><span id="reloj">App de prueba</span><button id="recarga" class="claro">Reiniciar</button><button id="cierra" class="fuerte">Volver a la encuesta</button></header><iframe id="demo" title="App de prueba de Desvelo"></iframe></div>
 <script src="preguntas.js"></script>
 <script>{
 const E = ESTUDIO, $ = (i) => document.getElementById(i), CAJA = 'desvelo-estudio-1', el = (t, a = {}, ...h) => { const n = document.createElement(t); for (const k in a) k === 'on' ? n.addEventListener(a.on[0], a.on[1]) : k in n && k !== 'list' ? (n[k] = a[k]) : n.setAttribute(k, a[k]); n.append(...h.filter((x) => x != null)); return n; };
 let G = { quien: '', hechas: [], borrador: null }; try { G = { ...G, ...JSON.parse(localStorage.getItem(CAJA)) }; } catch {}
 let guardado = true; const guarda = () => { try { localStorage.setItem(CAJA, JSON.stringify(G)); } catch { guardado = false; } };
-let paso = -1, marca = false, abierto = 0, aparte = 0; const B = () => G.borrador, R = () => B().r;
+let paso = -1, marca = false, abierto = 0; const B = () => G.borrador, R = () => B().r;
 const pesos = '$' + String(E.pago).replace(/\B(?=(\d{3})+$)/g, '.');
 $('reglas').append(...[`Vale ${pesos} cuando queda aprobada.`, 'La persona tiene 18 años o más y salió a bailar en los últimos 3 meses.', 'Todas las preguntas tienen respuesta y los textos dicen algo de verdad.', `Dura al menos ${E.minutos} minutos y la app se usa al menos ${E.demo} segundos.`, 'Es una persona que no conoces. Amistades y familia no cuentan.', 'Pide el contacto. Es voluntario, pero sirve para confirmar: a algunas personas les escribiremos.', 'Una opinión mala vale lo mismo que una buena.'].map((t) => el('li', {}, t)));
 const mensaje = (h) => `Encuesta Desvelo de ${G.quien}, ${new Date(h.fin).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}\n${h.codigo}`;
@@ -50,8 +50,8 @@ let usada = false; const recarga = () => { usada = false; $('demo').src = 'demo/
 function visor(si) { $('visor').classList.toggle('abierto', si); $('visor').setAttribute('aria-hidden', !si); if (si) { if (!$('demo').src) recarga(); usada = true; abierto = Date.now(); $('cierra').textContent = paso < 0 ? 'Volver' : 'Volver a la encuesta'; $('cierra').focus(); } else if (abierto) { suma(); abierto = 0; if (paso >= 0) pinta(false); } }
 const suma = () => { if (abierto && B() && paso >= 0 && !document.hidden) { B().demo += (Date.now() - abierto) / 1000; guarda(); } abierto = abierto && Date.now(); };
 setInterval(() => { if (!abierto) return; suma(); $('reloj').textContent = paso < 0 ? 'App de prueba' : B().demo < E.demo ? `Faltan ${Math.ceil(E.demo - B().demo)} segundos` : 'Tiempo mínimo listo'; }, 1000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (abierto) abierto = Date.now(); } else { if (abierto) abierto = Date.now(); if (aparte && B()) { B().demo += Math.min(900, (Date.now() - aparte) / 1000); aparte = 0; guarda(); if (paso >= 0) pinta(false); } } });
-$('cierra').onclick = () => visor(false); $('practica').onclick = () => visor(true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (abierto) abierto = Date.now(); } else { if (abierto) abierto = Date.now(); } });
+$('cierra').onclick = () => visor(false); $('recarga').onclick = () => { recarga(); usada = true; }; $('practica').onclick = () => visor(true);
 // ── Preguntas ──
 const pon = (id, v) => { R()[id] = v; guarda(); };
 function campo(q) {
@@ -64,7 +64,7 @@ function campo(q) {
 function pinta(arriba = true) {
   const p = E.pasos[paso], c = $('pasos'), h = el('h2', { tabIndex: -1 }, p.t); $('inicio').hidden = true; c.hidden = $('pie').hidden = false; $('atras').hidden = false; $('sigue').hidden = false; $('atras').textContent = paso ? 'Atrás' : 'Salir'; $('sigue').textContent = paso === E.pasos.length - 1 ? 'Terminar' : 'Siguiente';
   c.replaceChildren(el('div', { className: 'avance', role: 'progressbar', 'aria-valuenow': paso + 1, 'aria-valuemax': E.pasos.length, 'aria-label': 'Avance' }, el('i', { style: `width:${(paso + 1) / E.pasos.length * 100}%` })), h, ...[p.lee && el('p', { className: 'lee' }, el('b', {}, 'Léele esto'), p.lee), p.nota && el('p', { className: 'sua' }, p.nota),
-    p.demo && el('div', { className: 'acc' }, el('button', { className: 'fuerte', on: ['click', () => visor(true)] }, 'Abrir la app'), el('p', { className: marca && B().demo < E.demo ? 'mal' : 'sua', role: 'status' }, B().demo < E.demo ? `Llevan ${Math.round(B().demo)} de ${E.demo} segundos usando la app.` : 'Ya usaron la app el tiempo mínimo.'), el('p', { className: 'sua' }, 'Toca «Usar perfil de ejemplo» para partir. ¿No carga? ', el('a', { href: 'https://claude.ai/artifact/95T2pzqNMHdxzrLrR43rae', target: '_blank', rel: 'noopener', on: ['click', () => { aparte = Date.now(); }] }, 'Ábrela aparte'), '.'))].filter(Boolean), ...p.pre.map(campo)); if (arriba) { scrollTo(0, 0); h.focus({ preventScroll: true }); }
+    p.demo && el('div', { className: 'acc' }, el('button', { className: 'fuerte', on: ['click', () => visor(true)] }, 'Abrir la app'), el('p', { className: marca && B().demo < E.demo ? 'mal' : 'sua', role: 'status' }, B().demo < E.demo ? `Llevan ${Math.round(B().demo)} de ${E.demo} segundos usando la app.` : 'Ya usaron la app el tiempo mínimo.'), el('p', { className: 'sua' }, 'Toca «Usar perfil de ejemplo» para partir. La primera vez demora un poco: ábrela una vez con wifi antes de salir.'))].filter(Boolean), ...p.pre.map(campo)); if (arriba) { scrollTo(0, 0); h.focus({ preventScroll: true }); }
 }
 function nueva() { G.quien = $('quien').value.trim(); if (!G.quien) { $('quien').focus(); $('quien').placeholder = 'Escribe tu nombre para partir'; return; } G.borrador = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ini: Date.now(), demo: 0, paso: 0, r: {} }; guarda(); if (usada) recarga(); paso = 0; marca = false; pinta(); }
 $('nueva').onclick = () => { if (B() && !$('nueva').dataset.seguro) { $('nueva').dataset.seguro = 1; $('nueva').textContent = 'Toca otra vez para borrar la que dejaste a medias'; setTimeout(() => { delete $('nueva').dataset.seguro; $('nueva').textContent = 'Nueva encuesta'; }, 5000); return; } delete $('nueva').dataset.seguro; $('nueva').textContent = 'Nueva encuesta'; nueva(); };
