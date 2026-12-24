@@ -77,7 +77,7 @@ async function respuestas() {
 
 function Guia() {
   const [p, setP] = useState<Paso | null>(null), [error, setError] = useState(''), ocupado = useRef(false);
-  useEffect(() => { const f = () => { ahora().then(setP).catch(() => {}); respuestas().catch(() => {}); }; f(); return alCambiar(f); }, []);
+  useEffect(() => { let n = 0; const f = () => { const k = ++n; ahora().then((x) => { if (k === n) setP(x); }).catch(() => {}); /* solo vale la respuesta más nueva */ respuestas().catch(() => {}); }; f(); return alCambiar(f); }, []);
   if (!p) return null;
   return <section className="guia" aria-live="polite"><div><h2>{p.t}</h2><p>{error || p.d}</p></div>{p.b && <button onClick={async () => { if (ocupado.current) return; ocupado.current = true; setError(''); try { await p.f!(); } catch (e) { setError((e as Error).message); } ocupado.current = false; }}>{p.b}</button>}</section>;
 }
