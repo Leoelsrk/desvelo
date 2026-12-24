@@ -2,7 +2,7 @@
 import sys, json, wave
 import numpy as np
 R = 44100; salida, cual, dat = sys.argv[1], sys.argv[2], json.loads(sys.argv[3]); DUR, G = dat['dura'], dat['golpe']; N = int(R * DUR); az = np.random.default_rng(7)
-raiz = {'fila': 0, 'control': -2, 'match': 3, 'cumple': 5, 'acceso': 1}[cual]; nota = lambda n: 220 * 2 ** ((n + raiz) / 12)
+raiz = {'fila': 0, 'control': -2, 'match': 3, 'cumple': 5, 'acceso': 1}.get(cual, 2); nota = lambda n: 220 * 2 ** ((n + raiz) / 12)
 ACORDES = [(0, 3, 7, 10), (-4, 0, 3, 7), (3, 7, 10, 14), (-2, 2, 5, 9)] if cual in ('fila', 'control') else [(-4, 0, 3, 7), (-2, 2, 5, 9), (0, 3, 7, 10), (3, 7, 10, 14)]
 pistas = {k: np.zeros((N, 2)) for k in ('bat', 'bajo', 'arm', 'fx')}
 def pon(p, t, s, v=1., pan=0.):
@@ -18,7 +18,7 @@ def teclado(f, d): t = T(d); return sum(np.sin(2 * np.pi * f * h * t + 1.6 * np.
 def grave(f, d): t = T(d); return np.tanh(1.7 * (np.sin(2 * np.pi * f * t) + .35 * np.sin(4 * np.pi * f * t))) * np.minimum(1, t * 200) * np.minimum(1, (d - t) * 60)
 CORTE = DUR - 2.75
 for b in np.arange(0, DUR, .5):
-    lleno, fin = b >= G - .01, b >= CORTE + 2
+    lleno, fin = b >= G - .01 and not any(x <= b < y for x, y in dat.get('pausas', [])), b >= CORTE + 2
     ac = ACORDES[int(b // 2) % 4]
     if fin: continue
     if lleno: pon('bat', b, bombo, .95); pon('bat', b + .25, abierto, .2, .2)
