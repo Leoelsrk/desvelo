@@ -32,6 +32,7 @@
     "publicar:revisar": "node --env-file=.env.publicacion scripts/publicar.mjs --revisar",
     "recorrido": "node pruebas/recorrido.mjs",
     "accesos": "node --env-file=apps/portal/.env.local pruebas/accesos.mjs",
-    "demo:construir": "node demo/construir.mjs"
+    "demo:construir": "node demo/construir.mjs",
+    "demo:video": "node demo/video.mjs"
   }
 }
