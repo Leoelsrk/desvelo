@@ -9,9 +9,9 @@ import { elegirLocal, guardarCodigo, useCodigo, useLocal } from '@/lib/local';
 import { cargarMesas, useMesas } from '@/lib/mesas';
 import { ES_DEMO, pagar } from '@/lib/pago';
 import { rpc } from '@/lib/sb';
-import { Boton, c, Caja, Campo, Corazon, Fila, Foto, Hueco, Icono, NombreIcono, Pantalla, Portada, Sombra, T } from '@/ui';
+import { Boton, c, Caja, Campo, Corazon, Fila, Foto, Hueco, Icono, NombreIcono, Pantalla, Portada, SinGrabar, Sombra, T } from '@/ui';
 
-type Disp = { id: string; nombre: string; local: string; local_codigo: string; direccion: string | null; abre: string; cierra: string; precio: number; precio_lista: number; en_lista: boolean; cortesia: boolean; descuento_pct: number; imagen: string | null; descripcion: string };
+type Disp = { id: string; nombre: string; local: string; local_codigo: string; direccion: string | null; abre: string; cierra: string; precio: number; precio_lista: number; en_lista: boolean; cortesia: boolean; descuento_pct: number; imagen: string | null; descripcion: string; sin_grabar?: boolean };
 
 function QrEntrada({ id }: { id: string }) {
   const [qr, setQr] = useState(''); const [seg, setSeg] = useState(0); const [error, setError] = useState(false);
@@ -79,6 +79,8 @@ export default function Entrada() {
       <Fila style={{ gap: 12, alignItems: 'stretch' }}><Acceso icono="barra" titulo="Pedir en la barra" texto={n.extra_ganados < n.reglas.tope ? `Sin fila, y suma ${n.reglas.pedido} likes` : 'Paga y retira sin fila'} fondo={c.lila} tinta={c.negro} onPress={() => router.navigate('/barra')} />
         {n.espejo ? <Pressable accessibilityRole="button" accessibilityLabel="Ver o quitar mi foto del espejo" onPress={() => router.push('/espejo')} style={{ flex: 1, minHeight: 138, borderRadius: 22, overflow: 'hidden', justifyContent: 'flex-end' }}><Foto foto={n.espejo} alt="Tu foto del espejo" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra /><View style={{ padding: 16 }}><T t="sub">Tu foto de hoy</T><T t="chico" color={c.claro}>Se borra al cierre</T></View></Pressable>
           : <Acceso icono="camara" titulo="Foto del espejo" texto={n.espejo_likes_dados ? 'Opcional, en la entrada' : `Opcional, suma ${n.reglas.espejo} likes`} fondo={c.panel2} onPress={() => router.push('/espejo')} />}</Fila>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/ayuda')} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, padding: 18, backgroundColor: '#3A1C26', opacity: pressed ? 0.8 : 1 })}><Icono n="escudo" s={28} color={c.alerta} /><View style={{ flex: 1 }}><T t="sub" color={c.alerta}>¿Algo te incomoda?</T><T color={c.claro}>Pide ayuda al staff y te van a buscar.</T></View></Pressable>
+      {n.sin_grabar && <SinGrabar>Baila sin preocuparte. El local pide no grabar ni sacar fotos a otras personas.</SinGrabar>}
       {verQr ? <><Boleto n={n} /><Boton tono="texto" onPress={() => setVerQr(false)}>Ocultar mi código</Boton></> : <Boton tono="linea" icono="qr" onPress={() => setVerQr(true)}>Mostrar mi código de entrada</Boton>}</>}
     {mesas?.reservas.map((r) => <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`Tu mesa ${r.mesa} en ${r.noche}`} onPress={() => router.push({ pathname: '/mesa/[id]', params: { id: r.noche_id } })} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, padding: 18, backgroundColor: c.lilaFondo, opacity: pressed ? 0.8 : 1 })}><Icono n="mesa" s={28} color={c.lila2} /><View style={{ flex: 1 }}><T t="sub">{r.mesa}, {r.sector}</T><T color={c.claro}>{r.noche_id === n?.noche_id ? 'Tu mesa de esta noche' : `${r.noche}, ${fecha(r.abre)}`}. {r.entradas > r.usadas ? `Quedan ${r.entradas - r.usadas} entradas para tu grupo` : `${r.personas} personas`}</T></View><T fuerte color={c.lila2}>Ver</T></Pressable>)}
     {n && quedan(n.noche_id) && reservarMesa(n.noche_id)}
@@ -87,6 +89,7 @@ export default function Entrada() {
       <View style={{ height: n ? 120 : 176 }}><Portada ruta={d.imagen} clave={d.nombre} style={{ flex: 1 }} /></View>
       <View style={{ padding: 18, gap: 12 }}><View style={{ gap: 3 }}><T t="titulo">{d.nombre}</T><T color={c.suave}>{d.local}{d.direccion ? `, ${d.direccion}` : ''}</T><T fuerte color={c.claro}>{fecha(d.abre)}, de {hora(d.abre)} a {hora(d.cierra)}</T></View>
         {!!d.descripcion && <T color={c.claro}>{d.descripcion}</T>}
+        {d.sin_grabar && <SinGrabar>El local pide no grabar ni sacar fotos en la pista.</SinGrabar>}
         {d.en_lista && <T fuerte color={c.menta}>Estás en la lista: tu entrada es liberada.</T>}
         {d.cortesia && <T fuerte color={c.menta}>Tienes una entrada de cortesía.</T>}
         {d.descuento_pct > 0 && d.precio_lista > 0 && <T fuerte color={c.menta}>Con tu código pagas {d.descuento_pct}% menos. Antes <T fuerte color={c.suave} style={{ textDecorationLine: 'line-through' }}>{clp(d.precio_lista)}</T></T>}

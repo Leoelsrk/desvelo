@@ -433,6 +433,18 @@ test('Instagram personal: solo lo ve el match con quien se comparte, y se puede 
   await falla(rpc(S.admin, 'compartir_instagram', { p_match: mt.id, p_si: true }), /disponible/);
 });
 
+test('gustos nuevos y pista sin grabar: cada opción de la app se puede guardar, y solo administración cambia el aviso', async () => {
+  const { OPCIONES } = await import('../packages/comun/src/index.ts'), antes = (await S.caro.from('perfiles').select('musica').single()).data.musica;
+  await rpc(S.caro, 'guardar_perfil', { p: { musica: OPCIONES.musica } }); assert.deepEqual((await S.caro.from('perfiles').select('musica').single()).data.musica, OPCIONES.musica);
+  await assert.rejects(rpc(S.caro, 'guardar_perfil', { p: { musica: ['Inventada'] } })); await rpc(S.caro, 'guardar_perfil', { p: { musica: antes } });
+  assert.equal((await rpc(S.caro, 'mi_noche')).sin_grabar, false, 'apagado hasta que el local lo pida');
+  for (const s of ['caro', 'barra', 'recepcion']) assert.equal((await S[s].from('locales').update({ pista_sin_grabar: true }).eq('id', id.local).select()).data?.length ?? 0, 0);
+  assert.equal((await S.admin.from('locales').update({ pista_sin_grabar: true }).eq('id', id.local).select()).data.length, 1);
+  assert.equal((await rpc(S.caro, 'mi_noche')).sin_grabar, true);
+  const otra = (await uno(`insert into noches (local_id, nombre, abre, cierra) values ($1,'Aviso', now()+interval '9 days', now()+interval '9 days 4 hours') returning id`, [id.local])).id;
+  assert.equal((await rpc(S.caro, 'noches_disponibles')).find((x) => x.id === otra).sin_grabar, true); await q('delete from noches where id = $1', [otra]);
+});
+
 test('mesas: una sola persona por mesa, abono, entradas del grupo, llegada y reembolsos que cuadran', async () => {
   const l = (await uno(`insert into locales (nombre, mesas_cancela_h) values ('Mesas ${run}', 24) returning id`)).id; await q('insert into reglas_likes (local_id) values ($1)', [l]);
   for (const r of ['admin', 'recepcion', 'barra']) await q('insert into equipo (local_id,user_id,nombre,rol) values ($1,$2,$3,$3)', [l, id[r], r]);

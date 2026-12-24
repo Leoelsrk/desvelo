@@ -7,7 +7,7 @@ export const OPCIONES = {
   busco: ['Amistad', 'Bailar y pasarlo bien', 'Conocer a alguien', 'Algo serio', 'Ver qué pasa'],
   vengo: ['Solo/a', 'Con una amistad', 'En grupo'],
   intereses: ['Música en vivo', 'Fútbol', 'Viajes', 'Cine y series', 'Videojuegos', 'Mascotas', 'Comida', 'Moda', 'Arte', 'Naturaleza', 'Tecnología'],
-  musica: ['Reggaetón', 'Cumbia', 'Electrónica', 'Pop', 'Rock', 'Urbano chileno'],
+  musica: ['Reggaetón', 'Reggaetón antiguo', 'Urbano chileno', 'Corridos', 'Cumbia', 'Salsa y bachata', 'Pop', 'Rock', 'Electrónica', 'Techno', 'House'],
   rango: ['18 a 25', '22 a 32', '28 a 40', 'Todas'],
   situacion: ['Soltero/a', 'En una relación', 'Relación abierta', 'Es complicado', 'Prefiero no decirlo'],
   genero: ['Mujer', 'Hombre', 'Otro'],

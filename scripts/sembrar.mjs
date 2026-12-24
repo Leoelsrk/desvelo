@@ -22,7 +22,7 @@ await q(`insert into noches (local_id, nombre, abre, cierra, precio_entrada) val
 await q(`insert into noches_base (local_id, nombre, fecha, asistentes, ventas_barra) values ($1,'Viernes sin la app (ejemplo)', current_date - 14, 310, 2480000), ($1,'Viernes sin la app 2 (ejemplo)', current_date - 21, 280, 2184000)`, [local]);
 
 // Códigos de ejemplo, uno de cada tipo.
-await q(`update locales set instagram = 'clubdemo' where id = $1`, [local]);
+await q(`update locales set instagram = 'clubdemo', pista_sin_grabar = true where id = $1`, [local]);
 await q(`update noches set descripcion = 'Abrimos la temporada con tres DJ y barra completa. Entrada con cédula, mayores de 18.' where id = $1`, [noche]);
 await q(`update noches set descripcion = 'Banda en vivo desde la medianoche y pista de cumbia toda la noche.' where local_id = $1 and nombre = 'Noche de cumbia'`, [local]);
 await q(`insert into codigos (local_id, noche_id, codigo, nombre, tipo, aplica, descuento_pct, cupo) values
@@ -41,7 +41,7 @@ for (const [correo, nombre, rol, permisos = []] of [['admin', 'Administración',
 }
 
 const ins = {}, prod = {};
-for (const [n, u, stock, min] of [['Pisco 35°', 'ml', 10500, 7500], ['Ron', 'ml', 6000, 3000], ['Limón', 'g', 2500, 4000], ['Cerveza barril', 'ml', 150000, 50000], ['Pulpa de maracuyá', 'g', 5000, 1500], ['Agua mineral 500 ml', 'unidad', 96, 48], ['Papas fritas', 'g', 9000, 3000]])
+for (const [n, u, stock, min] of [['Pisco 35°', 'ml', 10500, 7500], ['Ron', 'ml', 6000, 3000], ['Limón', 'g', 2500, 4000], ['Cerveza barril', 'ml', 150000, 50000], ['Pulpa de maracuyá', 'g', 5000, 1500], ['Agua mineral 500 ml', 'unidad', 96, 48], ['Papas fritas', 'g', 9000, 3000], ['Cerveza 0,0 lata', 'unidad', 72, 24], ['Bebida lata', 'unidad', 120, 48]])
   ins[n] = (await q(`insert into insumos (local_id, nombre, unidad, stock, minimo) values ($1,$2,$3,$4,$5) returning id`, [local, n, u, stock, min]))[0].id;
 for (const [n, d, c, p, alc, rec] of [
   ['Pisco sour', 'Pisco, limón, clara', 'Tragos', 5500, true, { 'Pisco 35°': 90, 'Limón': 30 }],
@@ -49,6 +49,9 @@ for (const [n, d, c, p, alc, rec] of [
   ['Schop 500 ml', 'Cerveza de barril', 'Cervezas', 4000, true, { 'Cerveza barril': 500 }],
   ['Mocktail maracuyá', 'Maracuyá, limón, soda', 'Sin alcohol', 4000, false, { 'Pulpa de maracuyá': 80, 'Limón': 20 }],
   ['Agua mineral 500 ml', 'Con o sin gas', 'Sin alcohol', 1500, false, { 'Agua mineral 500 ml': 1 }],
+  ['Limonada menta jengibre', 'Limón, menta, jengibre', 'Sin alcohol', 3500, false, { 'Limón': 60 }],
+  ['Cerveza 0,0', 'Lata, sin alcohol', 'Sin alcohol', 3000, false, { 'Cerveza 0,0 lata': 1 }],
+  ['Bebida en lata', 'Cola, limón o naranja', 'Sin alcohol', 2000, false, { 'Bebida lata': 1 }],
   ['Papas fritas', 'Para compartir', 'Comida', 5000, false, { 'Papas fritas': 300 }]]) {
   prod[n] = (await q(`insert into productos (local_id, nombre, descripcion, categoria, precio, con_alcohol) values ($1,$2,$3,$4,$5,$6) returning id`, [local, n, d, c, p, alc]))[0].id;
   for (const [i, cant] of Object.entries(rec)) await q(`insert into recetas values ($1,$2,$3)`, [prod[n], ins[i], cant]);
@@ -62,10 +65,10 @@ await q(`insert into promociones (local_id, tipo, titulo, descripcion, marca, de
 const anio = new Date().getFullYear(); const P = {};
 for (const [tel, nombre, edad, g, busco, disp, invitar, vengo, intereses, musica, frase] of [
   ['56900000002', 'Cami', 24, 'Mujer', 'Bailar y pasarlo bien', 'Bailando', ['Bailar', 'Algo sin alcohol'], 'Con una amistad', ['Viajes', 'Moda'], ['Cumbia', 'Reggaetón'], 'Si suena cumbia, me encuentras en la pista.'],
-  ['56900000003', 'Diego', 27, 'Hombre', 'Amistad', 'En la barra', ['Conversar', 'Un trago'], 'En grupo', ['Fútbol', 'Videojuegos'], ['Rock'], 'Vengo con amigos del trabajo, pero me sumo a cualquier conversa.'],
-  ['56900000004', 'Fran', 25, 'Mujer', 'Conocer a alguien', 'Disponible', ['Bailar', 'Conversar', 'Un trago'], 'Solo/a', ['Música en vivo', 'Viajes'], ['Electrónica'], 'Pregúntame por el mejor tema para cerrar la noche.'],
-  ['56900000005', 'Javi', 29, 'Hombre', 'Amistad', 'Con mis amigos', ['Su grupo'], 'En grupo', ['Comida', 'Naturaleza'], ['Pop'], 'Somos cuatro y buscamos sumar gente a la mesa.'],
-  ['56900000006', 'Vale', 26, 'Otro', 'Ver qué pasa', 'No disponible por ahora', ['Hoy no, gracias'], 'Con una amistad', ['Arte'], ['Electrónica', 'Urbano chileno'], 'Vine por el set de las dos.']]) {
+  ['56900000003', 'Diego', 27, 'Hombre', 'Amistad', 'En la barra', ['Conversar', 'Un trago'], 'En grupo', ['Fútbol', 'Videojuegos'], ['Rock', 'Corridos'], 'Vengo con amigos del trabajo, pero me sumo a cualquier conversa.'],
+  ['56900000004', 'Fran', 25, 'Mujer', 'Conocer a alguien', 'Disponible', ['Bailar', 'Conversar', 'Un trago'], 'Solo/a', ['Música en vivo', 'Viajes'], ['Electrónica', 'House'], 'Pregúntame por el mejor tema para cerrar la noche.'],
+  ['56900000005', 'Javi', 29, 'Hombre', 'Amistad', 'Con mis amigos', ['Su grupo'], 'En grupo', ['Comida', 'Naturaleza'], ['Pop', 'Reggaetón antiguo'], 'Somos cuatro y buscamos sumar gente a la mesa.'],
+  ['56900000006', 'Vale', 26, 'Otro', 'Ver qué pasa', 'No disponible por ahora', ['Hoy no, gracias'], 'Con una amistad', ['Arte'], ['Techno', 'Urbano chileno'], 'Vine por el set de las dos.']]) {
   const id = P[nombre] = await crear({ phone: tel, phone_confirm: true });
   await q(`insert into perfiles (user_id, nombre, nacimiento, busco, disponibilidad, invitar, vengo, intereses, musica, frase, genero, mostrar) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'Todos')`,
     [id, nombre, `${anio - edad}-01-15`, busco, disp, invitar, vengo, intereses, musica, frase, g]);

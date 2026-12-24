@@ -8,7 +8,7 @@ export type Noche = {
   local_id: string; local: string; contacto: string | null; suspendido: boolean; alcohol_bloqueado: boolean; likes: number; extra_ganados: number;
   reglas: { ingreso: number; espejo: number; pedido: number; tope: number };
   espejo: { id: string; ruta: string; visibilidad: 'todos' | 'matches' } | null; espejo_likes_dados: boolean;
-  zonas: { id: string; nombre: string }[]; imagen: string | null; descripcion: string | null;
+  zonas: { id: string; nombre: string }[]; imagen: string | null; descripcion: string | null; sin_grabar?: boolean;
 };
 export type Perfil = {
   user_id: string; nombre: string; nacimiento: string; ciudad: string | null; trabajo: string | null; frase: string | null; disponibilidad: string;

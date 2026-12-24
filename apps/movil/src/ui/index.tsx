@@ -29,10 +29,13 @@ export function Boton({ children, onPress, tono = 'lila', disabled, style, etiqu
 const TRAZOS = {
   noche: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5zM17 2.5v4M15 4.5h4', explorar: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.6c2.1.8 3.5 2.7 3.5 5.4',
   chats: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 10h8M8 13h5', barra: 'M4 4h16l-8 9-8-9zM12 13v7M8 20h8M7 7.5h10', perfil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-7 8-7s8 3 8 7',
+  singrabar: 'M4 4l16 16M9 6h5a2 2 0 0 1 2 2v3l5-3v8M16 16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 1.5-1.9',
   volver: 'M15 5l-7 7 7 7', cerrar: 'M6 6l12 12M18 6L6 18', enviar: 'M12 20V5M5.5 11.5L12 5l6.5 6.5', escudo: 'M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3zM12 8v5M12 16h.01', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.5h.01',
   abajo: 'M6 9l6 6 6-6', camara: 'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', mas: 'M12 5v14M5 12h14', menos: 'M5 12h14', listo: 'M5 12.5l4.5 4.5L19 7.5',
   mesa: 'M3 9h18M5 9c0-2 3-3.5 7-3.5S19 7 19 9M12 9v10M8 19h8', qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2', lugar: 'M12 21c4.5-4.6 7-8 7-11a7 7 0 1 0-14 0c0 3 2.5 6.4 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', bolsa: 'M6 8h12l1 12H5L6 8zM9 8a3 3 0 0 1 6 0',
 };
+/** Aviso del local: en la pista no se graba. */
+export const SinGrabar = ({ children }: { children: ReactNode }) => <Fila style={{ alignItems: 'flex-start', gap: 12 }}><Icono n="singrabar" color={c.menta} /><View style={{ flex: 1, gap: 2 }}><T fuerte>Pista sin grabar</T><T color={c.suave}>{children}</T></View></Fila>;
 export type NombreIcono = keyof typeof TRAZOS;
 export const Icono = ({ n, s = 24, color = c.tinta }: { n: NombreIcono; s?: number; color?: string }) => <Svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d={TRAZOS[n]} /></Svg>;
 
@@ -62,7 +65,8 @@ export function Cabecera({ volver, titulo }: { volver?: boolean; titulo?: ReactN
     <Fila style={{ flex: 1, minWidth: 0 }}>{volver && <BotonIcono n="volver" etiqueta="Volver" style={{ marginLeft: -8, backgroundColor: 'transparent' }} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
       {typeof titulo === 'string' ? <T t="titulo" style={{ flexShrink: 1 }}>{titulo}</T> : titulo ?? (!volver && <Fila><Luna /><T t="titulo">Desvelo</T></Fila>)}</Fila>
     <Fila>{noche?.adentro && <View style={e.likes} accessible accessibilityLabel={`${noche.likes} likes disponibles`}><Corazon /><Text style={{ color: c.tinta, fontFamily: 'Inter_700Bold', fontSize: 15 }}>{noche.likes}</Text></View>}
-      <BotonIcono n="escudo" etiqueta="Ayuda y seguridad" onPress={() => router.push('/ayuda')} /></Fila></View>;
+      {noche?.adentro ? <Pressable accessibilityRole="button" accessibilityLabel="Ayuda y seguridad" onPress={() => router.push('/ayuda')} hitSlop={4} style={({ pressed }) => [e.likes, { opacity: pressed ? 0.6 : 1 }]}><Icono n="escudo" s={20} color={c.alerta} /><T fuerte color={c.alerta}>Ayuda</T></Pressable>
+        : <BotonIcono n="escudo" etiqueta="Ayuda y seguridad" onPress={() => router.push('/ayuda')} />}</Fila></View>;
 }
 
 /** Pantalla con cabecera. Los avisos flotan arriba, sin mover el contenido. Con `fija`, el contenido ocupa el alto exacto y no se desplaza. */

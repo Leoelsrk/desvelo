@@ -29,7 +29,7 @@ export function Afiche({ clave, style }: { clave: string; style?: StyleProp<View
 export function Producto({ nombre, categoria, s = 92 }: { nombre: string; categoria: string; s?: number }) {
   const t = nombre.toLowerCase(), v = { stroke: '#F4F1FA', strokeOpacity: 0.55, strokeWidth: 2.5, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
   const cual = categoria === 'Comida' ? 'papas' : categoria === 'Cervezas' || /schop|cerveza/.test(t) ? 'cerveza' : /agua|bebida|botell/.test(t) ? 'botella' : /sour|martini|margarita|espumante|daiquiri/.test(t) ? 'copa' : 'vaso';
-  const color = /mojito|menta|pepino/.test(t) ? '#9BE08A' : /maracuy|mango|naranja|pi[ñn]a/.test(t) ? '#FFA63D' : /frut|berr|sand/.test(t) ? '#FF6B8A' : ['#FF8F6B', '#C4B5FD', '#7CC8E0', '#F2C14E'][suma(t) % 4];
+  const color = /mojito|menta|pepino|limonada/.test(t) ? '#9BE08A' : /maracuy|mango|naranja|pi[ñn]a/.test(t) ? '#FFA63D' : /frut|berr|sand/.test(t) ? '#FF6B8A' : ['#FF8F6B', '#C4B5FD', '#7CC8E0', '#F2C14E'][suma(t) % 4];
   return <Svg width={s} height={s} viewBox="0 0 100 100">
     <Ellipse cx={50} cy={93} rx={27} ry={4} fill="#000" opacity={0.3} />
     {cual === 'copa' && <><Path d="M22 27C24 56 40 62 50 62C60 62 76 56 78 27Z" fill="#F6E9B8" /><Path d="M22 27C22 33 24 39 27 43L73 43C76 39 78 33 78 27Z" fill="#FFFBEF" /><Path d="M22 27C24 56 40 62 50 62C60 62 76 56 78 27ZM50 62V88M34 91C40 87 60 87 66 91" fill="none" {...v} /><Circle cx={44} cy={34} r={2.6} fill="#8C3B2A" /><Circle cx={52} cy={36} r={2.6} fill="#8C3B2A" /><Circle cx={60} cy={34} r={2.6} fill="#8C3B2A" /></>}
