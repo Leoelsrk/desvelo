@@ -39,6 +39,6 @@ t = T(1.2); sube = pasa(az.normal(size=len(t)), 1500, 9000) * (t / 1.2) ** 2.5; 
 for c in dat['brochazos']: t = T(.5); r = pasa(az.normal(size=len(t)), 500, 4200) * np.sin(np.pi * t / .5) ** 2; pon('fx', c - .25, r / abs(r).max(), .3)
 for i, c in enumerate(dat['pops']): t = T(.09); pon('fx', c, np.sin(2 * np.pi * (420 + i % 3 * 90) * t * (1 + 5 * t)) * np.exp(-t * 38), .3, .2 if i % 2 else -.2)
 tt = np.arange(N) / R; baja = np.where((tt >= G) & (tt < CORTE + 2), 1 - .55 * np.exp(-(tt % .5) * 9), 1)[:, None]
-m = pistas['bat'] + pistas['bajo'] * baja + pistas['arm'] * baja + pistas['fx']; eco = np.zeros_like(m); k = int(.375 * R); eco[k:] = pistas['arm'][:-k, ::-1] * .28; m = np.tanh((m + eco) * 1.15); m *= .84 / abs(m).max(); m[-int(.25 * R):] *= np.linspace(1, 0, int(.25 * R))[:, None]
+m = pistas['bat'] + pistas['bajo'] * baja + pistas['arm'] * baja + pistas['fx']; eco = np.zeros_like(m); k = int(.375 * R); eco[k:] = pistas['arm'][:-k, ::-1] * .28; m = np.tanh((m + eco) * 1.15); m *= .7 / abs(m).max(); m[-int(.25 * R):] *= np.linspace(1, 0, int(.25 * R))[:, None]
 with wave.open(salida, 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(R); w.writeframes((m * 32767).astype('<i2').tobytes())
 print(f'{cual}: antes {np.sqrt((m[:int(G*R)]**2).mean()):.3f}, después {np.sqrt((m[int(G*R):int((CORTE+2)*R)]**2).mean()):.3f}, máximo {abs(m).max():.2f}')
