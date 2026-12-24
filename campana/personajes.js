@@ -29,7 +29,7 @@ const REPOSO = { x: 540, y: 960, s: 1, giro: 0, incl: 0, mira: [0, 0], ceja: 0, 
 /** Pose en el instante t. Cada cambio [cuándo, valores, cuánto tarda] parte desde el anterior: primero miran, después giran la cabeza y al final van los brazos, que se pasan un poco y vuelven. «toma» es el sobresalto. */
 const pose = (t, base, cambios = []) => { const p = { ...REPOSO, ...base }; for (const [a, v, d = .4] of cambios) { if (t < a) continue; for (const n in v) { if (n === 'toma') { p.sq += take(t, a + .08, v.toma * .6).sq; p.y += take(t, a + .08, v.toma * .6).dy * 34 * p.s; continue; } const brazo = n === 'izq' || n === 'der', k0 = (t - a - (brazo ? .07 : n === 'giro' || n === 'incl' ? .04 : 0)) / d, k = brazo || n === 'incl' || n === 'giro' ? (k0 <= 0 ? 0 : k0 >= 1 ? 1 : 1 + 2.1 * (k0 - 1) ** 3 + 1.1 * (k0 - 1) ** 2) : ease(k0); p[n] = typeof v[n] === 'number' ? lerp(p[n], v[n], k) : Array.isArray(v[n]) ? v[n].map((z, i) => lerp(p[n][i], z, k)) : v[n]; } } return p; };
 
-function figura(nombre, o, t) {
+function figura(nombre, o) { const t = AHORA; // bailar, hablar y parpadear van en tiempo real
   const k = LOOKS[nombre], sem = nombre.charCodeAt(0) + nombre.length * 7, azar = (n) => hash(n * 3.1 + sem), O = o.oscuro, tono = (c) => (O ? mixCol(c, PAL.night, O) : c); if (o.y - 330 * o.s > H || o.x < -420 * o.s || o.x > W + 420 * o.s) return;
   // Cada persona baila con su propio desfase: nadie se mueve en espejo.
   const fase = (sem % 5) * .07, pulso = Math.abs(Math.sin((t + fase) * Math.PI * 2)), bob = -pulso * 24 * o.baila + Math.sin(t * 1.9 + sem) * 3, incl = o.incl + Math.sin((t + fase) * Math.PI + sem) * .06 * o.baila, giro = o.giro + Math.sin((t + fase) * Math.PI + sem + .7) * .1 * o.baila + Math.sin(t * 1.3 + sem) * .02, ESC = o.s;

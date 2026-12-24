@@ -16,7 +16,7 @@ t = T(.22); palma = pasa(az.normal(size=len(t)), 900, 5200) * (np.exp(-t * 24) +
 t = T(.07); platillo = pasa(az.normal(size=len(t)), 6500, 15000) * np.exp(-t * 70); platillo /= abs(platillo).max(); t = T(.22); abierto = pasa(az.normal(size=len(t)), 6000, 14000) * np.exp(-t * 17); abierto /= abs(abierto).max()
 def teclado(f, d): t = T(d); return sum(np.sin(2 * np.pi * f * h * t + 1.6 * np.sin(2 * np.pi * f * 2 * t) * np.exp(-t * 9)) / h ** 1.6 for h in (1, 2, 3)) * np.exp(-t * 4.2) * np.minimum(1, t * 300)
 def grave(f, d): t = T(d); return np.tanh(1.7 * (np.sin(2 * np.pi * f * t) + .35 * np.sin(4 * np.pi * f * t))) * np.minimum(1, t * 200) * np.minimum(1, (d - t) * 60)
-CORTE = DUR - 2.75
+CORTE = DUR - 2.75  # el acorde final suena 0,75 s antes de terminar
 for b in np.arange(0, DUR, .5):
     lleno, fin = b >= G - .01 and not any(x <= b < y for x, y in dat.get('pausas', [])), b >= CORTE + 2
     ac = ACORDES[int(b // 2) % 4]

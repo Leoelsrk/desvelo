@@ -1,6 +1,6 @@
 # Campaña de Instagram
 
-Animaciones verticales (1080×1920, 18 segundos cada una) con los mismos personajes ilustrados de la app, pintados a mano por código.
+Animaciones verticales (1080×1920, de 30 a 35 segundos cada una) con los mismos personajes ilustrados de la app, pintados a mano por código.
 
 | Video | Para quién | Qué cuenta |
 |---|---|---|
@@ -12,7 +12,7 @@ Animaciones verticales (1080×1920, 18 segundos cada una) con los mismos persona
 
 ### La noche de Fran
 
-Miniserie de cuatro capítulos de 18 segundos. Fran sale con dos amigas a Club Demo, le da vergüenza hablarle a otra gente y la app le ayuda a conocer a otro grupo. `desvelo-fran-completo.mp4` los junta en un video de 63 segundos.
+Miniserie de cuatro capítulos de poco más de 30 segundos. Fran sale con dos amigas a Club Demo, le da vergüenza hablarle a otra gente y la app le ayuda a conocer a otro grupo. `desvelo-fran-completo.mp4` los junta en un video de unos dos minutos.
 
 | Video | Qué cuenta |
 |---|---|
@@ -68,9 +68,11 @@ Antes de pagar publicidad conviene revisar las reglas de Meta sobre alcohol y so
 npm run demo:construir      # en la carpeta principal: las pantallas y las letras salen de la demo
 cd campana && npm install
 node pantallas.mjs          # fotos de la app
-node grabar.mjs             # todos los videos, quedan en campana/dist (unos 5 minutos cada uno)
+node grabar.mjs             # todos los videos, quedan en campana/dist (unos 7 minutos cada uno)
 node grabar.mjs --serie     # junta los cuatro capítulos de Fran ya grabados
 node grabar.mjs fila --fotos 1,5,9   # solo cuadros sueltos, para revisar rápido
 ```
+
+El ritmo se ajusta en `RITMO`, al comienzo de `escenas.js`: dice cuántos segundos dura cada escena. La regla es que se alcance a leer un texto después del otro, con cerca de 0,8 segundos para notarlo y un tercio de segundo por palabra.
 
 Los guiones están en `escenas.js` y los personajes en `personajes.js`. El motor de pintura es [ClaudeAnimationBase](https://github.com/JohnHeibel/ClaudeAnimationBase) (licencia MIT, ver `motor/LICENSE`); su mascota no se usa. La música y los efectos los genera `musica.py`, así que no hay derechos de autor de terceros.
