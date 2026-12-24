@@ -16,7 +16,7 @@ function Rutas() {
     <Stack.Protected guard={!!uid && !!perfil}>
       <Stack.Screen name="(tabs)" /><Stack.Screen name="match/[id]" /><Stack.Screen name="chat/[id]" /><Stack.Screen name="ayuda" /><Stack.Screen name="espejo" />
     </Stack.Protected>
-    <Stack.Screen name="l/[codigo]" />
+    <Stack.Screen name="l/[codigo]" /><Stack.Screen name="c/[codigo]" />
   </Stack>;
 }
 

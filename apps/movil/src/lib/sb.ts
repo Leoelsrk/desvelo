@@ -7,6 +7,9 @@ export const sb = createClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.en
 });
 if (Platform.OS !== 'web') AppState.addEventListener('change', (s) => (s === 'active' ? sb.auth.startAutoRefresh() : sb.auth.stopAutoRefresh()));
 
+/** Imagen de la carta o de un evento. Son públicas; las fotos de personas nunca pasan por aquí. */
+export const urlPublica = (ruta: string) => sb.storage.from('publico').getPublicUrl(ruta).data.publicUrl;
+
 export const mensaje = (e: unknown) => {
   const m = String((e as { message?: string })?.message ?? e);
   if (/fetch|network/i.test(m)) return 'Sin conexión. Revisa tu señal e intenta otra vez.';

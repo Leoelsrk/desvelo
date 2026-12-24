@@ -5,10 +5,10 @@ import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
 const n = (v: number, u: string) => `${Number(v).toLocaleString('es-CL', { maximumFractionDigits: 1 })} ${u === 'unidad' ? 'unid.' : u}`;
 
-export default function Inventario({ local, rol }: Ctx) {
+export default function Inventario({ local, rol, permisos }: Ctx) {
   const { datos, error, recargar } = useDatos(() => rpc<Fila[]>('inventario', { p_local: local }), [local], 15000);
   const [mov, setMov] = useState<Fila | null>(null);
-  const a = useAccion(); const admin = rol === 'admin';
+  const a = useAccion(); const admin = rol === 'admin' || permisos.includes('inventario');
   return <><Error_ t={error} />{a.aviso}
     <div className="caja tabla"><table><thead><tr><th>Insumo</th><th className="num">Stock</th><th className="num">Mínimo</th><th className="num">Usado esta noche</th><th>Estado</th>{admin && <th />}</tr></thead><tbody>
       {datos?.map((i) => <tr key={i.id}><td>{i.nombre}</td><td className="num">{n(i.stock, i.unidad)}</td><td className="num">{n(i.minimo, i.unidad)}</td><td className="num">{n(i.usado, i.unidad)}</td>

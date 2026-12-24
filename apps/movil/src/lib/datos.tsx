@@ -8,15 +8,15 @@ export type Noche = {
   local_id: string; local: string; contacto: string | null; suspendido: boolean; alcohol_bloqueado: boolean; likes: number; extra_ganados: number;
   reglas: { ingreso: number; espejo: number; pedido: number; tope: number };
   espejo: { id: string; ruta: string; visibilidad: 'todos' | 'matches' } | null; espejo_likes_dados: boolean;
-  zonas: { id: string; nombre: string }[];
+  zonas: { id: string; nombre: string }[]; imagen: string | null; descripcion: string | null;
 };
 export type Perfil = {
   user_id: string; nombre: string; nacimiento: string; ciudad: string | null; trabajo: string | null; frase: string | null; disponibilidad: string;
   invitar: string[]; busco: string | null; vengo: string | null; intereses: string[]; musica: string[]; rango: string; invisible: boolean;
-  situacion: string | null; genero: string | null; mostrar: string | null;
+  situacion: string | null; genero: string | null; mostrar: string | null; instagram: string | null;
 };
 export type Match = {
-  id: string; creado: string; noche_id: string; noche_vigente: boolean; chat_hasta: string; mi_zona: string | null; su_zona: string | null;
+  id: string; creado: string; noche_id: string; noche_vigente: boolean; chat_hasta: string; mi_zona: string | null; su_zona: string | null; mi_instagram: boolean; su_instagram: string | null;
   persona: Tarjeta; ultimo: { texto: string; mio: boolean; creado: string } | null;
 };
 export type Pedido = {

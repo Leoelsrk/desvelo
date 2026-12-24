@@ -1,13 +1,13 @@
 import { enComun, rompehielos } from 'comun';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef } from 'react';
-import { Animated, Platform, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Linking, Platform, View } from 'react-native';
 import { useAccion, useDesvelo } from '@/lib/datos';
 import { rpc } from '@/lib/sb';
-import { Boton, c, Caja, Chips, Corazon, Fila, Icono, Pantalla, Retrato, T } from '@/ui';
+import { Boton, c, Caja, Campo, Chips, Corazon, Fila, Icono, Pantalla, Retrato, T } from '@/ui';
 
 export default function MatchP() {
-  const { id } = useLocalSearchParams<{ id: string }>(); const { matches, noche, perfil, recargar } = useDesvelo(); const { correr } = useAccion();
+  const { id } = useLocalSearchParams<{ id: string }>(); const { matches, noche, perfil, recargar } = useDesvelo(); const { ocupado, correr } = useAccion(); const [ig, setIg] = useState<string | null>(null);
   const m = matches.find((x) => x.id === id), junta = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.spring(junta, { toValue: 1, friction: 6, tension: 50, useNativeDriver: Platform.OS !== 'web' }).start(); }, [junta]);
   if (!m || !perfil) return <Pantalla volver><T>Este match ya no está disponible.</T></Pantalla>;
@@ -26,5 +26,10 @@ export default function MatchP() {
     {aqui && <><Boton tono="linea" icono="barra" disabled={!recibe} onPress={() => router.navigate({ pathname: '/barra', params: { match: m.id } })}>{recibe ? 'Invitar algo de la barra' : 'No recibe invitaciones por ahora'}</Boton>
       <Caja><Fila><Icono n="lugar" color={c.lila} /><T t="sub">¿Dónde se encuentran?</T></Fila><Chips etiqueta="Zona de encuentro" ops={zonas.map((z) => z.nombre)} sel={m.mi_zona ? [m.mi_zona] : []} onSel={(o) => correr(async () => { await rpc('elegir_zona', { p_match: m.id, p_zona: o === m.mi_zona ? null : zonas.find((z) => z.nombre === o)!.id }); await recargar(); })} />
         <T t="chico" color={m.su_zona ? c.menta : c.suave}>{m.su_zona ? `${p.nombre} propone: ${m.su_zona}.` : `${p.nombre} verá la zona que elijas. Nunca compartimos tu ubicación exacta.`}</T></Caja></>}
+    <Caja><T t="sub">Para seguir en contacto</T><T color={c.suave}>{`Este chat se borra después de la noche. Si quieres, comparte tu Instagram solo con ${p.nombre}.`}</T>
+      {m.su_instagram && <Boton tono="linea" onPress={() => Linking.openURL(`https://www.instagram.com/${m.su_instagram}/`)}>{`${p.nombre} te compartió @${m.su_instagram}`}</Boton>}
+      {ig !== null ? <><Campo etiqueta="Tu usuario de Instagram" value={ig} onChangeText={setIg} autoCapitalize="none" autoCorrect={false} maxLength={80} autoFocus /><Boton disabled={ocupado || !ig.trim()} onPress={() => correr(async () => { await rpc('guardar_instagram', { p_usuario: ig }); await rpc('compartir_instagram', { p_match: m.id, p_si: true }); setIg(null); await recargar(); })}>{`Compartir con ${p.nombre}`}</Boton><Boton tono="texto" onPress={() => setIg(null)}>Ahora no</Boton></>
+        : m.mi_instagram ? <Boton tono="texto" disabled={ocupado} onPress={() => correr(async () => { await rpc('compartir_instagram', { p_match: m.id, p_si: false }); await recargar(); })}>{`${p.nombre} ve tu @${perfil.instagram}. Dejar de compartir`}</Boton>
+          : <Boton tono="linea" disabled={ocupado} onPress={() => (perfil.instagram ? correr(async () => { await rpc('compartir_instagram', { p_match: m.id, p_si: true }); await recargar(); }) : setIg(''))}>{perfil.instagram ? `Compartir mi @${perfil.instagram}` : 'Compartir mi Instagram'}</Boton>}</Caja>
   </Pantalla>;
 }

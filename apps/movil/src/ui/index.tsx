@@ -3,10 +3,10 @@ import { router } from 'expo-router';
 import { ComponentRef, ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, TextStyle, Vibration, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Sombra } from './dibujos';
+import { Afiche, Sombra } from './dibujos';
 import Svg, { Path } from 'react-native-svg';
 import { useDesvelo } from '@/lib/datos';
-import { sb } from '@/lib/sb';
+import { sb, urlPublica } from '@/lib/sb';
 
 export const c = { fondo: '#0C0914', panel: '#171225', panel2: '#201936', linea: '#2A2240', borde: '#43385F', tinta: '#F6F3FC', suave: '#B7AFCB', claro: '#E4DEF0', lila: '#C4B5FD', lila2: '#DDD6FE', lilaFondo: '#2C2050', coral: '#FF7A7A', menta: '#7CE0B5', negro: '#120C1E', alerta: '#FFB4A8' };
 
@@ -102,6 +102,12 @@ export function Retrato({ p, style, letra = 27 }: { p: { user_id: string; nombre
 /** Dos vistas de lo mismo, por ejemplo Carta y Mis pedidos. */
 export const Cambio = ({ ops, sel, onSel }: { ops: { k: string; t: string; n?: number }[]; sel: string; onSel: (k: string) => void }) => <View style={e.cambio}>{ops.map((o) => <Pressable key={o.k} accessibilityRole="button" aria-pressed={o.k === sel} onPress={() => onSel(o.k)} style={[e.cambioB, o.k === sel && { backgroundColor: c.lila }]}><Text style={{ color: o.k === sel ? c.negro : c.claro, fontFamily: 'Inter_700Bold', fontSize: 14 }}>{o.t}</Text>{!!o.n && <View style={e.cuenta}><Text style={{ color: c.negro, fontFamily: 'Inter_700Bold', fontSize: 12 }}>{o.n}</Text></View>}</Pressable>)}</View>;
 export { Sombra };
+/** Imagen que subió el local, o el dibujo de respaldo si no hay o no carga. */
+export function Publica({ ruta, alt, style, children }: { ruta?: string | null; alt: string; style: StyleProp<ViewStyle>; children: ReactNode }) {
+  const [mal, setMal] = useState(''); if (!ruta || mal === ruta) return <>{children}</>;
+  return <View style={[{ backgroundColor: c.lilaFondo, overflow: 'hidden' }, style]}><Image source={{ uri: urlPublica(ruta) }} accessibilityLabel={alt} onError={() => setMal(ruta)} style={StyleSheet.absoluteFill} resizeMode="cover" /></View>;
+}
+export const Portada = ({ clave, ruta, style }: { clave: string; ruta?: string | null; style: StyleProp<ViewStyle> }) => <Publica ruta={ruta} alt={`Afiche de ${clave}`} style={style}><Afiche clave={clave} style={style} /></Publica>;
 
 const TINTES = ['#4A2D6B', '#24395C', '#5A2A40', '#21463F', '#3B2A5A'];
 export const tinte = (id: string) => TINTES[[...id].reduce((s, x) => s + x.charCodeAt(0), 0) % TINTES.length];

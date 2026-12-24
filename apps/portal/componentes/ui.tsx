@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { mensaje, urlFoto } from '@/lib/supabase';
 
-export type Ctx = { local: string; rol: string; yo: string };
+export type Ctx = { local: string; rol: string; permisos: string[]; yo: string };
 
 /** Ejecuta una acción, evita el doble toque y muestra el resultado. */
 export function useAccion() {

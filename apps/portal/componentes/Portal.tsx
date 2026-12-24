@@ -1,0 +1,107 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { Icono, Marca } from '@/componentes/iconos';
+import Ingreso from '@/componentes/Ingreso';
+import { Ctx } from '@/componentes/ui';
+import { useBloqueo } from '@/lib/bloqueo';
+import { gruposDe, ROLES, Seccion } from '@/lib/permisos';
+import { Fila, mensaje, rpc, sb } from '@/lib/supabase';
+import Acceso from '@/secciones/Acceso';
+import Barra from '@/secciones/Barra';
+import Caja from '@/secciones/Caja';
+import Carta from '@/secciones/Carta';
+import Conexiones from '@/secciones/Conexiones';
+import Disponibilidad from '@/secciones/Disponibilidad';
+import Equipo from '@/secciones/Equipo';
+import Espejo from '@/secciones/Espejo';
+import Inventario from '@/secciones/Inventario';
+import Likes from '@/secciones/Likes';
+import Local from '@/secciones/Local';
+import Moderacion from '@/secciones/Moderacion';
+import Codigos from '@/secciones/Codigos';
+import Instagram from '@/secciones/Instagram';
+import MiAcceso from '@/secciones/MiAcceso';
+import Noches from '@/secciones/Noches';
+import Promos from '@/secciones/Promos';
+import Puerta from '@/secciones/Puerta';
+import Reembolsos from '@/secciones/Reembolsos';
+import Resultados from '@/secciones/Resultados';
+import Resumen from '@/secciones/Resumen';
+import Seguridad from '@/secciones/Seguridad';
+import VentaManual from '@/secciones/VentaManual';
+
+const VISTAS: Record<string, React.ComponentType<Ctx>> = {
+  resumen: Resumen, puerta: Puerta, barra: Barra, venta: VentaManual, disponible: Disponibilidad, seguridad: Seguridad, moderacion: Moderacion, caja: Caja, resultados: Resultados, reembolsos: Reembolsos,
+  noches: Noches, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
+};
+const DE_PUESTO = ['puerta', 'barra', 'venta', 'disponible', 'seguridad', 'inventario', 'mi-acceso'];
+const CORTOS: Record<string, string> = { codigos: 'Cortesías', 'mi-acceso': 'Acceso', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Ayuda', caja: 'Caja' };
+
+function Reloj() {
+  const [h, setH] = useState('');
+  useEffect(() => { const f = () => setH(new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })); f(); const i = setInterval(f, 5000); return () => clearInterval(i); }, []);
+  return <b className="reloj">{h}</b>;
+}
+
+export type Puesto = 'recepcion' | 'barra';
+/** `puesto` fija la pantalla en la puerta o la barra, para dejar cada tablet en su propia dirección. `ejemplo` lo usa solo la demo. */
+export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?: { titulo: string; correo: string; clave: string } }) {
+  const [yo, setYo] = useState<string | null | undefined>(undefined);
+  const [cargos, setCargos] = useState<Fila[] | null>(null);
+  const [cual, setCual] = useState(0);
+  const [sec, setSec] = useState('');
+  const [error, setError] = useState('');
+  const [menu, setMenu] = useState(false);
+  const [ayudas, setAyudas] = useState(0);
+
+  useEffect(() => { const { data } = sb.auth.onAuthStateChange((_e, s) => setYo(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); }, []);
+  useEffect(() => { const f = () => { setSec(location.hash.slice(1)); setMenu(false); }; f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  const cargar = useCallback(async (id: string) => {
+    const { data, error: e } = await sb.from('equipo').select('local_id, rol, permisos, nombre, locales(nombre, bloqueo_min)').eq('user_id', id).eq('activo', true);
+    if (e) setError(mensaje(e)); else { setCargos(data); setError(''); }
+  }, []);
+  useEffect(() => { setCargos(null); if (yo) cargar(yo); }, [yo, cargar]);
+  // En la dirección de un puesto se ve solo ese puesto, aunque la cuenta tenga más permisos. Quien no lo tiene, no entra.
+  const real = cargos?.[cual], c: Fila | undefined = real && puesto && (real.rol === 'admin' || real.rol === puesto || real.permisos.includes(puesto)) ? { ...real, rol: puesto, permisos: [] } : real;
+  const admin = c?.rol === 'admin' ? c.local_id : '';
+  useEffect(() => { // un aviso de ayuda se ve desde cualquier sección
+    if (!admin) return setAyudas(0);
+    const f = () => rpc<Fila[]>('ayudas_local', { p_local: admin }).then((x) => setAyudas(x.filter((y) => y.estado === 'abierta').length)).catch(() => {});
+    f(); const i = setInterval(f, 10000); return () => clearInterval(i);
+  }, [admin]);
+
+  const { motivo, limpiar } = useBloqueo(!!yo && !!c && c.rol !== 'totem' && !(real!.rol === 'admin' && sec === 'espejo'), c?.locales?.bloqueo_min ?? 10, ejemplo ? () => {} : () => { location.hash = ''; });
+
+  const salir = () => { limpiar(); setMenu(false); location.hash = ''; sb.auth.signOut({ scope: 'local' }); };
+  if (yo === undefined) return null;
+  if (!yo) return <Ingreso puesto={puesto} motivo={motivo} ejemplo={ejemplo} />;
+  if (error) return <div className="puesto ingreso"><div className="caja pila"><p>{error}</p><button className="b" onClick={() => cargar(yo)}>Reintentar</button></div></div>;
+  if (!cargos) return null;
+  if (!c) return <div className="puesto ingreso"><div className="caja pila"><Marca /><p>Esta cuenta no tiene acceso a ningún local. Pide a administración que te agregue.</p><button className="b" onClick={salir}>Salir</button></div></div>;
+  if (puesto && c.rol !== puesto) return <div className="puesto ingreso"><div className="caja pila"><Marca /><h2>Esta pantalla es de {ROLES[puesto][0].toLowerCase()}</h2><p>Tu cuenta es de {ROLES[c.rol][0].toLowerCase()}, así que aquí no puedes ver nada.</p><button className="b p" onClick={salir}>Entrar con otra cuenta</button></div></div>;
+  if (c.rol === 'totem') return <Espejo salir={salir} />;
+  if (c.rol === 'admin' && sec === 'espejo') return <Espejo salir={() => { location.hash = 'resumen'; }} />;
+
+  const grupos = gruposDe(c.rol, c.permisos);
+  const mias = grupos.flatMap((g) => g[1]), actual = mias.find((s) => s[0] === sec) ?? mias[0], Vista = VISTAS[actual[0]];
+  const vista = <Vista key={c.local_id + actual[0]} local={c.local_id} rol={c.rol} permisos={c.permisos} yo={yo} />;
+  const ir = (k: string) => { location.hash = k; setMenu(false); };
+  const elegirLocal = cargos.length > 1 && <select aria-label="Local" value={cual} onChange={(e) => setCual(Number(e.target.value))}>{cargos.map((x, i) => <option key={i} value={i}>{x.locales?.nombre}</option>)}</select>;
+
+  // Puestos de trabajo: una tarea, botones grandes y fondo oscuro para no encandilar en el local.
+  if (mias.every((x) => DE_PUESTO.includes(x[0]))) return <div className="puesto">
+    <header className="alto"><Marca corta /><div className="quien"><b>{ROLES[c.rol][0]}</b><span className="suave">{c.locales?.nombre}</span></div>
+      {mias.length > 1 && <nav aria-label="Secciones">{mias.map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{s[1]}</button>)}</nav>}
+      <div className="derecha">{elegirLocal}<Reloj /><button className="b chico" onClick={salir}>Salir</button></div></header>
+    <main>{vista}</main></div>;
+
+  const boton = (s: Seccion) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} /><span>{s[1]}</span>{s[0] === 'seguridad' && ayudas > 0 && <i className="punto" aria-label={`${ayudas} sin atender`}>{ayudas}</i>}</button>;
+  return <div className="marco">
+    <aside className={`nav ${menu ? 'abierto' : ''}`}><div className="fila entre"><Marca /><button className="solo-movil b chico" onClick={() => setMenu(false)}>Cerrar</button></div>
+      <nav aria-label="Secciones">{grupos.map(([t, s]) => <div key={t} className="grupo"><p>{t}</p>{s.map(boton)}{t === 'Local' && c.rol === 'admin' && <button onClick={() => ir('espejo')}><Icono n="espejo" /><span>Abrir espejo</span></button>}</div>)}</nav>
+      <div className="pie"><div><b>{c.nombre}</b><span>{c.locales?.nombre}</span></div>{elegirLocal}<button onClick={salir}>Salir</button></div>
+    </aside>
+    <main><div className="cab"><h1>{actual[1]}</h1><span className="suave">{c.locales?.nombre}, {ROLES[c.rol][0].toLowerCase()}</span></div>{vista}</main>
+    <nav className="inferior" aria-label="Accesos rápidos">{(mias.length <= 4 ? mias : mias.filter((s) => ['resumen', 'puerta', 'barra', 'caja'].includes(s[0]))).map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{CORTOS[s[0]] ?? s[1]}</button>)}<button aria-expanded={menu} onClick={() => setMenu(true)}><Icono n="menu" />Más{ayudas > 0 && <i className="punto">{ayudas}</i>}</button></nav>
+  </div>;
+}

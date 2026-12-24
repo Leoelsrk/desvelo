@@ -52,6 +52,8 @@ class Consulta implements PromiseLike<{ data: any; error: any }> {
 }
 const envolver = async (f: () => Promise<any>) => { try { return { data: await f(), error: null }; } catch (e) { return { data: null, error: { message: String((e as Error).message ?? e), code: (e as Fila).code } }; } };
 
+/** Huellas simuladas de la demo, por persona. */
+export const huellas = new Map<string, { id: string; friendly_name: string; created_at: string; last_used_at?: string }[]>();
 export const sesiones: Record<string, { uid: string | null; entrar: (id: string | null) => void }> = {};
 /** Cuando alguien crea su cuenta, Cami y Fran ya le dieron like: así se puede ver un match. */
 async function cuentaNueva(phone: string) {
@@ -73,19 +75,23 @@ export function createClient(quien: string) {
     removeChannel: (c: Fila) => c.cerrar(),
     auth: {
       onAuthStateChange: (f: (e: string, s: Fila | null) => void) => { oyen.add(f); queueMicrotask(() => f('INITIAL_SESSION', sesion())); return { data: { subscription: { unsubscribe: () => oyen.delete(f) } } }; },
+      getUser: async () => ({ data: { user: uid ? (await root('select id, email from auth.users where id = $1', [uid]))[0] : null } }),
+      updateUser: async ({ password }: Fila) => { await root('update auth.users set clave = $1 where id = $2', [password, uid]); return { data: {}, error: null as Fila | null }; },
       getSession: async () => ({ data: { session: sesion() } }),
-      signOut: async () => { entrar(null); return { error: null }; },
+      signOut: async (_?: Fila) => { entrar(null); return { error: null }; },
       signInWithOtp: async (_: Fila) => ({ error: null as Fila | null }),
       verifyOtp: async ({ phone, token }: Fila) => {
         if (token !== '123456') return mal('Token has expired or is invalid');
         const tel = phone.replace(/\D/g, ''), [u] = await root('select id from auth.users where phone = $1', [tel]); entrar(u?.id ?? await cuentaNueva(tel)); return { data: {}, error: null as Fila | null };
       },
-      signInWithPassword: async ({ email, password }: Fila) => { const [u] = await root('select id from auth.users where email = $1 and clave = $2', [email.trim().toLowerCase(), password]); if (!u) return mal('Invalid', 'invalid_credentials'); entrar(u.id); return { data: {}, error: null as Fila | null }; },
+      signInWithPassword: async ({ email, password }: Fila) => { const [u] = await root('select id from auth.users where email = $1 and clave = $2', [email.trim().toLowerCase(), password]); if (!u) return mal('Invalid', 'invalid_credentials'); await root('update auth.users set last_sign_in_at = now() where id = $1', [u.id]); entrar(u.id); return { data: {}, error: null as Fila | null }; },
       admin: { createUser: (d: Fila) => envolver(async () => ({ user: (await root('insert into auth.users (email, phone, clave, phone_confirmed_at) values ($1, $2, $3, case when $4 then now() end) returning id', [d.email?.toLowerCase() ?? null, d.phone ?? null, d.password ?? null, !!d.phone_confirm]))[0] })) },
       startAutoRefresh() {}, stopAutoRefresh() {},
     },
-    storage: { from: () => ({
-      upload: (ruta: string, x: Blob | ArrayBuffer, _?: Fila) => envolver(async () => { await como(uid, `insert into storage.objects (bucket_id, name) values ('fotos', $1)`, [ruta]); archivos.set(ruta, URL.createObjectURL(new Blob([x], { type: 'image/jpeg' }))); return { path: ruta }; }),
+    storage: { from: (cubo: string) => ({
+      getPublicUrl: (ruta: string) => ({ data: { publicUrl: archivos.get(ruta) ?? '' } }),
+      remove: (rutas: string[]) => envolver(async () => { for (const r of rutas) { await como(uid, 'delete from storage.objects where bucket_id = $1 and name = $2', [cubo, r]); archivos.delete(r); } return rutas; }),
+      upload: (ruta: string, x: Blob | ArrayBuffer, _?: Fila) => envolver(async () => { await como(uid, `insert into storage.objects (bucket_id, name) values ($1, $2)`, [cubo, ruta]); archivos.set(ruta, URL.createObjectURL(new Blob([x], { type: 'image/jpeg' }))); return { path: ruta }; }),
       createSignedUrl: (ruta: string, _: number) => envolver(async () => { const r = await como(uid, `select 1 from storage.objects where bucket_id = 'fotos' and name = $1`, [ruta]); if (!r.length || !archivos.has(ruta)) throw new Error('No encontrada'); return { signedUrl: archivos.get(ruta)! }; }),
     }) },
   };
@@ -96,12 +102,15 @@ export async function servidor(ruta: string, o?: RequestInit) {
   const uid = String(new Headers(o?.headers).get('authorization') ?? '').replace(/^Bearer /, ''), resp = (c: object, status = 200) => new Response(JSON.stringify(c), { status, headers: { 'content-type': 'application/json' } });
   const admin = (await root(`select local_id from equipo where user_id::text = $1 and rol = 'admin' and activo`, [uid])).map((x) => x.local_id);
   if (!admin.length) return resp({ error: 'Tu rol no permite hacer esto.' }, 403);
-  if (ruta === '/api/equipo') {
-    const { local_id, nombre, correo, clave, rol } = JSON.parse(String(o?.body)); if (!admin.includes(local_id)) return resp({ error: 'Tu rol no permite hacer esto.' }, 403);
-    if (String(clave).length < 10) return resp({ error: 'La clave debe tener al menos 10 caracteres.' }, 400);
-    if ((await root('select 1 from auth.users where email = $1', [correo.trim().toLowerCase()])).length) return resp({ error: 'Ese correo ya tiene una cuenta.' }, 400);
-    const [u] = await root('insert into auth.users (email, clave) values ($1, $2) returning id', [correo.trim().toLowerCase(), clave]);
-    await root('insert into equipo (local_id, user_id, nombre, rol) values ($1, $2, $3, $4)', [local_id, u.id, nombre.trim(), rol]); return resp({ ok: true });
+  if (ruta.startsWith('/api/equipo')) {
+    const enlace = () => `https://desvelo.example/inscripcion#${crypto.randomUUID()}`;
+    if (!o?.method || o.method === 'GET') return resp(Object.fromEntries((await root(`select e.id, u.id as user_id, u.email, u.last_sign_in_at from equipo e join auth.users u on u.id = e.user_id where e.local_id = $1`, [admin[0]])).map((x) => [x.id, { correo: x.email, ultimo: x.last_sign_in_at, huellas: huellas.get(x.user_id)?.length ?? 0 }])));
+    const c = JSON.parse(String(o.body));
+    if (o.method === 'PATCH') { const [m] = await root('select user_id from equipo where id = $1 and local_id = $2', [c.equipo_id, admin[0]]); if (!m) return resp({ error: 'Tu rol no permite hacer esto.' }, 403); huellas.delete(m.user_id); await root('update auth.users set clave = null, last_sign_in_at = null where id = $1', [m.user_id]); return resp({ enlace: enlace() }); }
+    if (!admin.includes(c.local_id)) return resp({ error: 'Tu rol no permite hacer esto.' }, 403);
+    const correo = c.correo.trim().toLowerCase(); if ((await root('select 1 from auth.users where email = $1', [correo])).length) return resp({ error: 'Ese correo ya tiene una cuenta.' }, 400);
+    const [u] = await root('insert into auth.users (email) values ($1) returning id', [correo]);
+    const [m] = await root('insert into equipo (local_id, user_id, nombre, rol, permisos) values ($1, $2, $3, $4, $5) returning id', [c.local_id, u.id, c.nombre.trim(), c.rol, c.permisos ?? []]); return resp({ id: m.id, enlace: enlace() });
   }
   await root('select public.tarea_cerrar_vencidas()'); const fotos = await root('select id, ruta from public.tarea_fotos_por_borrar()');
   for (const f of fotos) { const u = archivos.get(f.ruta); if (u) URL.revokeObjectURL(u); archivos.delete(f.ruta); await root('delete from storage.objects where name = $1', [f.ruta]); await root('delete from fotos where id = $1', [f.id]); }

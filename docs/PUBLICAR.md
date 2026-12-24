@@ -6,7 +6,7 @@ Necesitas tres cuentas: Supabase (base de datos), Vercel (los dos sitios) y Twil
 
 ## 1. Base de datos
 
-> El proyecto de ensayo `desvelo-ensayo` (código `khnwhngcmzzxrakoqrdl`, São Paulo) ya está creado y con las migraciones 1 a 6 cargadas; faltan la 7 (noche de prueba) y la 8 (tablero de jefatura), que se cargan con el mismo comando del paso de la base. Para usarlo, sigue en el paso 2. Los pasos de abajo sirven para un proyecto nuevo, o para cargar migraciones posteriores.
+> El proyecto de ensayo `desvelo-ensayo` (código `khnwhngcmzzxrakoqrdl`, São Paulo) ya está creado y con las migraciones 1 a 6 cargadas; faltan de la 7 a la 11 (noche de prueba, tablero, mantenedor y permisos, conexiones, Instagram personal), que se cargan con el mismo comando del paso de la base. Para usarlo, sigue en el paso 2. Los pasos de abajo sirven para un proyecto nuevo, o para cargar migraciones posteriores.
 
 1. En Supabase crea un proyecto nuevo, vacío, en la región **São Paulo**. Guarda la clave de la base.
 2. En tu computador, dentro del repositorio:
@@ -61,6 +61,12 @@ El comando:
 
 Copia las variables en cada proyecto de Vercel y vuelve a desplegar ambos. Las variables se leen al compilar: cambiarlas sin desplegar no tiene efecto. `SUPABASE_SECRET_KEY` y `CRON_SECRET` van **solo en el portal**.
 
+### Huella y rostro
+
+En Supabase → **Authentication → Passkeys**, activa las passkeys y escribe el dominio del portal (`local.tudominio.cl`) y su dirección completa (`https://local.tudominio.cl`). Hazlo con el dominio definitivo: si después cambia, todas las huellas dejan de servir y hay que activarlas de nuevo. En **Authentication → URL Configuration** agrega `https://local.tudominio.cl/inscripcion`. Es una función nueva de Supabase, todavía en etapa beta; la clave siempre queda como alternativa.
+
+Direcciones del portal: `/` para administración, `/puerta` para la entrada y `/barra` para la barra. Deja cada equipo abierto en la suya.
+
 ## 4. Revisar
 
 ```bash
@@ -80,6 +86,8 @@ Con al menos un iPhone (Safari) y un Android (Chrome):
 - [ ] El espejo toma la foto y aparece en el perfil
 - [ ] Match y chat entre dos teléfonos
 - [ ] Pedido, aviso de listo y retiro con la cámara de la barra
+- [ ] Inscribir a alguien, que active su huella con su teléfono y vuelva a entrar con ella, en iPhone y en Android
+- [ ] Dejar el portal quieto el tiempo configurado: tiene que pedir ingreso otra vez
 - [ ] Al bloquear y desbloquear el teléfono, la app se pone al día
 - [ ] El botón de ayuda llega a seguridad
 - [ ] Al cerrar la noche desaparecen los perfiles y las fotos

@@ -10,11 +10,14 @@ function Lista({ local, tabla, titulo, ayuda }: { local: string; tabla: 'zonas' 
     <form className="fila" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, f = leer(form); a.correr(async () => { await ok(sb.from(tabla).insert({ local_id: local, nombre: f.nombre }).select()); form.reset(); recargar(); }); }}><input name="nombre" aria-label={`Nueva en ${titulo}`} required maxLength={40} style={{ flex: 1, minWidth: 120 }} /><button className="b">Agregar</button></form>{a.aviso}</div>;
 }
 
+/** Acepta @usuario, usuario o la dirección completa del perfil. */
+export const usuario = (t: string) => { const u = t.trim().toLowerCase().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//, '').replace(/^@/, '').replace(/[/?].*$/, ''); if (u && !/^[a-z0-9._]{1,30}$/.test(u)) throw new Error('Revisa el usuario de Instagram, por ejemplo @tulocal.'); return u || null; };
+
 export default function Local({ local }: Ctx) {
   const { datos: l, error, recargar } = useDatos(() => ok(sb.from('locales').select('*').eq('id', local).single()), [local]);
   const a = useAccion();
-  return <><Error_ t={error} />{l && <form className="caja form" onSubmit={(e) => { e.preventDefault(); const f = leer(e.currentTarget); a.correr(async () => { await ok(sb.from('locales').update({ nombre: f.nombre, direccion: f.direccion, contacto: f.contacto, aforo: Number(f.aforo) }).eq('id', local).select()); recargar(); return 'Datos guardados.'; }); }}>
+  return <><Error_ t={error} />{l && <form className="caja form" onSubmit={(e) => { e.preventDefault(); const f = leer(e.currentTarget); a.correr(async () => { await ok(sb.from('locales').update({ nombre: f.nombre, direccion: f.direccion, contacto: f.contacto, aforo: Number(f.aforo), bloqueo_min: Number(f.bloqueo), instagram: usuario(f.instagram) }).eq('id', local).select()); recargar(); return 'Datos guardados.'; }); }}>
     <label>Nombre del local<input name="nombre" defaultValue={l.nombre} required maxLength={80} /></label><label>Dirección<input name="direccion" defaultValue={l.direccion ?? ''} /></label>
-    <label>Contacto para denuncias (público)<input name="contacto" defaultValue={l.contacto ?? ''} required /></label><label>Aforo<input name="aforo" type="number" min={1} defaultValue={l.aforo} required /></label><button className="b p" disabled={a.ocupado}>Guardar</button></form>}{a.aviso}
+    <label>Contacto para denuncias (público)<input name="contacto" defaultValue={l.contacto ?? ''} required /></label><label>Aforo<input name="aforo" type="number" min={1} defaultValue={l.aforo} required /></label><label>Instagram (opcional)<input name="instagram" defaultValue={l.instagram ? `@${l.instagram}` : ''} placeholder="@tulocal" autoCapitalize="none" /></label><label>Bloquear equipos sin uso (minutos)<input name="bloqueo" type="number" min={1} max={240} defaultValue={l.bloqueo_min} required /></label><button className="b p" disabled={a.ocupado}>Guardar</button></form>}{a.aviso}
     <div className="fila" style={{ alignItems: 'stretch', gap: 18 }}><Lista local={local} tabla="zonas" titulo="Zonas" ayuda="Puntos de encuentro y avisos de ayuda. Nunca se usa la ubicación exacta." /><Lista local={local} tabla="estaciones" titulo="Estaciones de barra" ayuda="Cada pedido va a la estación activa con menos cola." /></div></>;
 }

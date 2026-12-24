@@ -3,11 +3,11 @@ import './reloj';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import estilos from 'virtual:estilos';
-import { cambio, llamar, root } from './base';
-import { sesiones } from './cliente';
+import { alCambiar, cambio, llamar, root } from './base';
+import { huellas, sesiones } from './cliente';
 import { $, arrancar, equipo, fallo, guardarFoto, uno } from './comun';
 import { foto, LOOKS } from './dibujo';
-import Portal from '../../apps/portal/app/page';
+import Portal from '../../apps/portal/componentes/Portal';
 
 const NOMBRES = 'Martina,Benjamín,Sofía,Vicente,Florencia,Matías,Josefa,Joaquín,Catalina,Tomás,Antonia,Lucas,Emilia,Agustín,Trinidad,Cristóbal,Amanda,Felipe,Constanza,Ignacio,Javiera,Sebastián,Valentina,Rodrigo,Daniela,Camilo,Paula,Gonzalo,Millaray,Andrés,Fernanda,Bastián,Isidora,Maximiliano,Renata,Diego,Laura,Esteban,Carla,Pablo'.split(',');
 const nueva = (n: number, estado: 'usada' | 'vigente', noche: string) => root(`with u as (insert into auth.users (phone, phone_confirmed_at) select '5698' || lpad(((random() * 9999999)::int)::text, 7, '0') || i, now() from generate_series(1, $1::int) i returning id), f as (select id, row_number() over () as i, random() as r from u),
@@ -30,6 +30,9 @@ async function llenar(noche: string) {
         insert into pedido_items (pedido_id, producto_id, nombre, con_alcohol, cantidad, precio_lista, precio) values (p, pd.id, pd.nombre, pd.con_alcohol, k, pd.precio, pd.precio);
         insert into pagos (local_id, user_id, pedido_id, monto, proveedor, referencia, estado, creado) values (e.local_id, e.user_id, p, pd.precio * k, 'simulado', 'demo', 'pagado', t);
       end loop; update noches set ultimo_codigo = c where nombre = 'Viernes de lanzamiento'; end $$`);
+  for (const [k, n] of [['INSTAVIERNES', 58], ['CATARRPP', 24], ['CUMPLEFRAN', 9]] as const) await root(`insert into codigo_usos (codigo_id, user_id, entrada_id, creado) select c.id, e.user_id, e.id, e.creado from codigos c, lateral (select * from entradas x where x.noche_id = $1 and not exists (select 1 from codigo_usos s where s.entrada_id = x.id) order by random() limit $3) e where c.codigo = $2`, [noche, k, n]);
+  await root(`update entradas e set tipo = 'Cortesía' from codigo_usos s join codigos c on c.id = s.codigo_id where s.entrada_id = e.id and c.tipo = 'cortesia'`); await root(`delete from pagos p using entradas e where p.entrada_id = e.id and e.tipo = 'Cortesía'`);
+  await root(`insert into codigo_usos (codigo_id, user_id) select c.id, x.user_id from codigos c, lateral (select user_id from entradas where noche_id = $1 order by random() limit 31) x where c.codigo in ('INSTAVIERNES', 'AGUA50') on conflict do nothing`, [noche]);
   await root(`insert into likes_movimientos (noche_id, user_id, tipo, cantidad) select noche_id, user_id, 'espejo', 5 from entradas where estado = 'usada' and random() < 0.42 on conflict do nothing`);
   await root(`insert into likes (noche_id, de, a) select $1, x.user_id, y.user_id from entradas x, entradas y where x.user_id <> y.user_id and x.estado = 'usada' and y.estado = 'usada' and random() < 0.018 on conflict do nothing`, [noche]);
   await root(`insert into matches (noche_id, a, b, creado) select $1, x.user_id, y.user_id, now() - random() * interval '70 minutes' from entradas x, entradas y where x.user_id < y.user_id and x.estado = 'usada' and y.estado = 'usada' and random() < 0.0042 on conflict do nothing`, [noche]);
@@ -66,12 +69,24 @@ const PUESTOS: [string, string, string, Equipo[]][] = [
   ['admin', 'Administración', 'Jefatura ve toda la noche y configura el local.', ['computador', 'tablet', 'telefono']],
   ['recepcion', 'Puerta', 'Recepción escanea entradas y revisa la cédula.', ['tablet', 'telefono']],
   ['barra', 'Barra', 'Recibe pedidos pagados y los entrega con el código.', ['tablet']],
+  ['oficina', 'Redes', 'Una persona con permisos a medida: eventos, cortesías e Instagram.', ['computador', 'telefono']],
 ];
 const MEDIDAS: Record<Equipo, [number, number]> = { computador: [1360, 850], tablet: [1112, 800], telefono: [390, 800] }, NOMBRE = { computador: 'Computador', tablet: 'Tablet', telefono: 'Teléfono' };
 
-function Mando({ ids }: { ids: Record<string, string> }) {
+const CORREOS: Record<string, string> = { admin: 'admin', recepcion: 'recepcion', barra: 'barra', oficina: 'redes' };
+let mostrar: (p: string) => void = () => {};
+/** Cada puesto pide su propio ingreso la primera vez que se abre. */
+function Pantalla({ ids }: { ids: Record<string, string> }) {
+  const [p, setP] = useState('admin'); mostrar = setP; const x = PUESTOS.find((y) => y[0] === p)!;
+  useEffect(() => { sesiones.portal.entrar(abiertos.has(p) ? ids[p] : null); }, [p, ids]);
+  useEffect(() => alCambiar(() => { if (sesiones.portal.uid === ids[p]) abiertos.add(p); else if (!sesiones.portal.uid) abiertos.delete(p); }), [p, ids]);
+  return <Portal key={p} puesto={p === 'recepcion' || p === 'barra' ? p : undefined} ejemplo={EJEMPLOS[p] ??= { titulo: x[1], correo: `${CORREOS[p]}@clubdemo.test`, clave: 'desvelo-demo-2026' }} />;
+}
+const abiertos = new Set<string>(), EJEMPLOS: Record<string, { titulo: string; correo: string; clave: string }> = {};
+
+function Mando() {
   const [p, setP] = useState('admin'), [q, setQ] = useState<Equipo>('computador'), actual = PUESTOS.find((x) => x[0] === p)!;
-  useEffect(() => { puesto = p; location.hash = ''; sesiones.portal.entrar(ids[p]); document.body.dataset.puesto = p; }, [p, ids]);
+  useEffect(() => { puesto = p; location.hash = ''; mostrar(p); document.body.dataset.puesto = p; }, [p]);
   useEffect(() => {
     const m = $('marco'), f = () => { // en un teléfono o tablet de verdad no se dibuja otro equipo encima: se usa la pantalla completa
       const real = innerWidth < 1000, alto = innerHeight - $('mando').offsetHeight - (real ? 0 : 58), ancho = innerWidth - 56; m.dataset.equipo = real ? 'real' : q;
@@ -89,8 +104,9 @@ function Mando({ ids }: { ids: Record<string, string> }) {
 arrancar().then(async (noche) => {
   $('avance').textContent = 'Llenando la noche de gente'; await llenar(noche);
   const ids = Object.fromEntries(await Promise.all(PUESTOS.map(async ([k]) => [k, await equipo(k)])));
+  for (const [k, u] of Object.entries(ids)) if (k !== 'oficina') { huellas.set(u, [{ id: crypto.randomUUID(), friendly_name: 'Teléfono de ejemplo', created_at: new Date(Date.now() - 6 * 864e5).toISOString() }]); await root(`update auth.users set last_sign_in_at = now() - interval '40 minutes' where id = $1`, [u]); }
   const s = $('local').attachShadow({ mode: 'open' }); s.innerHTML = '<style></style><div class="cuerpo"></div>'; s.querySelector('style')!.textContent = estilos + ':host{container-type:inline-size;contain:layout paint}.cuerpo{height:var(--alto);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#7A69A6 #1B1429}';
-  createRoot(s.querySelector('.cuerpo')!).render(<Portal />); createRoot($('mando')).render(<Mando ids={ids} />);
+  createRoot(s.querySelector('.cuerpo')!).render(<Pantalla ids={ids} />); createRoot($('mando')).render(<Mando />);
   let ocupado = false; setInterval(async () => { if (ocupado) return; ocupado = true; await vida(noche).catch(() => {}); ocupado = false; }, 4000); setInterval(cambio, 60000);
   document.body.dataset.listo = 'si';
 }).catch(fallo);

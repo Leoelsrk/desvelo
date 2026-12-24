@@ -19,7 +19,7 @@ export default function Puerta({ local }: Ctx) {
 
   return <>
     <Error_ t={error} />
-    {d && !d.noche && <p className="aviso mal">No hay una noche abierta en este momento. Administración la crea en Noches.</p>}
+    {d && !d.noche && <p className="aviso mal">No hay una noche abierta en este momento. Administración la crea en Eventos.</p>}
     <div className="porteria">
       {d?.noche && <section className="caja estado" aria-label="Aforo"><div className="fila entre"><p className="cifra">{d.ingresados} <span>de {d.aforo}</span></p><p className="suave">{d.por_llegar} con entrada por llegar</p></div>
         <div className={`aforo ${lleno >= 95 ? 'lleno' : ''}`}><div style={{ width: `${lleno}%` }} /></div></section>}

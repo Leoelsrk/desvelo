@@ -9,7 +9,7 @@ Sirve para responder una pregunta: ¿la gente usa Desvelo y la barra vende más?
 - [ ] Elige una noche con público parecido al habitual.
 - [ ] En **Resultados**, anota 2 o 3 noches parecidas sin la app: personas que entraron y venta total de barra.
 - [ ] Carga la carta con sus recetas, y el stock de partida en **Inventario**.
-- [ ] Crea las cuentas de recepción, barra y seguridad en **Equipo y roles**.
+- [ ] Crea las cuentas de recepción, barra y seguridad en **Equipo y permisos** y haz que cada persona active la suya con su teléfono.
 - [ ] Imprime el afiche de **QR de acceso** para la fila, los baños y la barra.
 - [ ] Ensaya una entrada, un pedido y una venta manual con el equipo.
 
@@ -33,7 +33,7 @@ Desvelo no funciona sin conexión. Ten un teléfono con datos móviles para comp
 ## Al cerrar
 
 - [ ] Antes de cerrar, corrige el conteo de la puerta y anula ventas manuales mal anotadas. Después ya no se puede.
-- [ ] Cierra la noche en **Noches y lista**.
+- [ ] Cierra la noche en **Eventos**.
 - [ ] En **Caja de la noche**, anota la venta de la otra caja (0 si no hubo) y descarga la planilla.
 - [ ] Revisa **Reembolsos**.
 - [ ] Mira **Resultados** al día siguiente, y otra vez a los 30 días para saber cuántos volvieron.

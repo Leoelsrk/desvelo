@@ -1,32 +1,59 @@
 'use client';
+import { fecha, hora } from 'comun';
+import QRCode from 'qrcode';
+import { useEffect, useState } from 'react';
+import { Icono } from '@/componentes/iconos';
 import { Ctx, Error_, leer, useAccion } from '@/componentes/ui';
-import { ok, sb, useDatos } from '@/lib/supabase';
+import { gruposDe, nombrePermiso, PERMISOS, ROLES } from '@/lib/permisos';
+import { Fila, ok, sb, useDatos } from '@/lib/supabase';
 
-export const ROLES: Record<string, [string, string]> = {
-  admin: ['Administrador general', 'Todo: noches, reglas, carta, inventario, promociones, equipo y moderación'],
-  recepcion: ['Recepción', 'Escanear entradas, confirmar mayoría de edad y ver aforo'],
-  barra: ['Barra', 'Ver y entregar pedidos, pausar productos y ver inventario'],
-  seguridad: ['Seguridad', 'Recibir avisos de ayuda con la zona del local'],
-  totem: ['Tótem espejo', 'Cuenta para la pantalla del espejo. Solo toma la foto'],
+const api = async <T,>(method: string, c?: object, q = ''): Promise<T> => {
+  const { data } = await sb.auth.getSession(), r = await fetch(`/api/equipo${q}`, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token}` }, ...(c && { body: JSON.stringify(c) }) });
+  const x = await r.json().catch(() => ({})); if (!r.ok) throw new Error(x.error ?? 'No se pudo completar.'); return x;
 };
+type Estado = Record<string, { correo: string; ultimo: string | null; huellas: number }>;
+
+/** QR que la persona escanea con su teléfono para crear su propia clave y activar su huella. */
+function Inscribir({ nombre, enlace, cerrar }: { nombre: string; enlace: string; cerrar: () => void }) {
+  const [qr, setQr] = useState(''); const a = useAccion();
+  useEffect(() => { QRCode.toDataURL(enlace, { width: 720, margin: 2, color: { dark: '#1B1429', light: '#FFFFFF' } }).then(setQr); }, [enlace]);
+  return <div className="caja pila"><h3>Falta que {nombre} active su acceso</h3><div className="compartir sin-linea">{qr && // eslint-disable-next-line @next/next/no-img-element
+    <img src={qr} alt={`Código QR para que ${nombre} active su acceso`} />}<div className="pila"><ol className="pasos"><li>{nombre} escanea este código con su teléfono.</li><li>Crea su propia clave. Nadie más la conoce, tampoco tú.</li><li>Activa su huella o rostro.</li></ol>
+      <p className="suave">El código sirve una sola vez y vence en una hora. Muéstralo solo a {nombre}: quien lo escanee queda con su acceso.</p>
+      <div className="fila"><button className="b chico" onClick={() => a.correr(async () => { await navigator.clipboard.writeText(enlace); return 'Enlace copiado. Envíalo solo a esa persona.'; })}>Copiar enlace</button><button className="b chico p" onClick={cerrar}>Listo</button></div>{a.aviso}</div></div></div>;
+}
 
 export default function Equipo({ local, yo }: Ctx) {
-  const { datos, error, recargar } = useDatos(() => ok(sb.from('equipo').select('*').eq('local_id', local).order('nombre')), [local]);
-  const a = useAccion();
-  const cambiar = (id: string, c: object) => a.correr(async () => { await ok(sb.from('equipo').update(c).eq('id', id).select()); recargar(); });
-  return <><Error_ t={error} />{a.aviso}
-    <div className="caja tabla"><table><thead><tr><th>Persona</th><th>Rol</th><th>Puede</th><th /></tr></thead><tbody>
-      {datos?.map((m) => <tr key={m.id} style={m.activo ? undefined : { opacity: .6 }}><td>{m.nombre}</td><td>{m.user_id === yo ? ROLES[m.rol][0] : <select aria-label={`Rol de ${m.nombre}`} value={m.rol} onChange={(e) => cambiar(m.id, { rol: e.target.value })}>{Object.entries(ROLES).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}</select>}</td>
-        <td className="suave">{ROLES[m.rol][1]}</td><td>{m.user_id === yo ? <span className="eti lila">Tú</span> : <button className="b chico" disabled={a.ocupado} onClick={() => cambiar(m.id, { activo: !m.activo })}>{m.activo ? 'Quitar acceso' : 'Devolver acceso'}</button>}</td></tr>)}
-    </tbody></table></div>
-    <form className="caja form" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, f = leer(form); a.correr(async () => {
-      const { data } = await sb.auth.getSession();
-      const r = await fetch('/api/equipo', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token}` }, body: JSON.stringify({ ...f, local_id: local }) });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'No se pudo agregar.');
-      form.reset(); recargar(); return 'Cuenta creada. Entrégale el correo y la clave en persona.'; }); }}>
-      <h3 style={{ gridColumn: '1/-1' }}>Agregar al equipo</h3>
-      <label>Nombre<input name="nombre" required maxLength={80} /></label><label>Correo<input name="correo" type="email" required autoComplete="off" /></label>
-      <label>Clave inicial<input name="clave" type="password" required minLength={10} autoComplete="new-password" /></label>
-      <label>Rol<select name="rol" defaultValue="barra">{Object.entries(ROLES).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}</select></label><button className="b p" disabled={a.ocupado}>Agregar</button>
-    </form></>;
+  const { datos, error, recargar } = useDatos(() => ok(sb.from('equipo').select('*').eq('local_id', local).order('nombre')), [local], 15000);
+  const estados = useDatos(() => api<Estado>('GET', undefined, `?local=${local}`), [local], 15000);
+  const [sel, setSel] = useState<Fila | null>(null); const [rol, setRol] = useState('barra'); const [permisos, setPermisos] = useState<string[]>([]);
+  const [qr, setQr] = useState<{ nombre: string; enlace: string } | null>(null); const [anular, setAnular] = useState(false); const a = useAccion();
+  const abrir = (m: Fila | null) => { setSel(m); setRol(m?.rol ?? 'barra'); setPermisos(m?.permisos ?? []); setAnular(false); setQr(null); a.setAviso(null); scrollTo({ top: 0 }); };
+  const listo = () => { recargar(); estados.recargar(); };
+  const libre = rol !== 'admin' && rol !== 'totem', extra = libre ? permisos.filter((p) => p !== rol) : [], vera = gruposDe(rol, extra).flatMap((g) => g[1]);
+  const guardar = (f: Record<string, string>) => a.correr(async () => {
+    if (rol === 'oficina' && !extra.length) throw new Error('Marca al menos un permiso, o elige un puesto.');
+    if (sel!.id) { await ok(sb.from('equipo').update({ nombre: f.nombre, rol, permisos: extra }).eq('id', sel!.id).select()); setSel(null); listo(); return 'Permisos guardados. Se aplican la próxima vez que abra el portal, y lo que quitaste deja de funcionar ahora mismo.'; }
+    const r = await api<{ enlace: string | null }>('POST', { local_id: local, nombre: f.nombre, correo: f.correo, rol, permisos: extra });
+    setSel(null); listo(); if (!r.enlace) return 'Persona agregada. Abre su ficha y pide un acceso nuevo para mostrarle el código.'; setQr({ nombre: f.nombre, enlace: r.enlace });
+  });
+  const estado = (m: Fila) => { const e = estados.datos?.[m.id]; return !m.activo ? ['Sin acceso', ''] : !e ? ['', ''] : !e.ultimo ? ['Falta activar', 'ojo'] : e.huellas ? ['Con huella o rostro', 'ok'] : ['Con clave', 'lila']; };
+  const mio = sel?.user_id === yo;
+
+  return <><Error_ t={error || estados.error} />{!sel && !qr && <div><button className="b p" onClick={() => abrir({})}>Inscribir a una persona</button></div>}{a.aviso}
+    {qr && <Inscribir {...qr} cerrar={() => { setQr(null); listo(); }} />}
+    {sel && <form className="caja pila" key={sel.id ?? 'nuevo'} onSubmit={(e) => { e.preventDefault(); guardar(leer(e.currentTarget)); }}><h3>{sel.id ? `Ficha de ${sel.nombre}` : 'Persona nueva'}</h3>
+      <div className="form"><label>Nombre<input name="nombre" required maxLength={80} defaultValue={sel.nombre} /></label>{sel.id ? <label>Correo<input value={estados.datos?.[sel.id]?.correo ?? ''} readOnly /></label> : <label>Correo, para ingresar<input name="correo" type="email" required autoComplete="off" /></label>}</div>
+      <fieldset className="roles"><legend>Rol</legend>{Object.entries(ROLES).map(([k, [t, d]]) => <label key={k} className="opcion"><input type="radio" name="rol" checked={rol === k} onChange={() => setRol(k)} /><span><b>{t}</b><small>{d}</small></span></label>)}</fieldset>
+      {libre && <fieldset className="roles"><legend>Permisos adicionales</legend>{PERMISOS.map(([g, ps]) => <div key={g} className="grupo-permisos"><p>{g}</p>{ps.map(([k, t, d]) => <label key={k} className="opcion"><input type="checkbox" checked={rol === k || permisos.includes(k)} disabled={rol === k} onChange={(e) => setPermisos(e.target.checked ? [...permisos, k] : permisos.filter((x) => x !== k))} /><span><b>{t}</b><small>{rol === k ? 'Incluido en su rol' : d}</small></span></label>)}</div>)}</fieldset>}
+      <div className="vera"><b>{rol === 'totem' ? 'Verá solo la cámara del espejo' : 'Al ingresar verá'}</b>{rol !== 'totem' && <div className="fila">{vera.map((s) => <span key={s[0]} className="eti"><Icono n={s[3]} s={16} />{s[1]}</span>)}</div>}</div>
+      <div className="fila"><button className="b p" disabled={a.ocupado}>{sel.id ? 'Guardar permisos' : 'Inscribir y mostrar código'}</button><button type="button" className="b" onClick={() => abrir(null)}>Cancelar</button>
+        {sel.id && sel.activo && !mio && (anular ? <><button type="button" className="b rojo" disabled={a.ocupado} onClick={() => a.correr(async () => { const r = await api<{ enlace: string }>('PATCH', { equipo_id: sel.id }); setSel(null); setQr({ nombre: sel.nombre, enlace: r.enlace }); listo(); })}>Confirmar acceso nuevo</button><button type="button" className="b" onClick={() => setAnular(false)}>Volver</button></> : <button type="button" className="b" onClick={() => setAnular(true)}>Dar un acceso nuevo</button>)}</div>
+      {anular && <p className="aviso ojo">Su clave, sus huellas y sus rostros dejan de servir. Si tiene el portal abierto, puede seguir ahí hasta una hora: para cortarlo al instante usa Quitar acceso. Úsalo si perdió su teléfono, olvidó su clave o alguien más la conoce.</p>}</form>}
+    <div className="caja tabla"><table><thead><tr><th>Persona</th><th>Rol y permisos</th><th>Acceso</th><th /></tr></thead><tbody>
+      {datos?.map((m) => { const e = estados.datos?.[m.id], [t, c] = estado(m); return <tr key={m.id} style={m.activo ? undefined : { opacity: .6 }}><td><b>{m.nombre}</b><p className="suave">{e?.correo}</p></td>
+        <td><b>{ROLES[m.rol][0]}</b>{m.permisos.length > 0 && <p className="suave">{m.rol === 'oficina' ? 've' : 'y además'} {m.permisos.map((p: string) => nombrePermiso(p).toLowerCase()).join(', ')}</p>}</td>
+        <td>{t && <span className={`eti ${c}`}>{t}</span>}{e?.ultimo && <p className="suave">Entró el {fecha(e.ultimo)} a las {hora(e.ultimo)}</p>}</td>
+        <td>{m.user_id === yo ? <span className="eti lila">Tú</span> : <div className="fila"><button className="b chico" onClick={() => abrir(m)}>Editar</button><button className="b chico" disabled={a.ocupado} onClick={() => a.correr(async () => { await ok(sb.from('equipo').update({ activo: !m.activo }).eq('id', m.id).select()); recargar(); })}>{m.activo ? 'Quitar acceso' : 'Devolver acceso'}</button></div>}</td></tr>; })}
+    </tbody></table></div></>;
 }

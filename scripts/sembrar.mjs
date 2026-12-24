@@ -21,11 +21,20 @@ await q(`insert into noches (local_id, nombre, abre, cierra, precio_entrada) val
 // Dos noches inventadas sin la app, para que Resultados tenga con qué comparar.
 await q(`insert into noches_base (local_id, nombre, fecha, asistentes, ventas_barra) values ($1,'Viernes sin la app (ejemplo)', current_date - 14, 310, 2480000), ($1,'Viernes sin la app 2 (ejemplo)', current_date - 21, 280, 2184000)`, [local]);
 
+// Códigos de ejemplo, uno de cada tipo.
+await q(`update locales set instagram = 'clubdemo' where id = $1`, [local]);
+await q(`update noches set descripcion = 'Abrimos la temporada con tres DJ y barra completa. Entrada con cédula, mayores de 18.' where id = $1`, [noche]);
+await q(`update noches set descripcion = 'Banda en vivo desde la medianoche y pista de cumbia toda la noche.' where local_id = $1 and nombre = 'Noche de cumbia'`, [local]);
+await q(`insert into codigos (local_id, noche_id, codigo, nombre, tipo, aplica, descuento_pct, cupo) values
+  ($1,$2,'CUMPLEFRAN','Cumpleaños de Fran','cortesia','entrada',0,15), ($1,null,'AMIGOS20','Amigos del local','descuento','entrada',20,200),
+  ($1,$2,'CATARRPP','Cata, relaciones públicas','enlace','entrada',0,5000), ($1,$2,'INSTAVIERNES','Instagram','enlace','entrada',0,5000),
+  ($1,$2,'AGUA50','Hidrátate','descuento','barra_sin_alcohol',50,100)`, [local, noche]);
+
 const crear = async (datos) => { const { data, error } = await sb.auth.admin.createUser(datos); if (error) throw error; return data.user.id; };
 const CLAVE = 'desvelo-demo-2026';
-for (const [correo, nombre, rol] of [['admin', 'Administración', 'admin'], ['recepcion', 'Recepción', 'recepcion'], ['barra', 'Barra', 'barra'], ['seguridad', 'Seguridad', 'seguridad'], ['espejo', 'Tótem espejo', 'totem']]) {
+for (const [correo, nombre, rol, permisos = []] of [['admin', 'Administración', 'admin'], ['recepcion', 'Recepción', 'recepcion'], ['barra', 'Barra', 'barra'], ['seguridad', 'Seguridad', 'seguridad'], ['espejo', 'Tótem espejo', 'totem'], ['redes', 'Redes y eventos', 'oficina', ['eventos', 'cortesias', 'instagram']]]) {
   const id = await crear({ email: `${correo}@clubdemo.test`, password: CLAVE, email_confirm: true });
-  await q(`insert into equipo (local_id, user_id, nombre, rol) values ($1,$2,$3,$4)`, [local, id, nombre, rol]);
+  await q(`insert into equipo (local_id, user_id, nombre, rol, permisos) values ($1,$2,$3,$4,$5)`, [local, id, nombre, rol, permisos]);
 }
 
 const ins = {}, prod = {};
@@ -68,5 +77,5 @@ for (const n of ['Cami', 'Fran']) {
 }
 await db.end();
 console.log(`Listo.
-Portal: admin@clubdemo.test, recepcion@…, barra@…, seguridad@…, espejo@…  clave: ${CLAVE}
+Portal: admin@clubdemo.test, recepcion@…, barra@…, seguridad@…, espejo@…, redes@…  clave: ${CLAVE}
 App:    teléfono 9 0000 0001 (cuenta nueva con likes esperando), código 123456`);

@@ -22,13 +22,14 @@ import EspejoApp from '../../apps/movil/src/app/espejo';
 import Match from '../../apps/movil/src/app/match/[id]';
 import Chat from '../../apps/movil/src/app/chat/[id]';
 import Llegada from '../../apps/movil/src/app/l/[codigo]';
+import LlegadaCodigo from '../../apps/movil/src/app/c/[codigo]';
 
-registrar({ '(tabs)': Pestanas, index: Entrada, explorar: Explorar, chats: Chats, barra: Barra, pedidos: Pedidos, perfil: Perfil, ingresar: Ingresar, 'crear-perfil': CrearPerfil, ayuda: Ayuda, espejo: EspejoApp, 'match/[id]': Match, 'chat/[id]': Chat, 'l/[codigo]': Llegada });
+registrar({ '(tabs)': Pestanas, index: Entrada, explorar: Explorar, chats: Chats, barra: Barra, pedidos: Pedidos, perfil: Perfil, ingresar: Ingresar, 'crear-perfil': CrearPerfil, ayuda: Ayuda, espejo: EspejoApp, 'match/[id]': Match, 'chat/[id]': Chat, 'l/[codigo]': Llegada, 'c/[codigo]': LlegadaCodigo });
 const yo = () => sesiones.movil.uid;
 
 async function ejemplo() {
   const { id } = await uno(`insert into auth.users (phone, phone_confirmed_at) values ('569' || (10000000 + floor(random() * 80000000))::int, now()) returning id`);
-  await root(`insert into perfiles (user_id, nombre, nacimiento, busco, disponibilidad, invitar, vengo, intereses, musica, frase, trabajo, ciudad) values ($1,'Benja','1998-04-12','Conocer a alguien','Disponible',array['Bailar','Un trago','Conversar'],'En grupo',array['Viajes','Música en vivo','Fútbol'],array['Cumbia','Electrónica','Reggaetón'],'Bailo mal, pero con ganas.','Arquitectura','Concepción')`, [id]);
+  await root(`insert into perfiles (user_id, nombre, nacimiento, busco, disponibilidad, invitar, vengo, intereses, musica, frase, trabajo, ciudad, instagram) values ($1,'Benja','1998-04-12','Conocer a alguien','Disponible',array['Bailar','Un trago','Conversar'],'En grupo',array['Viajes','Música en vivo','Fútbol'],array['Cumbia','Electrónica','Reggaetón'],'Bailo mal, pero con ganas.','Arquitectura','Concepción','benja.demo')`, [id]);
   await root(`with g as (insert into likes (noche_id, de, a) select n.id, p.user_id, $1 from noches n, perfiles p where n.nombre = 'Viernes de lanzamiento' and p.nombre in ('Cami','Fran','Isi') returning noche_id, de) insert into likes_movimientos (noche_id, user_id, tipo, cantidad) select noche_id, de, 'gasto', -1 from g`, [id]);
   sesiones.movil.entrar(id); router.replace('/');
 }
@@ -47,7 +48,7 @@ async function ahora(): Promise<Paso> {
     exists (select 1 from fotos where user_id = $1 and tipo = 'espejo' and retirada_en is null) as espejo, (select id from pedidos where retira = $1 and estado = 'listo' order by creado limit 1) as listo,
     exists (select 1 from pedidos where retira = $1 and estado in ('pagado','preparando')) as curso, exists (select 1 from pedidos where retira = $1 and estado = 'entregado') as retiro`, [u]);
   if (!r.perfil) return { t: 'Crea tu perfil', d: 'Un nombre y una fecha de nacimiento, por ejemplo 15 03 1995.' };
-  if (!r.entrada) return { t: 'Compra tu entrada', d: 'El pago es de mentira, no pide tarjeta.' };
+  if (!r.entrada) return { t: 'Compra tu entrada', d: 'El pago es de mentira, no pide tarjeta. Prueba “Tengo un código” con AMIGOS20.' };
   if (r.entrada !== 'usada') return { t: 'Estás en la fila', d: 'En el local, recepción escanea este código y revisa tu cédula.', b: 'Que me escaneen', f: entrarAlLocal };
   if (r.listo) return { t: 'Tu pedido está listo', d: 'En la barra leen tu código y te lo entregan.', b: 'Retirar pedido', f: () => { router.navigate('/pedidos'); return retirar(r.listo); } };
   if (r.curso) return { t: 'La barra prepara tu pedido', d: 'Toma unos segundos en la demo. Te avisa cuando está listo.' };
@@ -64,6 +65,7 @@ async function respuestas() {
   const u = yo(); if (!u) return;
   for (const m of await root(`select distinct on (m.id) m.id, x.id as msj, x.de, case when m.a = $1 then m.b else m.a end as otra, (select count(*) from mensajes y where y.match_id = m.id and y.de <> $1)::int as van from matches m join mensajes x on x.match_id = m.id where $1 in (m.a, m.b) order by m.id, x.id desc`, [u]))
     if (m.de === u && m.van < RESPUESTAS.length) luego(`m${m.msj}`, 2400, () => llamar(m.otra, 'enviar_mensaje', { p_match: m.id, p_texto: RESPUESTAS[m.van] }));
+  for (const s of await root(`select s.match_id, case when m.a = $1 then m.b else m.a end as otra from instagram_compartido s join matches m on m.id = s.match_id where s.user_id = $1`, [u])) luego(`g${s.match_id}`, 2500, () => llamar(s.otra, 'compartir_instagram', { p_match: s.match_id, p_si: true }));
   for (const p of await root(`select id, retira, estado from pedidos where $1 in (comprador, retira) and estado in ('invitacion','pagado','preparando','listo')`, [u])) {
     if (p.estado === 'invitacion' && p.retira !== u) luego(`i${p.id}`, 3000, () => llamar(p.retira, 'responder_invitacion', { p_pedido: p.id, p_acepta: true }));
     if (p.estado === 'pagado' || p.estado === 'preparando') luego(p.estado + p.id, p.estado === 'pagado' ? 3500 : 5000, async () => llamar(await equipo('barra'), 'barra_avanzar', { p_pedido: p.id }));
@@ -80,6 +82,7 @@ function Guia() {
 
 arrancar().then(async () => {
   router.replace(`/l/${(await uno('select codigo from locales limit 1')).codigo}`);
+  await root(`update perfiles set instagram = lower(translate(nombre, 'áéíóúñ', 'aeioun')) || '.demo'`);
   createRoot($('telefono')).render(<Movil />); createRoot($('guia')).render(<Guia />); setInterval(cambio, 60000);
   document.body.dataset.listo = 'si';
 }).catch(fallo);

@@ -26,7 +26,7 @@ const css = readFileSync(join(raiz, 'apps/portal/app/globals.css'), 'utf8')
 const s = (f) => join(aqui, 'src/sustitutos', f);
 const nombres = {
   'react-native': req.resolve('react-native-web').replace(/dist[\\/]cjs[\\/]index\.js$/, 'dist/index.js'),
-  '@supabase/supabase-js': join(aqui, 'src/cliente.ts'), pg: s('pg.ts'), 'expo-router': s('rutas.tsx'), '@/componentes/Escaner': s('escaner.tsx'),
+  '@supabase/supabase-js': join(aqui, 'src/cliente.ts'), pg: s('pg.ts'), 'expo-router': s('rutas.tsx'), '@/componentes/Escaner': s('escaner.tsx'), '@/lib/bajar': s('bajar.ts'), '@/lib/biometria': s('biometria.ts'),
   'react-native-qrcode-svg': s('qr.tsx'), 'react-native-svg': s('svg.tsx'), 'react-native-safe-area-context': s('area.tsx'),
   ...Object.fromEntries(['expo-font', 'expo-status-bar', 'expo-image-picker', 'expo-image-manipulator', '@expo-google-fonts/inter', '@expo-google-fonts/bricolage-grotesque', '@react-native-async-storage/async-storage'].map((m) => [m, s('varios.ts')])),
 };

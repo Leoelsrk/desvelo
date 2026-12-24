@@ -13,7 +13,7 @@ export default function Resumen({ local }: Ctx) {
   const { datos: r, error } = useDatos(() => rpc<Fila | null>('tablero', { p_local: local }).then((x) => ({ x })), [local], 8000);
   if (error && !r) return <Error_ t={error} />;
   if (!r) return <div className="tablero"><div className="noche hueco" /><div className="caja hueco" /><div className="caja hueco" /><div className="caja hueco" /></div>;
-  const d = r.x; if (!d) return <Vacio>Todavía no hay noches. Crea la primera en Noches y lista.</Vacio>;
+  const d = r.x; if (!d) return <Vacio>Todavía no hay eventos. Crea el primero en Eventos.</Vacio>;
   const total = d.ventas_barra + d.ventas_entradas, lleno = Math.min(100, Math.round((100 * d.ingresados) / d.aforo)), tope = Math.max(1, ...d.top.map((t: Fila) => t.unidades));
   const espera = d.cola.mas_antiguo ? Math.floor((Date.now() - +new Date(d.cola.mas_antiguo)) / 60000) : 0, abierta = !d.cerrada;
   const nada = !d.ayuda && !d.denuncias && !d.fotos_pendientes && !d.bajo_minimo.length && espera < 6;

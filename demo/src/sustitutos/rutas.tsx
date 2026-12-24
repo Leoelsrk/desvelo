@@ -6,8 +6,8 @@ type Lugar = { ruta: string; params: Record<string, string | undefined> };
 let pila: Lugar[] = [{ ruta: '/', params: {} }]; const oyen = new Set<() => void>();
 const poner = (p: Lugar[]) => { pila = p; oyen.forEach((f) => f()); };
 const TABS: Record<string, string> = { '/': 'index', '/explorar': 'explorar', '/chats': 'chats', '/barra': 'barra', '/pedidos': 'pedidos', '/perfil': 'perfil' };
-const lugar = (d: Dest): Lugar => (typeof d === 'string' ? { ruta: d, params: {} } : { ruta: d.pathname, params: d.params ?? {} });
-const pantalla = (r: string): [string, Record<string, string>] => { if (TABS[r]) return ['(tabs)', {}]; const [, a, b] = r.split('/'); return b ? (a === 'l' ? ['l/[codigo]', { codigo: b }] : [`${a}/[id]`, { id: b }]) : [a, {}]; };
+const lugar = (d: Dest): Lugar => (typeof d === 'string' ? { ruta: d, params: {} } : { ruta: d.pathname.replace(/\[(\w+)\]/g, (_, k) => d.params?.[k] ?? ''), params: d.params ?? {} });
+const pantalla = (r: string): [string, Record<string, string>] => { if (TABS[r]) return ['(tabs)', {}]; const [, a, b] = r.split('/'); return b ? (a === 'l' || a === 'c' ? [`${a}/[codigo]`, { codigo: b }] : [`${a}/[id]`, { id: b }]) : [a, {}]; };
 const ir = (d: Dest) => { const l = lugar(d); if (TABS[l.ruta]) poner([l]); else poner([...pila, l]); };
 export const router = {
   push: ir, navigate: ir, dismissTo: ir, replace: (d: Dest) => { const l = lugar(d); poner(TABS[l.ruta] ? [l] : [...pila.slice(0, -1), l]); },
@@ -16,7 +16,7 @@ export const router = {
 };
 const useLugar = () => { const p = useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f); }; }, () => pila); return p[p.length - 1]; };
 export function useLocalSearchParams<T>() { const l = useLugar(); return { ...pantalla(l.ruta)[1], ...l.params } as T; }
-export function Redirect({ href }: { href: string }) { useEffect(() => router.replace(href), [href]); return null; }
+export function Redirect({ href }: { href: Dest }) { useEffect(() => router.replace(href), [JSON.stringify(href)]); return null; }
 
 let vistas: Record<string, ComponentType> = {}; export const registrar = (v: Record<string, ComponentType>) => { vistas = v; };
 const Nada = (_: { name?: string; guard?: boolean; options?: object; children?: ReactNode }) => null;

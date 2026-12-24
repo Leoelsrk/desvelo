@@ -8,7 +8,7 @@ Conocer gente dentro de la discoteca, esta noche. El monorepo tiene la app del a
 | `apps/portal` | Portal del local (Next.js). Administración ve todo; recepción, barra y seguridad ven solo la pantalla de su puesto; el espejo es un tótem |
 | `supabase/migrations` | Tablas, permisos y reglas del negocio (Postgres) |
 | `packages/comun` | Tipos, opciones del perfil, rompehielos y formatos compartidos |
-| `pruebas` | Pruebas de reglas (`noche.test.mjs`) y noche completa en navegador (`recorrido.mjs`) |
+| `pruebas` | Pruebas de reglas (`noche.test.mjs`) noche completa en navegador (`recorrido.mjs`) e inscripción con huella (`accesos.mjs`) |
 
 ## Dos demos de un solo enlace
 
@@ -49,6 +49,7 @@ Portal, todas con la clave `desvelo-demo-2026`:
 | `barra@clubdemo.test` | Barra |
 | `seguridad@clubdemo.test` | Seguridad |
 | `espejo@clubdemo.test` | Tótem del espejo |
+| `redes@clubdemo.test` | Oficina, con permisos de eventos, cortesías e Instagram |
 
 App: teléfono `9 0000 0001`, código `123456`. Estas cuentas existen solo en local.
 
@@ -63,6 +64,18 @@ App: teléfono `9 0000 0001`, código `123456`. Estas cuentas existen solo en lo
 Los likes se ganan por pedido retirado, nunca por cantidad ni por alcohol. El local configura los valores y el tope.
 
 Para medir si funciona, el portal cuenta a quienes entran sin la app (Puerta), anota ventas de barra fuera de la app (Venta manual), y muestra la **Caja de la noche** y los **Resultados** frente a noches sin la app. La guía para el día está en [docs/NOCHE_DE_PRUEBA.md](docs/NOCHE_DE_PRUEBA.md).
+
+## Accesos del equipo
+
+Cada puesto tiene su dirección: `/` administración, `/puerta` y `/barra`. Los permisos se revisan en la base, no solo en el menú. En **Equipo y permisos**, administración inscribe a cada persona, elige rol y permisos, y le muestra un código de un solo uso. La persona crea su propia clave y activa su huella o rostro (passkey) desde su teléfono; el local nunca recibe la huella. El portal se cierra solo tras unos minutos sin uso.
+
+En local la biometría funciona solo en `http://localhost:3000`, no en `127.0.0.1`.
+
+## Cortesías, descuentos e Instagram
+
+**Cortesías y códigos** crea QR y enlaces con tope de usos: entrada gratis, descuento en entrada o barra, o enlace que solo mide. **Instagram** arma la imagen del evento con un enlace que cuenta entradas y ventas; se sube a mano. El Instagram de cada cliente es opcional: solo lo ve el match con quien lo comparte.
+
+Si el local ya usa otro sistema: [docs/CONEXIONES.md](docs/CONEXIONES.md).
 
 ## Acceso por QR, sin descargar la app
 
@@ -84,7 +97,7 @@ La noche completa en navegador usa Playwright, que no está entre las dependenci
 npm run db:reiniciar
 npm run build --workspace apps/portal && npm run start --workspace apps/portal   # terminal 1
 npm run app:exportar && npm run app:servir                                      # terminal 2
-npm run recorrido                                                               # terminal 3
+npm run accesos && npm run recorrido                                            # terminal 3
 ```
 
 ## Antes de usarlo en un local real
@@ -92,6 +105,7 @@ npm run recorrido                                                               
 - **Pago.** Hoy es simulado y solo funciona donde `privado.config` tiene `pagos_simulados = 'si'`; por defecto está apagado. Falta conectar Webpay o Mercado Pago: el servidor debe llamar a `confirmar_pago` al recibir la confirmación, y el inicio del pago va en `apps/movil/src/lib/pago.ts`.
 - **Boleta electrónica (SII).** Solo existe el campo para guardar el folio.
 - **SMS.** Falta contratar el proveedor del código de ingreso. Los pasos están en [docs/PUBLICAR.md](docs/PUBLICAR.md).
+- **Instagram automático.** Publicar sin subir a mano exige una cuenta profesional del local y permisos de Meta.
 - **Notificaciones push.** Los avisos solo se ven con la app o la pestaña abierta.
 - **Fotos de galería.** Las aprueba una persona en Moderación; no hay filtro automático.
 - **Teléfonos físicos.** Falta probar en iPhone y Android, también en Safari y Chrome de celular. La app nativa aún usa el ícono de Expo; la web ya tiene el suyo.
