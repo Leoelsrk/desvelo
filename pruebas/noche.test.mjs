@@ -43,6 +43,11 @@ const pedir = async (p, items, match = null) => {
   return r;
 };
 const alistar = async (ped) => { await rpc(S.barra, 'barra_avanzar', { p_pedido: ped }); await rpc(S.barra, 'barra_avanzar', { p_pedido: ped }); };
+const espejo = async (p) => {
+  const s = await rpc(S.totem, 'espejo_iniciar', { p_qr: (await rpc(S[p], 'qr_entrada', { p_entrada: id[`ent_${p}`] })).qr }), ruta = `${s.carpeta}/foto.jpg`;
+  assert.equal((await S.totem.storage.from('fotos').upload(ruta, jpg())).error, null);
+  return rpc(S.totem, 'espejo_publicar', { p_sesion: s.sesion, p_ruta: ruta, p_visibilidad: 'todos', p_acepto: true });
+};
 const likes = async (p) => (await rpc(S[p], 'mi_noche')).likes;
 
 before(async () => {
@@ -148,7 +153,9 @@ test('espejo: consentimiento, primera foto válida y 5 likes una sola vez', asyn
   };
   await falla(publicar(false), /consentimiento/);
   const p = await publicar(true); assert.equal(p.likes, 5); assert.equal(await likes('ana'), 15);
-  const cartas = await rpc(S.beto, 'explorar'); const ana = cartas.find((c) => c.user_id === id.ana);
+  assert.equal((await rpc(S.beto, 'explorar')).length, 0, 'sin foto propia no se ve a nadie'); assert.equal((await rpc(S.beto, 'mi_noche')).match_activo, false);
+  await espejo('beto'); assert.equal((await rpc(S.beto, 'mi_noche')).match_activo, true);
+  const cartas = await rpc(S.beto, 'explorar'); assert.deepEqual(cartas.map((x) => x.user_id), [id.ana], 'solo aparece quien tiene foto de esta noche'); const ana = cartas[0];
   assert.equal(ana.fotos[0].tipo, 'espejo');
   assert.equal((await S.beto.storage.from('fotos').createSignedUrl(p.ruta, 60)).error, null);
   assert.ok((await S.fito.storage.from('fotos').createSignedUrl(p.ruta, 60)).error, 'quien no entró no la ve');
@@ -161,15 +168,26 @@ test('espejo: consentimiento, primera foto válida y 5 likes una sola vez', asyn
   assert.equal((await q(`select 1 from consentimientos where user_id=$1 and tipo='espejo' and revocado_en is null`, [id.ana])).length, 1);
 });
 
+test('la foto del espejo activa el match, y el local puede apagar esa exigencia', async () => {
+  await falla(rpc(S.caro, 'dar_like', { p_user: id.ana }), /espejo mágico/);
+  await falla(rpc(S.ana, 'dar_like', { p_user: id.caro }), /ya no está disponible/);
+  assert.equal((await S.admin.from('locales').update({ match_con_espejo: false }).eq('id', id.local).select()).data.length, 1);
+  assert.equal((await rpc(S.caro, 'mi_noche')).match_activo, true); assert.equal((await rpc(S.caro, 'explorar')).length, 4);
+  await S.recepcion.from('locales').update({ match_con_espejo: true }).eq('id', id.local); assert.equal((await rpc(S.caro, 'mi_noche')).match_activo, true, 'solo administración lo cambia');
+  await S.admin.from('locales').update({ match_con_espejo: true }).eq('id', id.local); assert.equal((await rpc(S.caro, 'explorar')).length, 0);
+  for (const p of ['caro', 'dani', 'eva']) await espejo(p);
+  assert.equal((await rpc(S.caro, 'explorar')).length, 4);
+});
+
 test('galería: máximo 4 y no se ve hasta que la aprueban', async () => {
   const subir = async (n) => { const ruta = `galeria/${id.beto}/${n}.jpg`; assert.equal((await S.beto.storage.from('fotos').upload(ruta, jpg())).error, null); return rpc(S.beto, 'agregar_foto', { p_ruta: ruta }); };
   assert.ok((await S.beto.storage.from('fotos').upload(`galeria/${id.ana}/x.jpg`, jpg())).error);
   const f = await subir(1);
   const ve = async () => (await rpc(S.ana, 'explorar')).find((c) => c.user_id === id.beto).fotos.length;
-  assert.equal(await ve(), 0);
+  assert.equal(await ve(), 1, 'solo la del espejo');
   await falla(rpc(S.ajeno, 'moderar_foto', { p_foto: f, p_aprobar: true }), /rol/);
   await rpc(S.admin, 'moderar_foto', { p_foto: f, p_aprobar: true });
-  assert.equal(await ve(), 1);
+  assert.equal(await ve(), 2);
   for (const n of [2, 3, 4]) await subir(n);
   await falla(subir(5), /hasta 4/);
 });
@@ -190,7 +208,7 @@ test('likes y match, también con likes cruzados al mismo tiempo', async () => {
   id.match = (await rpc(S.beto, 'dar_like', { p_user: id.ana })).match_id; assert.ok(id.match);
   const r = await Promise.all([rpc(S.caro, 'dar_like', { p_user: id.dani }), rpc(S.dani, 'dar_like', { p_user: id.caro })]);
   assert.equal(r.filter((x) => x.match_id).length, 1);
-  await q(`insert into likes_movimientos (noche_id,user_id,tipo,cantidad) values ($1,$2,'gasto',-9)`, [id.noche, id.dani]);
+  await q(`insert into likes_movimientos (noche_id,user_id,tipo,cantidad) values ($1,$2,'gasto',-14)`, [id.noche, id.dani]);
   await falla(rpc(S.dani, 'dar_like', { p_user: id.eva }), /sin likes/);
   await rpc(S.ana, 'enviar_mensaje', { p_match: id.match, p_texto: 'Hola' });
   assert.equal((await S.beto.from('mensajes').select('texto')).data[0].texto, 'Hola');

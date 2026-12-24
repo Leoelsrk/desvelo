@@ -2,7 +2,7 @@
 import sys, json, wave
 import numpy as np
 R = 44100; salida, cual, dat = sys.argv[1], sys.argv[2], json.loads(sys.argv[3]); DUR, G = dat['dura'], dat['golpe']; N = int(R * DUR); az = np.random.default_rng(7)
-raiz = {'fila': 0, 'control': -2, 'match': 3, 'cumple': 5}[cual]; nota = lambda n: 220 * 2 ** ((n + raiz) / 12)
+raiz = {'fila': 0, 'control': -2, 'match': 3, 'cumple': 5, 'acceso': 1}[cual]; nota = lambda n: 220 * 2 ** ((n + raiz) / 12)
 ACORDES = [(0, 3, 7, 10), (-4, 0, 3, 7), (3, 7, 10, 14), (-2, 2, 5, 9)] if cual in ('fila', 'control') else [(-4, 0, 3, 7), (-2, 2, 5, 9), (0, 3, 7, 10), (3, 7, 10, 14)]
 pistas = {k: np.zeros((N, 2)) for k in ('bat', 'bajo', 'arm', 'fx')}
 def pon(p, t, s, v=1., pan=0.):

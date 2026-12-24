@@ -35,15 +35,19 @@ try {
   await r.getByRole('button', { name: /Cédula revisada/ }).click(); await r.getByText(/entró con 10 likes/).waitFor();
   await a.getByText(/Ya estás adentro/).waitFor(); await foto(a, '04-adentro'); paso('puerta y aviso en la app');
 
-  await a.getByRole('button', { name: 'Mostrar mi código de entrada' }).click();
+  await a.getByRole('tab', { name: /Explorar/ }).click(); await a.getByText('Activa el match con tu foto').waitFor(); await a.getByRole('tab', { name: /Noche/ }).click();
+  await a.getByText('¿Quieres usar el espejo mágico?').waitFor(); await foto(a, '04-espejo-pregunta'); await a.getByRole('button', { name: 'Sí, quiero mi foto' }).click();
   const t = await staff('espejo', { width: 1080, height: 1920 }); await escribir(t, (await leer(a.getByTestId('qr'))).txt);
   await t.getByText('Hola, Andrés').waitFor(); await foto(t, '05-espejo-consentimiento'); await t.getByRole('button', { name: /Sí, acepto/ }).click();
   await t.getByRole('button', { name: /Repetir \(quedan 2\)/ }).waitFor(); await foto(t, '06-espejo-revisar'); await t.getByRole('button', { name: /Publicar mi foto/ }).click();
-  await t.getByText('Sumaste 5 likes.').waitFor(); await a.getByLabel('15 likes disponibles').first().waitFor({ timeout: 15000 }); paso('espejo: 5 likes');
+  await t.getByText('Sumaste 5 likes.').waitFor(); await a.getByText('Tu match está activo').waitFor({ timeout: 15000 }); paso('espejo: la foto llega a la app');
+  await foto(a, '06-foto-lista'); await a.getByRole('button', { name: 'Publicar en mi Instagram' }).click(); await a.getByLabel('Vista previa de tu historia').waitFor(); await a.waitForTimeout(400); await foto(a, '06-historia');
+  const [h] = await Promise.all([a.waitForEvent('download'), a.getByRole('button', { name: 'Llevar a Instagram' }).click()]); assert.equal(h.suggestedFilename(), 'mi-historia-desvelo.jpg'); await h.saveAs(`${OUT}/06-historia-archivo.jpg`); await a.getByRole('button', { name: 'Volver a mi foto' }).click();
+  const [k] = await Promise.all([a.waitForEvent('download'), a.getByRole('button', { name: 'Compartir directo' }).click()]); assert.equal(k.suggestedFilename(), 'mi-foto-desvelo.jpg'); await a.getByRole('button', { name: 'Ver quién está esta noche' }).click(); await a.getByLabel('15 likes disponibles').filter({ visible: true }).first().waitFor(); paso('foto: match activo, 5 likes, historia y compartir');
 
   await a.getByRole('tab', { name: /Perfil/ }).click();
   for (const o of ['Bailar', 'Música e intereses', 'Fútbol', 'Cumbia', 'Qué buscas esta noche', 'Bailar y pasarlo bien']) { if (/^(Mús|Qué)/.test(o)) { await a.getByRole('button', { name: o, exact: true }).click(); continue; } const b = a.getByRole('button', { name: o, exact: true }); await b.click(); await a.locator('[aria-pressed="true"]', { hasText: new RegExp(`^${o}$`) }).first().waitFor(); }
-  await foto(a, '07-perfil'); await a.getByRole('button', { name: 'Situación, género y a quién ver' }).click(); await a.getByRole('button', { name: 'Hombre', exact: true }).click(); await a.getByRole('button', { name: 'Guardar estos datos' }).click(); await a.getByRole('button', { name: 'Acepto y guardar' }).click(); await a.getByText('Guardado.').first().waitFor(); paso('perfil y consentimiento');
+  await foto(a, '07-perfil'); await a.getByRole('button', { name: 'Situación, género y a quién ver' }).click(); await a.getByRole('button', { name: 'Hombre', exact: true }).click(); await a.getByRole('button', { name: 'Guardar estos datos' }).click(); await a.getByRole('button', { name: 'Acepto y guardar' }).click(); await a.getByText('Guardado.').filter({ visible: true }).first().waitFor(); paso('perfil y consentimiento');
 
   await a.getByRole('tab', { name: /Explorar/ }).click(); await a.getByRole('button', { name: 'Dar like' }).waitFor(); await foto(a, '08-explorar');
   for (let i = 0; i < 6; i++) {

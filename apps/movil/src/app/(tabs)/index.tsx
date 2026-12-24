@@ -2,34 +2,17 @@ import { clp, fecha, hora } from 'comun';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import QR from 'react-native-qrcode-svg';
 import { Noche, useAccion, useDesvelo } from '@/lib/datos';
 import { beneficio, Codigo } from '@/lib/codigos';
+import { ahoraNo, useDijoNo } from '@/lib/espejo';
 import { elegirLocal, guardarCodigo, useCodigo, useLocal } from '@/lib/local';
 import { cargarMesas, useMesas } from '@/lib/mesas';
 import { ES_DEMO, pagar } from '@/lib/pago';
 import { rpc } from '@/lib/sb';
 import { Boton, c, Caja, Campo, Corazon, Fila, Foto, Hueco, Icono, NombreIcono, Pantalla, Portada, SinGrabar, Sombra, T } from '@/ui';
+import { QrEntrada } from '@/ui/qr';
 
 type Disp = { id: string; nombre: string; local: string; local_codigo: string; direccion: string | null; abre: string; cierra: string; precio: number; precio_lista: number; en_lista: boolean; cortesia: boolean; descuento_pct: number; imagen: string | null; descripcion: string; sin_grabar?: boolean };
-
-function QrEntrada({ id }: { id: string }) {
-  const [qr, setQr] = useState(''); const [seg, setSeg] = useState(0); const [error, setError] = useState(false);
-  useEffect(() => {
-    let vivo = true, t: ReturnType<typeof setTimeout>;
-    const pedir = async () => {
-      let espera = 3;
-      try { const r = await rpc<{ qr: string; segundos: number }>('qr_entrada', { p_entrada: id }); if (!vivo) return; setQr(r.qr); setSeg(r.segundos); setError(false); espera = r.segundos; }
-      catch { if (vivo) setError(true); }
-      if (vivo) t = setTimeout(pedir, espera * 1000 + 200);
-    };
-    pedir(); const i = setInterval(() => setSeg((s) => Math.max(0, s - 1)), 1000);
-    return () => { vivo = false; clearTimeout(t); clearInterval(i); };
-  }, [id]);
-  return <View style={{ alignItems: 'center', gap: 12 }}>
-    {qr ? <View testID="qr" accessible accessibilityLabel="Código QR de tu entrada" style={{ padding: 8, backgroundColor: '#fff' }}><QR value={qr} size={208} backgroundColor="#fff" color={c.negro} ecl="M" /></View> : <View style={{ height: 224 }} />}
-    <T t="chico" color="#4A3F66" style={{ textAlign: 'center' }}>{error ? 'Sin conexión. El código se actualiza apenas vuelva la señal.' : `Se renueva en ${seg} s. Una captura no sirve.`}</T></View>;
-}
 
 /** El boleto: talón con la noche arriba, corte perforado y código abajo. */
 function Boleto({ n }: { n: Noche }) {
@@ -46,13 +29,19 @@ function Acceso({ icono, titulo, texto, onPress, fondo, tinta = c.tinta }: { ico
   return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flex: 1, minHeight: 138, borderRadius: 22, padding: 16, backgroundColor: fondo, justifyContent: 'space-between', transform: [{ scale: pressed ? 0.97 : 1 }] })}><Icono n={icono} s={28} color={tinta} /><View><T t="sub" color={tinta}>{titulo}</T><T t="chico" color={tinta} style={{ opacity: 0.8 }}>{texto}</T></View></Pressable>;
 }
 
+/** Lo primero que aparece cuando la puerta confirma la entrada. Decir que no deja usar todo lo demás. */
+const Pregunta = ({ n }: { n: Noche }) => <View style={{ borderRadius: 26, padding: 22, gap: 16, backgroundColor: '#3A2A78' }}>
+  <Fila style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}><View style={{ flex: 1, gap: 6 }}><T fuerte color={c.menta}>La puerta confirmó tu entrada</T><T t="gigante">¿Quieres usar el espejo mágico?</T></View><Icono n="espejo" s={52} color={c.lila2} /></Fila>
+  <T color={c.claro} style={{ fontSize: 16, lineHeight: 24 }}>Está junto a la entrada y te saca una foto de cómo vienes hoy. {n.match_con_espejo ? `Con ella se activa el match${n.espejo_likes_dados ? '.' : ` y sumas ${n.reglas.espejo} likes.`}` : n.espejo_likes_dados ? '' : `Con ella sumas ${n.reglas.espejo} likes.`} Después la publicas en tu Instagram o la compartes, solo si quieres.</T>
+  <Boton tono="coral" icono="camara" onPress={() => router.push('/espejo')}>Sí, quiero mi foto</Boton><Boton tono="linea" onPress={() => ahoraNo(n.noche_id)}>Ahora no</Boton></View>;
+
 export default function Entrada() {
   const { noche: n, recargar, avisar } = useDesvelo(); const { ocupado, correr } = useAccion();
   const [disp, setDisp] = useState<Disp[] | null>(null);
   const local = useLocal();
   const visibles = local ? disp?.filter((d) => d.local_codigo === local.codigo) : disp;
   const otras = (disp?.length ?? 0) - (visibles?.length ?? 0);
-  const [verQr, setVerQr] = useState(false);
+  const [verQr, setVerQr] = useState(false), dijoNo = useDijoNo(), preguntar = !!n?.adentro && !n.espejo && !n.suspendido && dijoNo !== n.noche_id;
   const mesas = useMesas(), mesaDe = (id: string) => mesas?.reservas.some((r) => r.noche_id === id), quedan = (id: string) => !!mesas?.noches[id] && !mesaDe(id);
   const cargar = useCallback(async () => { await Promise.all([rpc<Disp[]>('noches_disponibles').then(setDisp).catch(() => {}), cargarMesas().catch(() => {})]); }, []);
   const reservarMesa = (id: string) => <Boton tono="linea" icono="mesa" onPress={() => router.push({ pathname: '/mesa/[id]', params: { id } })}>Reservar mesa</Boton>;
@@ -72,13 +61,14 @@ export default function Entrada() {
   return <Pantalla>
     {n && !n.adentro && <><Boleto n={n} />
       <Fila style={{ alignItems: 'flex-start', gap: 14 }}><Icono n="info" color="#F5C26B" /><View style={{ flex: 1, gap: 2 }}><T fuerte>Falta verificar tu edad en la puerta</T><T color={c.suave}>Muestra este código junto a tu cédula. Al entrar recibes {n.reglas.ingreso} likes. No guardamos foto de tu cédula.</T></View></Fila></>}
+    {preguntar && <Pregunta n={n!} />}
     {n?.adentro && <><View style={{ borderRadius: 26, overflow: 'hidden', minHeight: 236, justifyContent: 'flex-end' }}><Portada ruta={n.imagen} clave={n.noche} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra alto="96%" />
         <View style={{ padding: 20, gap: 12 }}><View><T fuerte color={c.menta}>Estás adentro, edad verificada</T><T t="gigante">{n.noche}</T><T color={c.claro}>{n.local}, hasta las {hora(n.cierra)}</T></View>
           <View style={{ gap: 7 }}><Fila><Corazon s={18} /><T fuerte>{n.likes === 1 ? 'Te queda 1 like' : `Te quedan ${n.likes} likes`}</T></Fila><View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.18)' }}><View style={{ width: `${lleno * 100}%`, height: 8, borderRadius: 4, backgroundColor: c.coral }} /></View></View></View></View>
-      <Boton tono="coral" onPress={() => router.navigate('/explorar')}>Ver quién está esta noche</Boton>
+      {n.match_activo && <Boton tono="coral" onPress={() => router.navigate('/explorar')}>Ver quién está esta noche</Boton>}
       <Fila style={{ gap: 12, alignItems: 'stretch' }}><Acceso icono="barra" titulo="Pedir en la barra" texto={n.extra_ganados < n.reglas.tope ? `Sin fila, y suma ${n.reglas.pedido} likes` : 'Paga y retira sin fila'} fondo={c.lila} tinta={c.negro} onPress={() => router.navigate('/barra')} />
-        {n.espejo ? <Pressable accessibilityRole="button" accessibilityLabel="Ver o quitar mi foto del espejo" onPress={() => router.push('/espejo')} style={{ flex: 1, minHeight: 138, borderRadius: 22, overflow: 'hidden', justifyContent: 'flex-end' }}><Foto foto={n.espejo} alt="Tu foto del espejo" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra /><View style={{ padding: 16 }}><T t="sub">Tu foto de hoy</T><T t="chico" color={c.claro}>Se borra al cierre</T></View></Pressable>
-          : <Acceso icono="camara" titulo="Foto del espejo" texto={n.espejo_likes_dados ? 'Opcional, en la entrada' : `Opcional, suma ${n.reglas.espejo} likes`} fondo={c.panel2} onPress={() => router.push('/espejo')} />}</Fila>
+        {n.espejo ? <Pressable accessibilityRole="button" accessibilityLabel="Ver o compartir mi foto del espejo" onPress={() => router.push('/espejo')} style={{ flex: 1, minHeight: 138, borderRadius: 22, overflow: 'hidden', justifyContent: 'flex-end' }}><Foto foto={n.espejo} alt="Tu foto del espejo" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra /><View style={{ padding: 16 }}><T t="sub">Tu foto de hoy</T><T t="chico" color={c.claro}>Compártela o cámbiala</T></View></Pressable>
+          : <Acceso icono="camara" titulo="Espejo mágico" texto={n.match_activo ? (n.espejo_likes_dados ? 'Opcional, en la entrada' : `Opcional, suma ${n.reglas.espejo} likes`) : 'Tu foto activa el match'} fondo={c.panel2} onPress={() => router.push('/espejo')} />}</Fila>
       <Pressable accessibilityRole="button" onPress={() => router.push('/ayuda')} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, padding: 18, backgroundColor: '#3A1C26', opacity: pressed ? 0.8 : 1 })}><Icono n="escudo" s={28} color={c.alerta} /><View style={{ flex: 1 }}><T t="sub" color={c.alerta}>¿Algo te incomoda?</T><T color={c.claro}>Pide ayuda al staff y te van a buscar.</T></View></Pressable>
       {n.sin_grabar && <SinGrabar>Baila sin preocuparte. El local pide no grabar ni sacar fotos a otras personas.</SinGrabar>}
       {verQr ? <><Boleto n={n} /><Boton tono="texto" onPress={() => setVerQr(false)}>Ocultar mi código</Boton></> : <Boton tono="linea" icono="qr" onPress={() => setVerQr(true)}>Mostrar mi código de entrada</Boton>}</>}

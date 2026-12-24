@@ -5,7 +5,7 @@ const LOOKS = {
   Fran: { piel: '#F7CDAE', pelo: '#C0562F', estilo: 'ondas', ropa: 'chaqueta', tela: '#4B4570', aros: true, labio: '#C2414F' },
   Javi: { piel: '#B97D57', pelo: '#33211B', estilo: 'rizado', ropa: 'polera', tela: '#3F7BF0' },
   Vale: { piel: '#EDBB98', pelo: '#C9BCFF', estilo: 'melena', ropa: 'cuello', tela: '#3B8F86', lentes: true, labio: '#8E3A6A' },
-  Anto: { piel: '#9C6646', pelo: '#241816', estilo: 'mono', ropa: 'tirantes', tela: '#F2B632', aros: true, labio: '#8C2F3A' },
+  Anto: { piel: '#9C6646', pelo: '#241816', estilo: 'mono', ropa: 'tirantes', tela: '#22A79A', aros: true, labio: '#8C2F3A' },
   Nico: { piel: '#F0C4A0', pelo: '#7A4E2C', estilo: 'corto', ropa: 'chaqueta', tela: '#3F7A5E', barba: true },
   Isi: { piel: '#D79C74', pelo: '#2B1C1A', estilo: 'rizado', ropa: 'polera', tela: '#EDE7F7', aros: true, labio: '#A8323F' },
   yo: { piel: '#DDA57C', pelo: '#2B1D18', estilo: 'corto', ropa: 'camisa', tela: '#B7A4FA' },

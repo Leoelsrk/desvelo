@@ -31,6 +31,7 @@ const TRAZOS = {
   chats: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 10h8M8 13h5', barra: 'M4 4h16l-8 9-8-9zM12 13v7M8 20h8M7 7.5h10', perfil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-7 8-7s8 3 8 7',
   singrabar: 'M4 4l16 16M9 6h5a2 2 0 0 1 2 2v3l5-3v8M16 16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 1.5-1.9',
   volver: 'M15 5l-7 7 7 7', cerrar: 'M6 6l12 12M18 6L6 18', enviar: 'M12 20V5M5.5 11.5L12 5l6.5 6.5', escudo: 'M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3zM12 8v5M12 16h.01', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.5h.01',
+  espejo: 'M12 14a5.5 6 0 1 0 0-12 5.5 6 0 0 0 0 12zM12 14v7M8 21h8M10 6.5l2.5-2M10 10l4-3.5', instagram: 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM17 7h.01', compartir: 'M12 15V3.5M7.5 8L12 3.5 16.5 8M5 13v6a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6',
   abajo: 'M6 9l6 6 6-6', camara: 'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', mas: 'M12 5v14M5 12h14', menos: 'M5 12h14', listo: 'M5 12.5l4.5 4.5L19 7.5',
   mesa: 'M3 9h18M5 9c0-2 3-3.5 7-3.5S19 7 19 9M12 9v10M8 19h8', qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2', lugar: 'M12 21c4.5-4.6 7-8 7-11a7 7 0 1 0-14 0c0 3 2.5 6.4 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', bolsa: 'M6 8h12l1 12H5L6 8zM9 8a3 3 0 0 1 6 0',
 };
@@ -76,7 +77,7 @@ export function Pantalla({ children, volver, titulo, pie, sinCabecera, fija, alF
   return <SafeAreaView edges={volver || sinCabecera ? ['top', 'bottom'] : ['top']} style={{ flex: 1, backgroundColor: c.fondo }}><View style={e.ancho}>
     {!sinCabecera && <Cabecera volver={volver} titulo={titulo} />}
     {fija ? <View style={{ flex: 1, minHeight: 0 }}>{children}</View> : <ScrollView ref={lista} onContentSizeChange={alFinal ? () => lista.current?.scrollToEnd({ animated: false }) : undefined} style={{ flex: 1 }} contentContainerStyle={e.cont} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>}{pie}
-    {(aviso || error) ? <Pressable accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => { const ir = aviso?.ir; avisar(null); if (ir) router.push(ir as never); }} style={[e.aviso, mal && { backgroundColor: '#5B1F2A' }]}><Icono n={mal ? 'info' : 'listo'} s={20} color={mal ? '#FFD9D2' : '#B8F2D6'} /><T fuerte t="chico" style={{ flex: 1 }} color={mal ? '#FFD9D2' : '#D6FBE8'}>{aviso?.texto ?? error}</T>{aviso?.ir && <T t="chico" fuerte color={c.tinta}>Ver</T>}</Pressable> : null}
+    {(aviso || error) ? <Pressable accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => { const ir = aviso?.ir; avisar(null); if (ir === '/explorar') router.dismissTo(ir); else if (ir) router.push(ir as never); }} style={[e.aviso, mal && { backgroundColor: '#5B1F2A' }]}><Icono n={mal ? 'info' : 'listo'} s={20} color={mal ? '#FFD9D2' : '#B8F2D6'} /><T fuerte t="chico" style={{ flex: 1 }} color={mal ? '#FFD9D2' : '#D6FBE8'}>{aviso?.texto ?? error}</T>{aviso?.ir && <T t="chico" fuerte color={c.tinta}>Ver</T>}</Pressable> : null}
   </View></SafeAreaView>;
 }
 

@@ -1,4 +1,4 @@
-// Personas ilustradas para la demo: nadie real. También hacen de cámara del espejo, que en una página como esta no se puede abrir.
+// Personas ilustradas para la demo: nadie real. Ninguna viste amarillo ni se parece al equipo del local que sale en la campaña (campana/personajes.js). También hacen de cámara del espejo, que en una página como esta no se puede abrir.
 type Pelo = 'largo' | 'rizado' | 'corto' | 'mono' | 'melena' | 'fade' | 'ondas';
 type Ropa = 'polera' | 'chaqueta' | 'tirantes' | 'camisa' | 'cuello';
 export type Look = { piel: string; pelo: string; estilo: Pelo; ropa: Ropa; tela: string; a: string; b: string; barba?: boolean; lentes?: boolean; aros?: boolean; giro?: number; labio?: string };
@@ -8,8 +8,8 @@ export const LOOKS: Record<string, Look> = {
   Fran: { piel: '#F0C3A2', pelo: '#A4482A', estilo: 'ondas', ropa: 'chaqueta', tela: '#1C1B24', a: '#8B5BFF', b: '#FF5C7A', aros: true, giro: 0.06, labio: '#C2414F' },
   Javi: { piel: '#A96F4B', pelo: '#241712', estilo: 'rizado', ropa: 'polera', tela: '#2F6BE0', a: '#FFB03A', b: '#C23BFF', giro: -0.03 },
   Vale: { piel: '#E2AC88', pelo: '#BFB2FF', estilo: 'melena', ropa: 'cuello', tela: '#15141B', a: '#2FD6A3', b: '#7A4BFF', lentes: true, giro: 0.03, labio: '#8E3A6A' },
-  Anto: { piel: '#8D5A3C', pelo: '#120C0B', estilo: 'mono', ropa: 'tirantes', tela: '#F2B632', a: '#FF6A3D', b: '#2E7BFF', aros: true, giro: 0.05, labio: '#8C2F3A' },
-  Nico: { piel: '#E8B892', pelo: '#6B4426', estilo: 'corto', ropa: 'chaqueta', tela: '#2F4A3C', a: '#4B7BFF', b: '#FF4FA0', barba: true, giro: -0.05 },
+  Anto: { piel: '#8D5A3C', pelo: '#120C0B', estilo: 'mono', ropa: 'tirantes', tela: '#22A79A', a: '#FF6A3D', b: '#2E7BFF', aros: true, giro: 0.05, labio: '#8C2F3A' },
+  Nico: { piel: '#EFC29E', pelo: '#D6A04C', estilo: 'corto', ropa: 'polera', tela: '#E4633F', a: '#4B7BFF', b: '#FF4FA0', giro: -0.05 },
   Isi: { piel: '#CB9068', pelo: '#1A1110', estilo: 'rizado', ropa: 'polera', tela: '#EDE7F7', a: '#FF3F7F', b: '#22C3E6', aros: true, giro: -0.04, labio: '#A8323F' },
   yo: { piel: '#CF966D', pelo: '#1E1512', estilo: 'corto', ropa: 'camisa', tela: '#C4B5FD', a: '#7C5CFF', b: '#FF7A7A', giro: 0.02 },
 };

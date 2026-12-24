@@ -9,6 +9,7 @@ export type Noche = {
   reglas: { ingreso: number; espejo: number; pedido: number; tope: number };
   espejo: { id: string; ruta: string; visibilidad: 'todos' | 'matches' } | null; espejo_likes_dados: boolean;
   zonas: { id: string; nombre: string }[]; imagen: string | null; descripcion: string | null; sin_grabar?: boolean;
+  instagram: string | null; match_con_espejo: boolean; match_activo: boolean;
 };
 export type Perfil = {
   user_id: string; nombre: string; nacimiento: string; ciudad: string | null; trabajo: string | null; frase: string | null; disponibilidad: string;
@@ -41,7 +42,7 @@ export function Datos({ children }: { children: ReactNode }) {
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [aviso, avisar] = useState<Aviso | null>(null);
   const [error, setError] = useState('');
-  const antes = useRef<{ adentro: boolean; pedidos: Map<string, string>; matches: Set<string>; mensajes: Map<string, string> } | null>(null);
+  const antes = useRef<{ adentro: boolean; espejo: boolean; pedidos: Map<string, string>; matches: Set<string>; mensajes: Map<string, string> } | null>(null);
   const turno = useRef(0), sinEspejo = useRef(false); // la foto del espejo no llega por tiempo real
 
   useEffect(() => { const { data } = sb.auth.onAuthStateChange((_e, s) => setUid(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); }, []);
@@ -68,10 +69,11 @@ export function Datos({ children }: { children: ReactNode }) {
           if (x.estado === 'entregado' && x.soy_quien_retira) avisar({ texto: x.likes_dados ? `Pedido retirado. Sumaste ${x.likes_dados} likes.` : 'Pedido retirado.' });
           if (x.estado === 'rechazado') avisar({ texto: `La barra no pudo entregar el pedido #${x.codigo}.`, ir: '/pedidos', mal: true });
         }
-        if (n?.adentro && !a.adentro) avisar({ texto: `Ya estás adentro. Tienes ${n.likes} likes para esta noche.`, ir: '/explorar' });
+        if (n?.adentro && !a.adentro) avisar({ texto: `Ya estás adentro. Tienes ${n.likes} likes para esta noche.`, ir: n.match_activo ? '/explorar' : '/espejo' });
+        else if (n?.espejo && a.adentro && !a.espejo) avisar({ texto: n.match_con_espejo ? 'Tu foto quedó lista. Ya puedes hacer match.' : 'Tu foto quedó lista.', ir: '/espejo' });
       }
       sinEspejo.current = !!n?.adentro && !n.espejo;
-      antes.current = { adentro: !!n?.adentro, pedidos: new Map(o.map((x) => [x.id, x.estado])), matches: new Set(m.map((x) => x.id)), mensajes: new Map(m.filter((x) => x.ultimo && !x.ultimo.mio).map((x) => [x.id, x.ultimo!.creado])) };
+      antes.current = { adentro: !!n?.adentro, espejo: !!n?.espejo, pedidos: new Map(o.map((x) => [x.id, x.estado])), matches: new Set(m.map((x) => x.id)), mensajes: new Map(m.filter((x) => x.ultimo && !x.ultimo.mio).map((x) => [x.id, x.ultimo!.creado])) };
       setPerfil(igual<Perfil | null | undefined>(p)); setNoche(igual<Noche | null | undefined>(n)); setMatches(igual(m)); setPedidos(igual(o)); setError('');
     } catch (e) { if (t === turno.current) setError(mensaje(e)); }
   }, [uid]);

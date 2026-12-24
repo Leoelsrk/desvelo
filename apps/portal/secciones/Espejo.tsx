@@ -60,8 +60,8 @@ export default function Espejo({ salir }: { salir: () => void }) {
 
   return <div className="totem">
     {paso === 'inicio' && <>
-      <h1>Espejo de la entrada</h1>
-      <p style={{ maxWidth: 460, fontSize: 18 }}>Tu foto de cómo vienes hoy, sin retoques. Queda como tu primera foto y suma likes. Es opcional.</p>
+      <h1>Espejo mágico</h1>
+      <p style={{ maxWidth: 460, fontSize: 18 }}>Tu foto de cómo vienes hoy, sin retoques. Activa tu match de esta noche y suma likes. Es opcional.</p>
       <div className="oscuro"><Escaner activo texto="Muestra el QR de tu entrada, el mismo de la puerta." onCodigo={(qr) => a.correr(async () => { setS(await rpc('espejo_iniciar', { p_qr: qr })); setPaso('acepta'); })} />{a.aviso}</div>
       <button className="b" style={{ background: 'none', color: '#B9B2C8', border: 0 }} onClick={salir}>Salir (equipo)</button>
     </>}
@@ -84,6 +84,6 @@ export default function Espejo({ salir }: { salir: () => void }) {
           <button className="b crece" style={{ flexBasis: 140 }} onClick={reiniciar}>Descartar</button></div>{a.aviso}
       </div>
     </>}
-    {paso === 'listo' && <><h1>Tu foto ya está publicada</h1><p style={{ fontSize: 20 }}>{likes ? `Sumaste ${likes} likes.` : 'Reemplazó a la anterior.'} Se borra al cierre y puedes quitarla desde la app.</p></>}
+    {paso === 'listo' && <><h1>Listo, tu match está activo</h1><p style={{ fontSize: 20 }}>{likes ? `Sumaste ${likes} likes.` : 'Reemplazó a la anterior.'} En tu app puedes publicarla en Instagram, compartirla o quitarla. Se borra de Desvelo al cierre.</p></>}
   </div>;
 }

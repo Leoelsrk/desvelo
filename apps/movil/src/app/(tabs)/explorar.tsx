@@ -43,7 +43,7 @@ export default function Explorar() {
   const { noche: n, perfil, recargar } = useDesvelo(); const { ocupado, correr } = useAccion();
   const [cola, setCola] = useState<Tarjeta[] | null>(null); const p = cola?.[0], sigue = cola?.[1];
   const [abierto, setAbierto] = useState(false), x = useRef(new Animated.Value(0)).current;
-  const cargar = useCallback(async () => { if (n?.adentro) setCola(await rpc<Tarjeta[]>('explorar')); }, [n?.adentro]);
+  const activo = !!n?.adentro && n.match_activo, cargar = useCallback(async () => { if (activo) setCola(await rpc<Tarjeta[]>('explorar')); }, [activo]);
   // Al cambiar los filtros o la visibilidad, la lista se arma de nuevo.
   const filtros = `${perfil?.mostrar}${perfil?.rango}${perfil?.genero}${perfil?.invisible}`;
   useEffect(() => { cargar().catch(() => setCola([])); }, [cargar, filtros]);
@@ -75,6 +75,7 @@ export default function Explorar() {
     {!n?.adentro ? <Mensaje t="El modo noche se activa al entrar" d="Solo ves y te ven las personas que pasaron por la puerta esta noche, con su edad ya verificada."><Boton onPress={() => router.navigate('/')}>Ir a mi entrada</Boton></Mensaje>
       : n.suspendido ? <Mensaje t="Tu perfil está suspendido en este local" d={`Puedes seguir usando la barra. Si crees que es un error, escribe a ${n.contacto ?? 'administración'}.`} />
       : perfil?.invisible ? <Mensaje t="Estás invisible" d="Nadie te ve en Explorar. Tus matches siguen pudiendo escribirte."><Boton disabled={ocupado} onPress={() => correr(async () => { await rpc('guardar_perfil', { p: { invisible: false } }); await recargar(); })}>Volver a mostrarme</Boton></Mensaje>
+      : !n.match_activo ? <Mensaje t="Activa el match con tu foto" d="Aquí todos aparecen con su foto de esta noche, tomada en el espejo mágico de la entrada. Tómate la tuya y empieza."><Boton tono="coral" icono="camara" onPress={() => router.push('/espejo')}>Usar el espejo mágico</Boton></Mensaje>
       : p ? <><View style={{ flex: 1, minHeight: 0, marginHorizontal: 12, marginTop: 6 }}>
           {sigue && <Animated.View aria-hidden importantForAccessibility="no-hide-descendants" style={{ ...LLENO, borderRadius: 28, overflow: 'hidden', transform: [{ scale: x.interpolate({ inputRange: [-220, 0, 220], outputRange: [1, 0.94, 1], extrapolate: 'clamp' }) }] }}><Retrato p={sigue} letra={170} style={LLENO} /><Sombra alto="58%" /></Animated.View>}
           <Animated.View key={p.user_id} {...pan.panHandlers} style={{ flex: 1, ...(Platform.OS === 'web' && { touchAction: 'pan-y' }), transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [-400, 400], outputRange: ['-9deg', '9deg'] }) }] }}><Persona p={p} abierto={abierto} abrir={setAbierto} />{sello(true)}{sello(false)}</Animated.View></View>

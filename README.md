@@ -56,7 +56,7 @@ App: teléfono `9 0000 0001`, código `123456`. Estas cuentas existen solo en lo
 ## Cómo funciona una noche
 
 1. **Entrada.** La persona compra o recibe su entrada. El QR cambia cada 30 segundos. Recepción lo escanea, revisa la cédula y confirma: ahí se activa el modo noche y llegan los likes de ingreso.
-2. **Espejo.** El tótem escanea el QR, pide consentimiento y toma la foto. Al publicarla queda como foto principal y suma 5 likes, una sola vez por noche. No se puede subir desde el teléfono.
+2. **Espejo mágico.** Cuando la puerta confirma la entrada, la app pregunta si quiere usarlo. El tótem escanea el QR, pide consentimiento y toma la foto. Al publicarla queda como foto principal y suma 5 likes, una sola vez por noche. No se puede subir desde el teléfono. Esa foto activa el match: sin ella se entra, se pide y se reserva igual, pero no se ve ni se aparece en Explorar (se apaga en «Datos del local»). Después la persona puede llevarla a su historia de Instagram o compartirla; Desvelo no publica nada por su cuenta.
 3. **Match.** Solo se ven personas que están adentro. El like es privado; si es mutuo se abre el chat.
 4. **Barra.** El pedido se paga en la app y pasa por la cola. Cuando está listo aparece el QR de retiro, de un solo uso. Al escanearlo se entrega, se descuenta el inventario y se asignan los likes.
 5. **Cierre.** Vencen los likes y se borran las fotos del espejo, salvo que haya una denuncia abierta.

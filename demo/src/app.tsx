@@ -37,6 +37,7 @@ async function ejemplo() {
 const qrEntrada = async () => { const e = await uno(`select id from entradas where user_id = $1 and estado <> 'pendiente_pago' and noche_id in (select id from noches where abre <= now()) order by creado limit 1`, [yo()]); return (await llamar(yo(), 'qr_entrada', { p_entrada: e.id })).qr as string; };
 async function entrarAlLocal() { const r = await equipo('recepcion'), e = await llamar(r, 'puerta_escanear', { p_qr: await qrEntrada() }); await llamar(r, 'puerta_confirmar', { p_entrada: e.entrada_id }); router.navigate('/'); }
 async function espejo() {
+  router.navigate('/espejo'); await new Promise((si) => setTimeout(si, 900));
   const t = await equipo('totem'), s = await llamar(t, 'espejo_iniciar', { p_qr: await qrEntrada() }), ruta = `${s.carpeta}/foto.jpg`;
   await guardarFoto(ruta, await foto(LOOKS.yo)); await llamar(t, 'espejo_publicar', { p_sesion: s.sesion, p_ruta: ruta, p_visibilidad: 'todos', p_acepto: true });
 }
@@ -53,7 +54,7 @@ async function ahora(): Promise<Paso> {
   if (r.entrada !== 'usada') return { t: 'Estás en la fila', d: 'En el local, recepción escanea este código y revisa tu cédula.', b: 'Que me escaneen', f: entrarAlLocal };
   if (r.listo) return { t: 'Tu pedido está listo', d: 'En la barra leen tu código y te lo entregan.', b: 'Retirar pedido', f: () => { router.navigate('/pedidos'); return retirar(r.listo); } };
   if (r.curso) return { t: 'La barra prepara tu pedido', d: 'Toma unos segundos en la demo. Te avisa cuando está listo.' };
-  if (!r.espejo) return { t: 'Ya estás adentro', d: 'A la entrada hay un espejo que toma tu foto de la noche y suma likes.', b: 'Tomarme la foto', f: espejo };
+  if (!r.espejo) return { t: 'Ya estás adentro', d: 'El espejo mágico te saca la foto de esta noche. Con ella se activa el match y, si quieres, la compartes.', b: 'Tomarme la foto', f: espejo };
   if (!r.m) return { t: 'Haz un match', d: 'Dale like a Cami, Fran o Isi: ya les gustaste.', b: 'Abrir Explorar', f: () => router.navigate('/explorar') };
   if (!r.retiro) return { t: 'Pide algo en la barra', d: 'O abre un match e invítale algo.', b: 'Abrir la barra', f: () => router.navigate('/barra') };
   return { t: 'Recorriste lo principal', d: 'Sigue por tu cuenta: escribe a tus matches, invita algo o edita tu perfil.' };

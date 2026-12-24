@@ -32,7 +32,7 @@ export default function Puerta({ local }: Ctx) {
           <div className="cedula"><span>Compara con la cédula</span><b>{f(e.nacimiento)}</b><span>{calza ? `Es mayor de 18: nació el ${f(e.nacido_hasta)} o antes` : 'No cumple 18 años'}</span></div>
           {e.suspendido && <p className="aviso mal">Perfil suspendido por una denuncia. Puede entrar, pero no aparece en la app. Avisa a administración.</p>}
           {!rechazo ? <>
-            <button className="b si grande" disabled={a.ocupado || !calza} onClick={() => a.correr(async () => { const r = await rpc('puerta_confirmar', { p_entrada: e.entrada_id }); cerrar(); return `${r.nombre} entró con ${r.likes} likes. Van ${r.ingresados} personas.${r.mesa ? ` Mesa ${r.mesa.nombre}, ${r.mesa.sector}.` : ''}`; })}>Cédula revisada, es mayor de 18</button>
+            <button className="b si grande" disabled={a.ocupado || !calza} onClick={() => a.correr(async () => { const r = await rpc('puerta_confirmar', { p_entrada: e.entrada_id }); cerrar(); return `${r.nombre} entró con ${r.likes} likes. Van ${r.ingresados} personas.${r.mesa ? ` Mesa ${r.mesa.nombre}, ${r.mesa.sector}.` : ''} Ofrécele el espejo mágico.`; })}>Cédula revisada, es mayor de 18</button>
             <div className="fila"><button className="b crece" onClick={cerrar}>Volver a escanear</button><button className="b rojo crece" onClick={() => setRechazo(true)}>Rechazar</button></div>
           </> : <>
             <p style={{ fontWeight: 600 }}>¿Por qué no entra?</p>
