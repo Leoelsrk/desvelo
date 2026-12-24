@@ -23,7 +23,7 @@ await q(`insert into noches_base (local_id, nombre, fecha, asistentes, ventas_ba
 
 // Códigos de ejemplo, uno de cada tipo.
 await q(`update locales set instagram = 'clubdemo', pista_sin_grabar = true where id = $1`, [local]);
-await q(`update noches set descripcion = 'Abrimos la temporada con tres DJ y barra completa. Entrada con cédula, mayores de 18.' where id = $1`, [noche]);
+await q(`update noches set descripcion = 'Trap y reggaetón en la pista central, electrónica en la terraza y pachanga para cerrar. Entrada con cédula, mayores de 18.' where id = $1`, [noche]);
 await q(`update noches set descripcion = 'Banda en vivo desde la medianoche y pista de cumbia toda la noche.' where local_id = $1 and nombre = 'Noche de cumbia'`, [local]);
 await q(`insert into codigos (local_id, noche_id, codigo, nombre, tipo, aplica, descuento_pct, cupo) values
   ($1,$2,'CUMPLEFRAN','Cumpleaños de Fran','cortesia','entrada',0,15), ($1,null,'AMIGOS20','Amigos del local','descuento','entrada',20,200),
@@ -64,11 +64,11 @@ await q(`insert into promociones (local_id, tipo, titulo, descripcion, marca, de
 // Personas adentro. Cami y Fran ya le dieron like a quien ingrese con el teléfono 9 0000 0001.
 const anio = new Date().getFullYear(); const P = {};
 for (const [tel, nombre, edad, g, busco, disp, invitar, vengo, intereses, musica, frase] of [
-  ['56900000002', 'Cami', 24, 'Mujer', 'Bailar y pasarlo bien', 'Bailando', ['Bailar', 'Algo sin alcohol'], 'Con una amistad', ['Viajes', 'Moda'], ['Cumbia', 'Reggaetón'], 'Si suena cumbia, me encuentras en la pista.'],
-  ['56900000003', 'Diego', 27, 'Hombre', 'Amistad', 'En la barra', ['Conversar', 'Un trago'], 'En grupo', ['Fútbol', 'Videojuegos'], ['Rock', 'Corridos'], 'Vengo con amigos del trabajo, pero me sumo a cualquier conversa.'],
-  ['56900000004', 'Fran', 25, 'Mujer', 'Conocer a alguien', 'Disponible', ['Bailar', 'Conversar', 'Un trago'], 'Solo/a', ['Música en vivo', 'Viajes'], ['Electrónica', 'House'], 'Pregúntame por el mejor tema para cerrar la noche.'],
-  ['56900000005', 'Javi', 29, 'Hombre', 'Amistad', 'Con mis amigos', ['Su grupo'], 'En grupo', ['Comida', 'Naturaleza'], ['Pop', 'Reggaetón antiguo'], 'Somos cuatro y buscamos sumar gente a la mesa.'],
-  ['56900000006', 'Vale', 26, 'Otro', 'Ver qué pasa', 'No disponible por ahora', ['Hoy no, gracias'], 'Con una amistad', ['Arte'], ['Techno', 'Urbano chileno'], 'Vine por el set de las dos.']]) {
+  ['56900000002', 'Cami', 24, 'Mujer', 'Bailar y pasarlo bien', 'Bailando', ['Bailar', 'Algo sin alcohol'], 'Con una amistad', ['Viajes', 'Moda'], ['Pachanga', 'Cumbia', 'Reggaetón'], 'Si suena cumbia, me encuentras en la pista.'],
+  ['56900000003', 'Diego', 27, 'Hombre', 'Amistad', 'En la barra', ['Conversar', 'Un trago'], 'En grupo', ['Fútbol', 'Videojuegos'], ['Corridos', 'Trap'], 'Vengo con amigos del trabajo, pero me sumo a cualquier conversa.'],
+  ['56900000004', 'Fran', 25, 'Mujer', 'Conocer a alguien', 'Disponible', ['Bailar', 'Conversar', 'Un trago'], 'Solo/a', ['Música en vivo', 'Viajes'], ['Electrónica', 'Reggaetón'], 'Pregúntame por el mejor tema para cerrar la noche.'],
+  ['56900000005', 'Javi', 29, 'Hombre', 'Amistad', 'Con mis amigos', ['Su grupo'], 'En grupo', ['Comida', 'Naturaleza'], ['Pachanga', 'Pop'], 'Somos cuatro y buscamos sumar gente a la mesa.'],
+  ['56900000006', 'Vale', 26, 'Otro', 'Ver qué pasa', 'No disponible por ahora', ['Hoy no, gracias'], 'Con una amistad', ['Arte'], ['Trap', 'Techno'], 'Vine por el set de las dos.']]) {
   const id = P[nombre] = await crear({ phone: tel, phone_confirm: true });
   await q(`insert into perfiles (user_id, nombre, nacimiento, busco, disponibilidad, invitar, vengo, intereses, musica, frase, genero, mostrar) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'Todos')`,
     [id, nombre, `${anio - edad}-01-15`, busco, disp, invitar, vengo, intereses, musica, frase, g]);

@@ -22,9 +22,9 @@ export async function arrancar() {
   await root(`update noches set abre = $1::timestamptz + interval '7 days', cierra = $2::timestamptz + interval '7 days' where id <> $3`, [ABRE, CIERRA, noche]);
   const anio = new Date().getFullYear();
   for (const [tel, nombre, edad, g, busco, disp, invitar, vengo, intereses, musica, frase, trabajo] of [
-    ['56900000007', 'Anto', 23, 'Mujer', 'Bailar y pasarlo bien', 'Bailando', ['Bailar', 'Conversar'], 'En grupo', ['Moda', 'Viajes'], ['Reggaetón antiguo', 'Salsa y bachata'], 'Enséñame un paso y te enseño dos.', 'Diseño'],
-    ['56900000008', 'Isi', 26, 'Mujer', 'Conocer a alguien', 'Disponible', ['Un trago', 'Algo sin alcohol', 'Conversar'], 'Con una amistad', ['Música en vivo', 'Comida'], ['Urbano chileno', 'Pop'], 'Primera vez aquí. ¿Qué me recomiendas?', 'Enfermería'],
-    ['56900000009', 'Nico', 28, 'Hombre', 'Conocer a alguien', 'En la barra', ['Bailar', 'Un trago'], 'Solo/a', ['Fútbol', 'Viajes'], ['House', 'Electrónica'], 'Busco pareja para el próximo tema.', 'Ingeniería']] as any[]) {
+    ['56900000007', 'Anto', 23, 'Mujer', 'Bailar y pasarlo bien', 'Bailando', ['Bailar', 'Conversar'], 'En grupo', ['Moda', 'Viajes'], ['Pachanga', 'Reggaetón'], 'Enséñame un paso y te enseño dos.', 'Diseño'],
+    ['56900000008', 'Isi', 26, 'Mujer', 'Conocer a alguien', 'Disponible', ['Un trago', 'Algo sin alcohol', 'Conversar'], 'Con una amistad', ['Música en vivo', 'Comida'], ['Trap', 'Electrónica'], 'Primera vez aquí. ¿Qué me recomiendas?', 'Enfermería'],
+    ['56900000009', 'Nico', 28, 'Hombre', 'Conocer a alguien', 'En la barra', ['Bailar', 'Un trago'], 'Solo/a', ['Fútbol', 'Viajes'], ['Electrónica', 'Corridos'], 'Busco pareja para el próximo tema.', 'Ingeniería']] as any[]) {
     const { id } = await uno(`insert into auth.users (phone, phone_confirmed_at) values ($1, now()) returning id`, [tel]);
     await root(`insert into perfiles (user_id, nombre, nacimiento, busco, disponibilidad, invitar, vengo, intereses, musica, frase, trabajo, genero, mostrar) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'Todos')`, [id, nombre, `${anio - edad}-01-15`, busco, disp, invitar, vengo, intereses, musica, frase, trabajo, g]);
     await root(`insert into entradas (noche_id, user_id, estado, ingreso_en) values ($1,$2,'usada', now() - random() * interval '100 minutes')`, [noche, id]);

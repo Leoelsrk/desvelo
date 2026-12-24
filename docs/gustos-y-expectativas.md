@@ -9,6 +9,7 @@ Se leyeron los resúmenes del buscador, no los artículos completos: esta sesió
 - El reggaetón antiguo tiene su propio festival, Perreolandia, con nuevas fechas. No se encontraron cifras de asistencia. [Los 40](https://los40.cl/2026/05/19/desde-dalmata-a-tony-dize-confirman-nueva-edicion-de-iconico-festival-de-reggaeton-old-school-en-chile-2026/)
 - En electrónica crece el techno duro entre los más jóvenes. [Pulso Mag](https://www.pulsomag.com/2026/04/10/el-hard-techno-esta-dividiendo-la-escena-electronica-en-chile/)
 - En entradas a conciertos lideran rock y metal (38,9 %), sobre pop (14 %) y K-pop (13,8 %). Mide conciertos, no discotecas. [El Mostrador](https://www.elmostrador.cl/cultura/2026/11/27/rock-y-metal-vendieron-mas-entradas-que-el-pop-y-el-k-pop-juntos-en-chile/)
+- Lo que más suena hoy, según quien dirige el proyecto: trap, reggaetón, electrónica, pachanga y corridos. Es su experiencia, no una medición, y por eso van primero en la app.
 - Cumbia y guaracha: no se encontraron mediciones recientes en Chile.
 
 ## Qué espera la gente

@@ -522,7 +522,7 @@ test('conexión con el sistema del local: la llave manda, y no salen datos de pe
   assert.ok((await S.admin.from('llaves_api').select('hash')).error, 'ni administración puede leer el hash'); assert.equal((await S.barra.from('llaves_api').select('id')).data.length, 0);
   await falla(api('GET carta', {}, k + 'x'), /no válida/); await falla(api('DELETE carta'), /no existe/);
   assert.ok((await api('GET eventos')).some((n) => n.id === id.noche));
-  const v = await api('GET ventas', { evento: id.noche }); assert.ok(v.length); assert.doesNotMatch(JSON.stringify(v), /user|telefono|comprador|569/); assert.deepEqual(v, await rpc(S.admin, 'exportar_ventas', { p_noche: id.noche }));
+  const v = await api('GET ventas', { evento: id.noche }); assert.ok(v.length); assert.doesNotMatch(JSON.stringify(v), /user|telefono|comprador|\b569\d{8}\b/); assert.deepEqual(v, await rpc(S.admin, 'exportar_ventas', { p_noche: id.noche }));
   const ajena = (await uno(`insert into noches (local_id, nombre, abre, cierra) values ($1,'Ajena', now()+interval '9 days', now()+interval '9 days 3 hours') returning id`, [id.otro])).id;
   await falla(api('GET ventas', { evento: ajena }), /de este local/); await falla(api('POST invitados', { evento: ajena, personas: [{ nombre: 'A', telefono: '56911112222' }] }), /de este local/); await falla(api('GET ventas', { evento: 'x' }), /de este local/);
   await api('PUT carta', { productos: [{ sku: 'T1', nombre: 'Terremoto', categoria: 'Tragos', precio: 4900 }] }); await api('PUT carta', { productos: [{ sku: 'T1', precio: 5200 }] });

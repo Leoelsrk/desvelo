@@ -30,7 +30,7 @@ const yo = () => sesiones.movil.uid;
 
 async function ejemplo() {
   const { id } = await uno(`insert into auth.users (phone, phone_confirmed_at) values ('569' || (10000000 + floor(random() * 80000000))::int, now()) returning id`);
-  await root(`insert into perfiles (user_id, nombre, nacimiento, busco, disponibilidad, invitar, vengo, intereses, musica, frase, trabajo, ciudad, instagram) values ($1,'Benja','1998-04-12','Conocer a alguien','Disponible',array['Bailar','Un trago','Conversar'],'En grupo',array['Viajes','Música en vivo','Fútbol'],array['Cumbia','Electrónica','Reggaetón antiguo'],'Bailo mal, pero con ganas.','Arquitectura','Concepción','benja.demo')`, [id]);
+  await root(`insert into perfiles (user_id, nombre, nacimiento, busco, disponibilidad, invitar, vengo, intereses, musica, frase, trabajo, ciudad, instagram) values ($1,'Benja','1998-04-12','Conocer a alguien','Disponible',array['Bailar','Un trago','Conversar'],'En grupo',array['Viajes','Música en vivo','Fútbol'],array['Electrónica','Pachanga','Trap'],'Bailo mal, pero con ganas.','Arquitectura','Concepción','benja.demo')`, [id]);
   await root(`with g as (insert into likes (noche_id, de, a) select n.id, p.user_id, $1 from noches n, perfiles p where n.nombre = 'Viernes de lanzamiento' and p.nombre in ('Cami','Fran','Isi') returning noche_id, de) insert into likes_movimientos (noche_id, user_id, tipo, cantidad) select noche_id, de, 'gasto', -1 from g`, [id]);
   sesiones.movil.entrar(id); router.replace('/');
 }
