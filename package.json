@@ -33,6 +33,7 @@
     "recorrido": "node pruebas/recorrido.mjs",
     "accesos": "node --env-file=apps/portal/.env.local pruebas/accesos.mjs",
     "demo:construir": "node demo/construir.mjs",
-    "demo:video": "node demo/video.mjs"
+    "demo:video": "node demo/video.mjs",
+    "demo:video-corto": "node demo/video.mjs corto"
   }
 }

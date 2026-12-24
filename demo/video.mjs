@@ -1,4 +1,4 @@
-// Graba las demos ya construidas como video con títulos: node demo/video.mjs [app|local]. Deja demo/dist/video/*.mp4. Necesita Playwright y ffmpeg.
+// Graba las demos ya construidas como video con títulos: node demo/video.mjs [app|local|corto]. Deja demo/dist/video/*.mp4. Necesita Playwright y ffmpeg.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -21,14 +21,22 @@ body.app #v-texto h2{font-size:52px}body.app #v-texto p{font-size:23px}body.app 
 .texto{opacity:0;pointer-events:none}body.app .demo{justify-content:end;padding-right:230px}
 body.local .lector{padding-left:372px;background:none}body.local .lector div{box-shadow:0 20px 70px rgba(0,0,0,.7)}body.local .lector{z-index:40}
 #mando{position:absolute;opacity:0;top:0}.mesa{padding-left:372px}#marco[data-equipo=computador]{--escala:.735!important}#marco[data-equipo=tablet]{--escala:.86!important}#marco[data-equipo=telefono]{--escala:.93!important}`;
+// Vertical 9:16. Texto y teléfono quedan dentro de lo que Instagram y WhatsApp no tapan con sus botones.
+const CORTO = `
+body.app #v-texto,body.local #v-texto{left:36px;right:36px;width:auto;top:84px;height:132px;align-content:end;gap:7px;text-align:center;justify-items:center}#v-texto .quien{display:none}body.app #v-texto h2,body.local #v-texto h2{font-size:41px}body.app #v-texto p,body.local #v-texto p{font-size:19px;line-height:1.3}
+#v-tapa{padding:0 44px;gap:18px}#v-tapa h1{font-size:62px}#v-tapa p{font-size:25px}#v-tapa small{font-size:15px}
+body{background:#241A3A!important;overflow:hidden}.demo{display:block!important;padding:0!important}.texto{position:absolute;top:0}
+#telefono{position:fixed;left:65px;top:236px;width:410px!important;height:664px!important;margin:0!important;border:10px solid #08060E!important;border-radius:46px!important;box-shadow:0 0 0 2px #4B3B70,0 30px 70px rgba(8,4,18,.55)!important}
+.mesa{padding:0;display:block}#marco{--ancho:390px!important;--alto:644px!important;--escala:1!important;position:fixed;left:75px;top:246px}#marco #local{border-radius:36px!important;box-shadow:0 0 0 10px #0B0714,0 0 0 12px #4B3B70!important}body.local .lector{padding:236px 0 0}`;
 const LUNA = '<svg viewBox="0 0 24 24" fill="none" stroke="#C4B5FD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><path d="M17 2.5v4M15 4.5h4"/></svg>';
 
-async function grabar(cual, guion) {
+async function grabar(cual, guion, corto) {
+  const [an, al, esc] = corto ? [540, 960, 2] : [ANCHO, ALTO, 1.3333333], archivo = corto ? `corto-${cual}` : { app: 'desvelo-clientes', local: 'desvelo-administracion' }[cual];
   // La escala va en el navegador: la grabación ignora la que se emula por página y saldría borrosa.
-  const b = await chromium.launch({ args: ['--force-device-scale-factor=1.3333333', `--window-size=${ANCHO},${ALTO}`] }), c = await b.newContext({ viewport: null, locale: 'es-CL', timezoneId: 'America/Santiago' }), p = await c.newPage(), err = []; p.setDefaultTimeout(12000); p.on('pageerror', (e) => err.push(String(e)));
-  await p.goto(`${url}/${cual}/`); await p.locator('body[data-listo]').waitFor({ timeout: 40000 }); await p.addStyleTag({ content: CSS });
+  const b = await chromium.launch({ args: [`--force-device-scale-factor=${esc}`, `--window-size=${an},${al}`] }), c = await b.newContext({ viewport: null, locale: 'es-CL', timezoneId: 'America/Santiago' }), p = await c.newPage(), err = []; p.setDefaultTimeout(12000); p.on('pageerror', (e) => err.push(String(e)));
+  await p.goto(`${url}/${cual}/`); await p.locator('body[data-listo]').waitFor({ timeout: 40000 }); await p.addStyleTag({ content: CSS + (corto ? CORTO : '') });
   await p.evaluate(([cual, luna]) => { document.body.classList.add(cual); document.body.insertAdjacentHTML('beforeend', `<div id="v-texto"></div><div id="v-dedo"></div><div id="v-tapa"></div>`); window.LUNA = luna; dispatchEvent(new Event('resize')); }, [cual, LUNA]);
-  const dir = join(sale, `cuadros-${cual}`); rmSync(dir, { recursive: true, force: true }); mkdirSync(dir); const cuadros = []; let corte = 0, pausa = 0, quien = '';
+  const dir = join(sale, `cuadros-${archivo}`); rmSync(dir, { recursive: true, force: true }); mkdirSync(dir); const cuadros = []; let corte = 0, pausa = 0, quien = '';
   const espera = (ms) => p.waitForTimeout(ms), dev = p.locator(cual === 'app' ? '#telefono' : '#local'), z = {
     p, dev, espera, guia: p.locator('.guia'), mando: p.locator('#mando'),
     b: (name, exact) => dev.getByRole('button', { name, exact }),
@@ -45,7 +53,7 @@ async function grabar(cual, guion) {
     escribe: async (l, t, ms = 55) => { await z.toca(l, 100); await l.fill(''); await l.pressSequentially(t, { delay: ms }); await espera(250); },
     baja: async (px, ms = 900) => { const k = await dev.boundingBox(); await z.sinDedo(); await p.mouse.move(k.x + k.width - 16, k.y + k.height / 2); const n = Math.round(ms / 16); for (let i = 0; i < n; i++) { await p.mouse.wheel(0, px / n); await espera(12); } await espera(350); },
     // Lo que pasa entre pausa y sigue no queda en el video.
-    pausa: () => { pausa = Date.now() / 1000; }, sigue: () => { corte += Date.now() / 1000 - pausa; pausa = 0; },
+    pausa: () => { pausa = Date.now() / 1000; if (corto) p.evaluate(() => { document.getElementById('v-texto').style.opacity = document.getElementById('v-dedo').style.opacity = 0; }).catch(() => {}); }, sigue: () => { corte += Date.now() / 1000 - pausa; pausa = 0; },
   };
   const cdp = await c.newCDPSession(p); let n = 0;
   cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => { cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {}); if (pausa) return; const f = `${String(n++).padStart(6, '0')}.jpg`; writeFileSync(join(dir, f), Buffer.from(data, 'base64')); cuadros.push([f, metadata.timestamp - corte]); });
@@ -53,7 +61,7 @@ async function grabar(cual, guion) {
   try { await guion(z); } catch (e) { console.log(`✗ ${cual}: ${e.message.split('\n').slice(0, 5).join(' | ')}`); await p.screenshot({ path: join(sale, `error-${cual}.png`) }); process.exitCode = 1; }
   const fin = Date.now() / 1000 - corte; await cdp.send('Page.stopScreencast'); await b.close(); if (err.length) { console.log(`✗ ${cual}:`, err.slice(0, 3)); process.exitCode = 1; }
   const lista = cuadros.map(([f, t], i) => `file '${f}'\nduration ${Math.max(.001, (cuadros[i + 1]?.[1] ?? fin) - t).toFixed(4)}`).join('\n') + `\nfile '${cuadros.at(-1)[0]}'\n`; writeFileSync(join(dir, 'lista.txt'), lista);
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-i', join(dir, 'lista.txt'), '-vf', 'fps=30,scale=1920:1080:flags=lanczos:in_range=pc:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', join(sale, `${cual}.mp4`)]);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-i', join(dir, 'lista.txt'), '-vf', `fps=30,scale=${corto ? '1080:1920' : '1920:1080'}:flags=lanczos:in_range=pc:out_range=tv,format=yuv420p`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', join(sale, `${archivo}.mp4`)]);
   console.log(`✓ ${cual}: ${(fin - cuadros[0][1]).toFixed(0)} s, ${cuadros.length} cuadros`); if (!process.env.CUADROS) rmSync(dir, { recursive: true });
 }
 
@@ -94,6 +102,29 @@ const local = async (z) => {
   await z.calla(); await ira('resumen'); await ver('Teléfono'); await di('La jefatura, desde donde esté', 'El mismo resumen en el teléfono, sin perder nada.', 1300); await baja(500, 1400); await espera(700); await ver('Computador');
   await ira('noches'); await espera(300); await toca(b('Cerrar noche')); await di('Cierra la noche', 'Los perfiles se apagan y las fotos del espejo se borran.', 900); await toca(b('Confirmar cierre')); await L.getByText('Cerrado').first().waitFor(); await z.sinDedo(); await espera(2200); await z.tapa('Desvelo', 'Clientes que se conocen. Un local que sabe lo que pasa.', INVENTADO, 4200);
 };
-const cual = process.argv[2]; await Promise.all([['app', app], ['local', local]].filter(([k]) => !cual || cual === k).map((x) => grabar(...x)));
-if (!cual && !process.exitCode) { writeFileSync(join(sale, 'u.txt'), "file 'app.mp4'\nfile 'local.mp4'\n"); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-i', join(sale, 'u.txt'), '-c', 'copy', '-movflags', '+faststart', join(sale, 'desvelo.mp4')]); rmSync(join(sale, 'u.txt')); }
+const appCorto = async (z) => {
+  const { p, dev: T, b, guia, di, toca, espera, pausa, sigue } = z, tab = (n) => T.getByRole('tab', { name: n }).click(), guiar = (n) => guia.getByRole('button', { name: n }).evaluate((x) => x.click());
+  await z.tapa('Desvelo', 'La noche, desde tu teléfono.', '', 1900); pausa(); await guiar('Usar perfil de ejemplo'); await b(/Comprar entrada/).first().click(); await T.getByTestId('qr').waitFor(); await z.arriba(); await z.abre(); sigue(); await di('Entra con tu código', 'Compras y llegas directo a la puerta.', 2000);
+  pausa(); await guiar('Que me escaneen'); await T.getByText(/Estás adentro/).waitFor(); await guiar('Tomarme la foto'); await T.getByText('Tu foto de hoy').waitFor(); await tab('Explorar'); const like = b('Dar like'); await like.waitFor(); while (!(await T.getByText(/^(Cami|Fran|Isi), \d\d$/).first().isVisible())) { await b('Pasar', true).click(); await espera(700); } await espera(4500); sigue();
+  await di('Mira quién está', 'Solo gente que ya entró, con edad verificada.', 1500); await toca(like, 100); await T.getByText('¡Es un match!').waitFor(); await z.sinDedo(); await di('¡Es un match!', 'Y un tema para romper el hielo.', 1700);
+  pausa(); await b('Enviar mensaje').click(); await T.getByRole('textbox').fill('¡Hola! ¿Bailas cumbia?'); sigue(); await di('Conversen y júntense', 'El chat se abre solo si hay match.', 200); await toca(b('Enviar', true), 200); await z.sinDedo(); await T.getByText(/Estoy cerca de la pista/).first().waitFor(); await espera(1100);
+  pausa(); await b('Volver').click(); await b('Volver').click(); await tab('Barra'); await b('Agregar Mocktail maracuyá').click(); await espera(5000); sigue(); await di('Pide sin hacer fila', 'Pagas en la app y te avisa cuando está listo.', 200); await toca(b('Agregar Papas fritas'), 300); await toca(b(/^Pagar/), 500); pausa(); await T.getByTestId('qr-retiro').waitFor({ timeout: 25000 }); await z.sinDedo(); sigue(); await di('Retira con tu QR', 'Lo muestras en la barra y listo.', 1700);
+  pausa(); await guiar('Retirar pedido'); await T.getByText(/Retirado, sumaste/).waitFor(); await tab('Noche'); await b('Reservar mesa').last().click(); await b(/^VIP 2, VIP, libre/).click(); await espera(5200); await z.arriba(); sigue(); await di('Reserva tu mesa', 'Eliges, abonas e invitas a tu grupo.', 700); await toca(b(/^Pagar abono/), 100); await T.getByText('Reserva confirmada').waitFor(); await z.sinDedo(); await espera(1500);
+  await z.tapa('¿Y el local?', 'Maneja toda la noche desde aquí.', '', 1700);
+};
+const localCorto = async (z) => {
+  const { p, dev: L, b, mando, di, toca, baja, espera, pausa, sigue } = z, ira = async (h) => { await z.sinDedo(); await p.evaluate((x) => { location.hash = x; }, h); await espera(1000); }, ver = async (x) => { await z.sinDedo(); await mando.getByRole('button', { name: x }).evaluate((e) => e.click()); await espera(500); };
+  const huella = async () => { await b('Entrar con huella o rostro').click(); await p.getByText(/pediría tu huella/).waitFor(); await p.getByText(/pediría tu huella/).waitFor({ state: 'detached' }); await espera(700); };
+  pausa(); await huella(); await L.getByText('personas adentro').waitFor(); await z.abre(); sigue(); await di('La noche en vivo', 'Cuánta gente hay y cuánto se vende.', 800); await baja(430, 1100); await espera(700);
+  pausa(); await ver('Puerta'); await huella(); sigue(); await di('Puerta', 'Escanea la entrada y revisa la edad.', 100); await toca(b(/Escanear a la siguiente/), 100); await b(/Cédula revisada/).waitFor(); await espera(900); await toca(b(/Cédula revisada/), 900);
+  pausa(); await ver('Barra'); await huella(); await L.locator('.ped').first().waitFor(); sigue(); await di('Barra', 'Pedidos ya pagados, en orden.', 300); await toca(b('Empezar a preparar').first(), 800);
+  pausa(); await ver('Administración'); await ira('mesas'); await L.locator('.mesa').first().waitFor(); await L.locator('.mesa').first().evaluate((e) => e.scrollIntoView({ block: 'center' })); await espera(300); sigue(); await di('Mesas', 'Libres, reservadas y quién ya llegó.', 700); await baja(260, 700); await espera(500);
+  pausa(); await ira('codigos'); await b('Ver QR y compartir').first().click(); await L.getByAltText(/Código QR que abre/).waitFor(); await L.getByAltText(/Código QR que abre/).evaluate((e) => e.scrollIntoView({ block: 'center' })); await espera(300); sigue(); await di('Cortesías y descuentos', 'Cada QR cuenta cuánta gente trajo.', 1900);
+  pausa(); await ira('instagram'); await espera(700); await L.locator('canvas, img').first().evaluate((e) => e.scrollIntoView({ block: 'center' })).catch(() => {}); await espera(300); sigue(); await di('Listo para Instagram', 'Arma la historia de cada evento.', 1900);
+  await z.tapa('Desvelo', 'Clientes que se conocen. Un local que sabe lo que pasa.', 'Personas, local y pagos inventados.', 3200);
+};
+const unir = (partes, final) => { const u = join(sale, 'u.txt'); writeFileSync(u, partes.map((x) => `file '${x}.mp4'`).join('\n') + '\n'); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-i', u, '-c', 'copy', '-movflags', '+faststart', join(sale, `${final}.mp4`)]); rmSync(u); };
+const cual = process.argv[2];
+if (cual === 'corto') { await Promise.all([grabar('app', appCorto, true), grabar('local', localCorto, true)]); if (!process.exitCode) unir(['corto-app', 'corto-local'], 'desvelo-corto'); }
+else { await Promise.all([['app', app], ['local', local]].filter(([k]) => !cual || cual === k).map((x) => grabar(...x))); if (!cual && !process.exitCode) unir(['desvelo-clientes', 'desvelo-administracion'], 'desvelo-completo'); }
 s.close();
