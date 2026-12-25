@@ -25,6 +25,7 @@
     "app": "npm run start --workspace apps/movil",
     "app:web": "npm run web --workspace apps/movil",
     "portal": "npm run dev --workspace apps/portal",
+    "pruebas:rapidas": "node pruebas/rapidas.mjs",
     "pruebas": "node --env-file=.env --test pruebas/*.test.mjs",
     "app:exportar": "npm run exportar --workspace apps/movil",
     "app:servir": "node scripts/servir-web.mjs",

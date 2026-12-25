@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { localesAdmin, origen, root } from '@/lib/servidor';
 
 // Cuentas del equipo. Necesita la clave secreta, por eso vive en el servidor.
-const ROLES = ['admin', 'recepcion', 'barra', 'seguridad', 'oficina', 'totem'];
+const ROLES = ['admin', 'recepcion', 'barra', 'caja', 'seguridad', 'oficina', 'totem'];
 const mal = (error: string, status = 400) => Response.json({ error }, { status });
 const azar = () => randomBytes(24).toString('base64url');
 type Raiz = ReturnType<typeof root>;

@@ -51,13 +51,21 @@ async function llenar(noche: string) {
   for (const p of cam) { const ruta = `galeria/pendiente/${p.nombre}.jpg`; await guardarFoto(ruta, await foto(LOOKS[p.nombre], 2)); await root(`insert into fotos (user_id, tipo, ruta) values ($1, 'galeria', $2)`, [p.user_id, ruta]); }
   for (let i = 0; i < 6; i++) await pedido();
   await root(`update pedidos set pagado_en = now() - (12 - (codigo - (select min(codigo) from pedidos where estado = 'pagado'))) * interval '25 seconds' where estado = 'pagado'`);
+  // Lo que se vendió en el local: ventanilla, otra ticketera, pedidos por pagar en la caja y uno sin app que retira en la barra.
+  await root(`update pagos set proveedor = (array['webpay','webpay','google_pay','google_pay','apple_pay','onepay'])[1 + floor(random() * 6)::int] where proveedor = 'simulado'`);
+  const cajera = await equipo('caja'); await root(`update equipo set nombre = 'Paula Vera' where user_id = $1`, [cajera]);
+  for (const [k, m, entran] of [[2, 'efectivo', true], [4, 'tarjeta', true], [3, 'efectivo', false], [1, 'tarjeta', true], [2, 'transferencia', false]] as const) await llamar(cajera, 'ventanilla_vender', { p_local: local, p_noche: noche, p_cantidad: k, p_precio: 8000, p_medio: m, p_clave: crypto.randomUUID(), p_entran: entran });
+  await root(`with v as (insert into ventas_entrada (local_id, noche_id, origen, tipo, cantidad, precio) values ($1, $2, 'externo', 'General', 12, 8000) returning id) insert into boletos (venta_id, noche_id, codigo, externo) select v.id, $2, 'EXT' || (1000000 + i), 'TK-' || (48210 + i) from v, generate_series(1, 12) i`, [local, noche]);
+  for (let i = 0; i < 3; i++) await pedido(true);
+  const agua = await uno(`select id from productos where nombre = 'Mojito'`); await llamar(cajera, 'venta_manual', { p_local: local, p_items: JSON.stringify([{ producto_id: agua.id, cantidad: 2 }]), p_medio: 'efectivo', p_clave: crypto.randomUUID(), p_a_barra: true });
   const barra = await equipo('barra'), cola = await root(`select id from pedidos where estado = 'pagado' order by codigo`); for (const i of [0, 0, 1, 1, 2]) await llamar(barra, 'barra_avanzar', { p_pedido: cola[i].id });
 }
-async function pedido() {
+async function pedido(enCaja = false) {
   const e = await uno(`select user_id from entradas where estado = 'usada' and not alcohol_bloqueado order by random() limit 1`), pd = await root(`select id from productos where activo and not pausado order by random() limit 1 + (random() < 0.4)::int`);
   const r = await llamar(e.user_id, 'crear_pedido', { p_items: JSON.stringify(pd.map((x) => ({ producto_id: x.id, cantidad: Math.random() < 0.35 ? 2 : 1 }))) }), { id } = await uno(`select id from pagos where pedido_id = $1`, [r.pedido_id ?? r.pedido ?? r.id]);
-  await llamar(e.user_id, 'pagar_simulado', { p_pago: id });
+  if (enCaja) await llamar(e.user_id, 'pagar_en_caja', { p_pago: id }); else await llamar(e.user_id, 'pagar_simulado', { p_pago: id, p_medio: medio() });
 }
+const medio = () => { const r = Math.random(); return r < 0.34 ? 'webpay' : r < 0.6 ? 'google_pay' : r < 0.82 ? 'apple_pay' : 'onepay'; };
 
 let puesto = 'admin', vuelta = 0;
 /** Cada pocos segundos pasa algo, con las mismas funciones que usarían la puerta, la barra y cada teléfono. Nadie toca el puesto que se está mirando. */
@@ -67,8 +75,10 @@ async function vida(noche: string) {
   const enBarra = puesto === 'barra' || location.hash === '#barra', enPuerta = puesto === 'recepcion' || location.hash === '#puerta';
   const n = await uno(`select count(*) filter (where estado = 'pagado')::int as nuevos, count(*) filter (where estado in ('pagado','preparando','listo'))::int as todos from pedidos where noche_id = $1`, [noche]);
   if (n.nuevos < 4 && n.todos < 9 && vuelta % 2) await pedido();
-  if (!enBarra) { const b = await equipo('barra'), p = await uno(`select id, estado, retira from pedidos where estado in ('pagado','preparando','listo') and coalesce(listo_en, pagado_en) < now() - interval '20 seconds' order by pagado_en limit 1`);
-    if (p?.estado === 'listo') await llamar(b, 'barra_entregar', { p_qr: await llamar(p.retira, 'qr_retiro', { p_pedido: p.id }) }); else if (p) await llamar(b, 'barra_avanzar', { p_pedido: p.id }); }
+  const enCaja = puesto === 'caja' || ['#cobrar', '#ventanilla'].includes(location.hash), deben = await root(`select id from pedidos where noche_id = $1 and en_caja and estado = 'pendiente_pago' order by creado`, [noche]);
+  if (deben.length < 3 && vuelta % 4 === 1) await pedido(true); if (!enCaja && deben.length > 2 && vuelta % 5 === 0) await llamar(await equipo('caja'), 'cobrar_pedido', { p_pedido: deben[0].id, p_medio: vuelta % 2 ? 'efectivo' : 'tarjeta' });
+  if (!enBarra) { const b = await equipo('barra'), p = await uno(`select id, estado, retira, canal from pedidos where estado in ('pagado','preparando','listo') and coalesce(listo_en, pagado_en) < now() - interval '20 seconds' order by pagado_en limit 1`);
+    if (p?.estado === 'listo' && !p.retira) await llamar(b, 'barra_entregar_vale', { p_pedido: p.id }); else if (p?.estado === 'listo') await llamar(b, 'barra_entregar', { p_qr: await llamar(p.retira, 'qr_retiro', { p_pedido: p.id }) }); else if (p) await llamar(b, 'barra_avanzar', { p_pedido: p.id }); }
   if (!enPuerta && vuelta % 2 === 0) { const r = await equipo('recepcion'); if (vuelta % 6 === 0) await llamar(r, 'puerta_sin_app', { p_local: (await uno('select local_id from noches where id = $1', [noche])).local_id });
     else { const e = await uno(`select id, user_id from entradas where noche_id = $1 and estado = 'vigente' order by creado limit 1`, [noche]); if (e) { await llamar(r, 'puerta_escanear', { p_qr: (await llamar(e.user_id, 'qr_entrada', { p_entrada: e.id })).qr }); await llamar(r, 'puerta_confirmar', { p_entrada: e.id }); } } }
   if ((await uno(`select count(*)::int as n from entradas where noche_id = $1 and estado = 'vigente'`, [noche])).n < 14) await nueva(12, 'vigente', noche);
@@ -79,19 +89,20 @@ const PUESTOS: [string, string, string, Equipo[]][] = [
   ['admin', 'Administración', 'Jefatura ve toda la noche y configura el local.', ['computador', 'tablet', 'telefono']],
   ['recepcion', 'Puerta', 'Recepción escanea entradas y revisa la cédula.', ['tablet', 'telefono']],
   ['seguridad', 'Seguridad', 'Cada guardia recibe los avisos de ayuda en su teléfono, con sonido, y avisa que va.', ['telefono', 'tablet']],
+  ['caja', 'Caja', 'Vende entradas en ventanilla y cobra los pedidos que se pagan en el local.', ['tablet', 'computador', 'telefono']],
   ['barra', 'Barra', 'Recibe pedidos pagados y los entrega con el código.', ['tablet']],
   ['oficina', 'Redes', 'Una persona con permisos a medida: eventos, cortesías e Instagram.', ['computador', 'telefono']],
 ];
 const MEDIDAS: Record<Equipo, [number, number]> = { computador: [1360, 850], tablet: [1112, 800], telefono: [390, 800] }, NOMBRE = { computador: 'Computador', tablet: 'Tablet', telefono: 'Teléfono' };
 
-const CORREOS: Record<string, string> = { admin: 'admin', recepcion: 'recepcion', barra: 'barra', seguridad: 'seguridad', oficina: 'redes' };
+const CORREOS: Record<string, string> = { admin: 'admin', recepcion: 'recepcion', barra: 'barra', caja: 'caja', seguridad: 'seguridad', oficina: 'redes' };
 let mostrar: (p: string) => void = () => {};
 /** Cada puesto pide su propio ingreso la primera vez que se abre. */
 function Pantalla({ ids }: { ids: Record<string, string> }) {
   const [p, setP] = useState('admin'); mostrar = setP; const x = PUESTOS.find((y) => y[0] === p)!;
   useEffect(() => { sesiones.portal.entrar(abiertos.has(p) ? ids[p] : null); }, [p, ids]);
   useEffect(() => alCambiar(() => { if (sesiones.portal.uid === ids[p]) abiertos.add(p); else if (!sesiones.portal.uid) abiertos.delete(p); }), [p, ids]);
-  return <Portal key={p} puesto={p === 'recepcion' || p === 'barra' || p === 'seguridad' ? p : undefined} ejemplo={EJEMPLOS[p] ??= { titulo: x[1], correo: `${CORREOS[p]}@clubdemo.test`, clave: 'desvelo-demo-2026' }} />;
+  return <Portal key={p} puesto={p === 'recepcion' || p === 'barra' || p === 'caja' || p === 'seguridad' ? p : undefined} ejemplo={EJEMPLOS[p] ??= { titulo: x[1], correo: `${CORREOS[p]}@clubdemo.test`, clave: 'desvelo-demo-2026' }} />;
 }
 const abiertos = new Set<string>(), EJEMPLOS: Record<string, { titulo: string; correo: string; clave: string }> = {};
 

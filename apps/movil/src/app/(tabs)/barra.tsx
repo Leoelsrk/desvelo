@@ -3,9 +3,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useAccion, useDesvelo } from '@/lib/datos';
-import { ES_DEMO, pagar } from '@/lib/pago';
+import { Medio, pagar } from '@/lib/pago';
 import { rpc } from '@/lib/sb';
 import { Boton, BotonIcono, c, Caja, Cambio, Corazon, Fila, Hueco, Pantalla, Publica, T } from '@/ui';
+import { Pago } from '@/ui/pago';
 import { Producto as Dibujo } from '@/ui/dibujos';
 
 export type Producto = { id: string; nombre: string; descripcion: string; categoria: string; con_alcohol: boolean; precio: number; precio_lista: number; disponible: boolean };
@@ -24,19 +25,19 @@ export default function Barra() {
   const elegidos = (carta?.productos ?? []).filter((p) => carro[p.id] > 0);
   const total = elegidos.reduce((s, p) => s + carro[p.id] * p.precio, 0);
   const poner = (p: Producto, d: number) => setCarro((k) => (inv ? (d > 0 ? { [p.id]: 1 } : {}) : { ...k, [p.id]: Math.min(10, Math.max(0, (k[p.id] ?? 0) + d)) }));
-  const comprar = () => correr(async () => {
-    try { await pagar(await rpc('crear_pedido', { p_items: elegidos.map((p) => ({ producto_id: p.id, cantidad: carro[p.id] })), p_match: inv?.id ?? null })); }
+  const comprar = (medio: Medio) => correr(async () => {
+    try { await pagar(await rpc('crear_pedido', { p_items: elegidos.map((p) => ({ producto_id: p.id, cantidad: carro[p.id] })), p_match: inv?.id ?? null }), medio); }
     catch (e) { cargar().catch(() => {}); throw e; }
     setCarro({}); await recargar(); router.setParams({ match: undefined }); router.navigate('/pedidos');
   });
 
-  const unidades = elegidos.reduce((x, p) => x + carro[p.id], 0), enCurso = pedidos.filter((p) => ['invitacion', 'pagado', 'preparando', 'listo'].includes(p.estado)).length;
+  const enCurso = pedidos.filter((p) => ['pendiente_pago', 'invitacion', 'pagado', 'preparando', 'listo'].includes(p.estado)).length;
   const lateral = { marginHorizontal: -18 }, cats = ['Todo', 'Sin alcohol', ...CATEGORIAS.filter((x) => x !== 'Sin alcohol')].filter((x) => x === 'Todo' || carta?.productos.some((p) => p.categoria === x));
   const suaves = carta?.productos.filter((p) => p.categoria === 'Sin alcohol' && p.disponible) ?? [];
 
   if (n === undefined) return <Pantalla titulo="Barra">{null}</Pantalla>;
   if (!n) return <Pantalla titulo="Barra"><View style={{ paddingTop: 60, gap: 14 }}><T t="gigante">La barra se abre con tu entrada</T><T color={c.suave}>Primero elige una noche.</T><Boton onPress={() => router.navigate('/')}>Ver las noches</Boton></View></Pantalla>;
-  return <Pantalla titulo={inv ? `Invitar a ${inv.persona.nombre}` : 'Barra'} pie={elegidos.length > 0 && n.adentro ? <View style={{ padding: 12, gap: 6 }}><Boton tono="coral" style={{ minHeight: 60, borderRadius: 30, justifyContent: 'center' }} disabled={ocupado} onPress={comprar}>{`${inv ? `Invitar a ${inv.persona.nombre}` : `Pagar ${unidades} ${unidades === 1 ? 'producto' : 'productos'}`} · ${clp(total)}`}</Boton>{ES_DEMO && <T t="chico" color={c.suave} style={{ textAlign: 'center' }}>Demostración: no se cobra dinero.</T>}</View> : undefined}>
+  return <Pantalla titulo={inv ? `Invitar a ${inv.persona.nombre}` : 'Barra'} pie={elegidos.length > 0 && n.adentro ? <View style={{ padding: 12, paddingBottom: 6 }}><Pago local={local} total={total} texto={inv ? 'Invitar por' : 'Pagar'} conCaja ocupado={ocupado} onPagar={comprar} /></View> : undefined}>
     {inv ? <Caja style={{ backgroundColor: c.lilaFondo }}><T color={c.lila2}>Elige un producto. {inv.persona.nombre} lo acepta, puede cambiarlo por otro del mismo valor o menos, y lo retira con su código.</T><Boton tono="linea" onPress={() => router.setParams({ match: undefined })}>Cancelar invitación</Boton></Caja>
       : <Cambio ops={[{ k: 'barra', t: 'Carta' }, { k: 'pedidos', t: 'Mis pedidos', n: enCurso }]} sel="barra" onSel={(k) => { if (k === 'pedidos') router.navigate('/pedidos'); }} />}
     {!n.adentro && <T color={c.suave}>Puedes mirar la carta. Los pedidos se activan cuando recepción confirma tu entrada.</T>}

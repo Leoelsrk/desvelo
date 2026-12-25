@@ -7,12 +7,13 @@ import { beneficio, Codigo } from '@/lib/codigos';
 import { ahoraNo, useDijoNo } from '@/lib/espejo';
 import { elegirLocal, guardarCodigo, useCodigo, useLocal } from '@/lib/local';
 import { cargarMesas, useMesas } from '@/lib/mesas';
-import { ES_DEMO, pagar } from '@/lib/pago';
+import { Medio, pagar } from '@/lib/pago';
 import { rpc } from '@/lib/sb';
 import { Boton, c, Caja, Campo, Corazon, Fila, Foto, Hueco, Icono, NombreIcono, Pantalla, Portada, SinGrabar, Sombra, T } from '@/ui';
+import { Pago } from '@/ui/pago';
 import { QrEntrada } from '@/ui/qr';
 
-type Disp = { id: string; nombre: string; local: string; local_codigo: string; direccion: string | null; abre: string; cierra: string; precio: number; precio_lista: number; en_lista: boolean; cortesia: boolean; descuento_pct: number; imagen: string | null; descripcion: string; sin_grabar?: boolean };
+type Disp = { id: string; local_id: string; nombre: string; local: string; local_codigo: string; direccion: string | null; abre: string; cierra: string; precio: number; precio_lista: number; en_lista: boolean; cortesia: boolean; descuento_pct: number; imagen: string | null; descripcion: string; sin_grabar?: boolean };
 
 /** El boleto: talón con la noche arriba, corte perforado y código abajo. */
 function Boleto({ n }: { n: Noche }) {
@@ -37,7 +38,7 @@ const Pregunta = ({ n }: { n: Noche }) => <View style={{ borderRadius: 26, paddi
 
 export default function Entrada() {
   const { noche: n, recargar, avisar } = useDesvelo(); const { ocupado, correr } = useAccion();
-  const [disp, setDisp] = useState<Disp[] | null>(null);
+  const [disp, setDisp] = useState<Disp[] | null>(null), [compra, setCompra] = useState('');
   const local = useLocal();
   const visibles = local ? disp?.filter((d) => d.local_codigo === local.codigo) : disp;
   const otras = (disp?.length ?? 0) - (visibles?.length ?? 0);
@@ -49,13 +50,13 @@ export default function Entrada() {
   // Un código que llegó por enlace se canjea solo, una vez, cuando ya hay cuenta.
   const pendiente = useCodigo(), canjeando = useRef(''); const [escribe, setEscribe] = useState<string | null>(null);
   const canjear = useCallback(async (t: string) => {
-    const k = await rpc<Codigo>('canjear_codigo', { p_codigo: t }), b = beneficio(k); elegirLocal({ codigo: k.local.codigo, nombre: k.local.nombre }); await cargar(); if (b) avisar({ texto: `${b}.` });
-  }, [cargar, avisar]);
+    const k = await rpc<Codigo>('canjear_codigo', { p_codigo: t }), b = beneficio(k); elegirLocal({ codigo: k.local.codigo, nombre: k.local.nombre }); await cargar(); if (k.tipo === 'boleto') await recargar(); if (b) avisar({ texto: `${b}.` });
+  }, [cargar, avisar, recargar]);
   useEffect(() => {
     if (!pendiente || canjeando.current === pendiente) return; canjeando.current = pendiente;
     canjear(pendiente).then(() => guardarCodigo(null)).catch((e: Error) => { avisar({ texto: e.message, mal: true }); if (!/conexión/i.test(e.message)) guardarCodigo(null); }).finally(() => { canjeando.current = ''; });
   }, [pendiente, canjear, avisar]);
-  const obtener = (d: Disp) => correr(async () => { await pagar(await rpc('obtener_entrada', { p_noche: d.id })); await recargar(); });
+  const obtener = (d: Disp, medio: Medio = 'webpay') => correr(async () => { await pagar(await rpc('obtener_entrada', { p_noche: d.id }), medio); await recargar(); });
 
   const gastados = n ? n.reglas.ingreso + n.extra_ganados + (n.espejo_likes_dados ? n.reglas.espejo : 0) : 0, lleno = gastados ? Math.min(1, n!.likes / gastados) : 0;
   return <Pantalla>
@@ -85,8 +86,8 @@ export default function Entrada() {
         {d.en_lista && <T fuerte color={c.menta}>Estás en la lista: tu entrada es liberada.</T>}
         {d.cortesia && <T fuerte color={c.menta}>Tienes una entrada de cortesía.</T>}
         {d.descuento_pct > 0 && d.precio_lista > 0 && <T fuerte color={c.menta}>Con tu código pagas {d.descuento_pct}% menos. Antes <T fuerte color={c.suave} style={{ textDecorationLine: 'line-through' }}>{clp(d.precio_lista)}</T></T>}
-        <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => obtener(d)}>{d.precio ? `Comprar entrada · ${clp(d.precio)}` : 'Obtener mi entrada'}</Boton>{!!d.precio && ES_DEMO && <T t="chico" color={c.suave} style={{ textAlign: 'center' }}>Demostración: no se cobra dinero.</T>}{quedan(d.id) && reservarMesa(d.id)}</View></View>)}</>}
-    {disp !== null && (escribe === null ? <Boton tono="texto" onPress={() => setEscribe('')}>Tengo un código</Boton> : <Caja style={{ gap: 12 }}><Campo etiqueta="Código de cortesía o descuento" value={escribe} onChangeText={setEscribe} autoCapitalize="characters" autoCorrect={false} maxLength={20} autoFocus />
+        {!d.precio ? <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => obtener(d)}>Obtener mi entrada</Boton> : compra === d.id ? <Pago local={d.local_id} total={d.precio} ocupado={ocupado} onPagar={(m) => obtener(d, m)} /> : <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => setCompra(d.id)}>{`Comprar entrada, ${clp(d.precio)}`}</Boton>}{quedan(d.id) && reservarMesa(d.id)}</View></View>)}</>}
+    {disp !== null && (escribe === null ? <Boton tono="texto" onPress={() => setEscribe('')}>Tengo un código o una entrada de papel</Boton> : <Caja style={{ gap: 12 }}><Campo etiqueta="Código de tu entrada, cortesía o descuento" value={escribe} onChangeText={setEscribe} autoCapitalize="characters" autoCorrect={false} maxLength={20} autoFocus />
       <Boton disabled={ocupado || escribe.trim().length < 4} onPress={() => correr(async () => { await canjear(escribe); setEscribe(null); })}>Usar código</Boton></Caja>)}
     {!!otras && <Boton tono="texto" onPress={() => elegirLocal(null)}>{`Ver noches de otros locales (${otras})`}</Boton>}
     {visibles?.length === 0 && n === null && <Caja><T fuerte>Todavía no hay noches publicadas</T><T color={c.suave}>Cuando el local abra la próxima, aparece aquí.</T></Caja>}

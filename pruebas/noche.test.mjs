@@ -353,7 +353,7 @@ test('resultados y caja: cuadran con los pagos y solo los ve administración', a
   await falla(rpc(S.barra, 'guardar_otra_caja', { p_noche: id.noche, p_monto: 1 }), /rol/);
   await rpc(S.admin, 'guardar_otra_caja', { p_noche: id.noche, p_monto: 50000 });
   const { noches: [n] } = await rpc(S.admin, 'resultados', { p_local: id.local });
-  assert.equal(n.con_app, 5); assert.equal(n.ingresados, 6); assert.ok(n.con_match >= 2 && n.con_match <= 5); assert.equal(n.barra_manual, 1500);
+  assert.equal(n.con_app, 5); assert.equal(n.ingresados, 8); assert.ok(n.con_match >= 2 && n.con_match <= 5); assert.equal(n.barra_manual, 1500);
   assert.equal(n.barra_total, n.barra_app + 1500 + 50000);
   const c = await rpc(S.admin, 'caja_noche', { p_noche: id.noche }), suma = (k) => c.medios.reduce((s, m) => s + m[k], 0);
   const real = await uno(`select coalesce(sum(g.monto) filter (where g.estado='pagado'),0)::int neto, sum(g.monto)::int cobrado from pagos g where g.local_id=$1 and g.estado<>'pendiente'`, [id.local]);
@@ -559,12 +559,76 @@ test('conexión con el sistema del local: la llave manda, y no salen datos de pe
   await q(`delete from productos where local_id = $1 and sku = 'T1'`, [id.local]);
 });
 
+test('ventanilla: el boleto entra una vez, pasa a la app sin pagar y no cuenta doble', async () => {
+  await Promise.all(['caja', 'gina', 'hugo'].map((p) => sesion(p))); await q(`insert into equipo (local_id,user_id,nombre,rol) values ($1,$2,'Caja','caja')`, [id.local, id.caja]);
+  for (const p of ['gina', 'hugo']) await rpc(S[p], 'guardar_perfil', { p: { nombre: p, nacimiento: '1999-05-05' } });
+  const van = async () => (await rpc(S.recepcion, 'puerta_estado', { p_local: id.local })).ingresados, base = await van();
+  const venta = { p_local: id.local, p_noche: id.noche, p_cantidad: 2, p_precio: 9000, p_medio: 'tarjeta', p_clave: randomUUID() };
+  await falla(rpc(S.barra, 'ventanilla_vender', venta), /rol/); await falla(rpc(S.ajeno, 'ventanilla_vender', venta), /rol/); await falla(rpc(S.caja, 'ventanilla_vender', { ...venta, p_medio: 'cheque' }), /cómo pagó/);
+  const v = await rpc(S.caja, 'ventanilla_vender', venta), [uno_, dos] = v.codigos; assert.equal(v.total, 18000); assert.deepEqual((await rpc(S.caja, 'ventanilla_vender', venta)).codigos, v.codigos, 'repetir el envío no vende de nuevo'); assert.equal(await van(), base);
+  assert.ok((await S.caja.from('boletos').select('*')).error, 'los códigos no se leen directo'); await falla(rpc(S.caja, 'puerta_boleto', { p_local: id.local, p_codigo: uno_ }), /rol/);
+  const b = await rpc(S.recepcion, 'puerta_boleto', { p_local: id.local, p_codigo: uno_ }); assert.equal(await rpc(S.recepcion, 'puerta_boleto_entra', { p_boleto: b.boleto_id }), base + 1);
+  await falla(rpc(S.recepcion, 'puerta_boleto', { p_local: id.local, p_codigo: uno_ }), /ya se usó/); await falla(rpc(S.recepcion, 'puerta_boleto_entra', { p_boleto: b.boleto_id }), /ya se usó/);
+  // Del papel al teléfono: una sola persona por boleto.
+  const pasar = async (p, codigo) => { await rpc(S[p], 'canjear_codigo', { p_codigo: codigo.toLowerCase() }); const n = await rpc(S[p], 'mi_noche'); return rpc(S.recepcion, 'puerta_escanear', { p_qr: (await rpc(S[p], 'qr_entrada', { p_entrada: n.entrada_id })).qr }); };
+  const g = await pasar('gina', dos); assert.equal(g.ya_entro, null); await falla(rpc(S.hugo, 'canjear_codigo', { p_codigo: dos }), /Otra persona/);
+  assert.equal((await rpc(S.recepcion, 'puerta_confirmar', { p_entrada: g.entrada_id })).ingresados, base + 2); await falla(rpc(S.recepcion, 'puerta_boleto', { p_local: id.local, p_codigo: dos }), /ya se usó/);
+  const h = await pasar('hugo', uno_); assert.ok(h.ya_entro, 'la puerta ve que ese boleto ya entró'); assert.equal((await rpc(S.recepcion, 'puerta_confirmar', { p_entrada: h.entrada_id })).ingresados, base + 2, 'activar la app no suma otra persona');
+  await falla(rpc(S.caja, 'ventanilla_anular', { p_venta: v.venta_id }), /ya entró/);
+  const t = await rpc(S.caja, 'ventanilla_vender', { ...venta, p_cantidad: 3, p_medio: 'efectivo', p_clave: randomUUID(), p_entran: true }); assert.equal(await van(), base + 5);
+  await rpc(S.caja, 'ventanilla_anular', { p_venta: t.venta_id }); assert.equal(await van(), base + 2); await falla(rpc(S.caja, 'ventanilla_anular', { p_venta: t.venta_id }), /ya está anulada/);
+  assert.equal((await uno(`select estado from pagos where venta_entrada_id = $1`, [t.venta_id])).estado, 'reembolsado');
+});
+
+test('caja: el pedido de la app se paga en el local, y lo vendido sin app llega a la barra', async () => {
+  await falla(rpc(S.gina, 'pagar_simulado', { p_pago: randomUUID(), p_medio: 'oro' }), /cómo pagar/);
+  const pide = async () => { const r = await rpc(S.gina, 'crear_pedido', { p_items: [{ producto_id: id.agua, cantidad: 2 }] }); return { ...r, codigo: await rpc(S.gina, 'pagar_en_caja', { p_pago: r.pago_id }) }; };
+  const p = await pide(), mios = async () => rpc(S.gina, 'mis_pedidos'); assert.equal((await mios())[0].estado, 'pendiente_pago'); assert.equal((await mios())[0].en_caja, true);
+  assert.ok(!(await rpc(S.barra, 'barra_cola', { p_local: id.local })).pedidos.some((x) => x.id === p.pedido_id), 'sin pagar no llega a la barra');
+  const [c] = (await rpc(S.caja, 'pedidos_por_cobrar', { p_local: id.local })).pedidos; assert.equal(c.codigo, p.codigo); assert.equal(c.cliente, 'gina');
+  await falla(rpc(S.recepcion, 'cobrar_pedido', { p_pedido: p.pedido_id, p_medio: 'efectivo' }), /rol/); await falla(rpc(S.hugo, 'cancelar_en_caja', { p_pedido: p.pedido_id }), /no se puede/);
+  assert.equal((await rpc(S.caja, 'cobrar_pedido', { p_pedido: p.pedido_id, p_medio: 'efectivo' })).total, 3000); await falla(rpc(S.caja, 'cobrar_pedido', { p_pedido: p.pedido_id, p_medio: 'efectivo' }), /ya no está por cobrar/);
+  assert.ok((await rpc(S.barra, 'barra_cola', { p_local: id.local })).pedidos.some((x) => x.id === p.pedido_id)); const g = await uno(`select proveedor, cobrado_por from pagos where id = $1`, [p.pago_id]); assert.equal(g.proveedor, 'efectivo'); assert.equal(g.cobrado_por, id.caja);
+  const x = await pide(); await rpc(S.gina, 'cancelar_en_caja', { p_pedido: x.pedido_id }); assert.equal((await mios())[0].estado, 'anulado');
+  await pide(); await pide(); await pide(); await falla(pide(), /3 pedidos/); await q(`update pedidos set estado = 'anulado' where estado = 'pendiente_pago' and comprador = $1`, [id.gina]);
+  await S.admin.from('locales').update({ medios_pago: ['webpay'] }).eq('id', id.local); await falla(pide(), /no recibe el pago en la caja/); assert.ok((await S.admin.from('locales').update({ medios_pago: [] }).eq('id', id.local)).error);
+  await S.admin.from('locales').update({ medios_pago: ['webpay', 'caja'] }).eq('id', id.local); assert.deepEqual(await rpc(S.gina, 'medios_de_pago', { p_local: id.local }), ['webpay', 'caja']);
+  // Sin app: paga en la caja, recibe un número y retira en la barra.
+  const stock = async () => Number((await uno('select stock from insumos where id=$1', [id.pisco])).stock), antes = await stock();
+  const v = await rpc(S.caja, 'venta_manual', { p_local: id.local, p_items: [{ producto_id: id.sour, cantidad: 1 }], p_medio: 'tarjeta', p_clave: randomUUID(), p_a_barra: true });
+  assert.equal((await rpc(S.barra, 'barra_cola', { p_local: id.local })).pedidos.find((y) => y.id === v.pedido_id).vale, true); assert.equal(await stock(), antes);
+  await falla(rpc(S.barra, 'barra_entregar_vale', { p_pedido: v.pedido_id }), /no está listo/); await alistar(v.pedido_id); await falla(rpc(S.caja, 'barra_entregar_vale', { p_pedido: v.pedido_id }), /rol/);
+  assert.equal(await rpc(S.barra, 'barra_entregar_vale', { p_pedido: v.pedido_id }), v.codigo); assert.equal(await stock(), antes - 90);
+  await falla(rpc(S.barra, 'barra_entregar_vale', { p_pedido: p.pedido_id }), /rol/, 'un pedido de la app se entrega solo con su código');
+});
+
+test('conexión: entradas, cobros y ventas del sistema del local quedan registradas una vez', async () => {
+  const k = await rpc(S.admin, 'crear_llave', { p_local: id.local, p_nombre: 'Ticketera', p_permisos: ['leer', 'invitados', 'cobros'] }), solo = await rpc(S.admin, 'crear_llave', { p_local: id.local, p_nombre: 'Solo lee', p_permisos: ['leer'] });
+  const api = (accion, datos = {}, l = k) => rpc(root, 'api_local', { p_hash: createHash('sha256').update(l).digest('hex'), p_accion: accion, p_datos: { evento: id.noche, ...datos } });
+  const entradas = [{ codigo: 'TK-1', precio: 7000, medio: 'efectivo' }, { codigo: 'TK-2', precio: 7000, tipo: 'VIP' }]; for (const a of ['POST ventas', 'POST pagos', 'GET pedidos', 'POST entradas']) await falla(api(a, {}, solo), /permiso/);
+  const r = await api('POST entradas', { entradas }); assert.equal(r.agregadas, 2); assert.deepEqual(await api('POST entradas', { entradas }), { ...r, agregadas: 0 });
+  await falla(rpc(S.gina, 'canjear_codigo', { p_codigo: 'TK-1' }), /no existe/, 'el código impreso por otro sistema se puede adivinar: no sirve en la app');
+  const b = await rpc(S.recepcion, 'puerta_boleto', { p_local: id.local, p_codigo: 'TK-1' }); assert.equal(b.origen, 'externo'); await rpc(S.recepcion, 'puerta_boleto_entra', { p_boleto: b.boleto_id });
+  await falla(api('POST entradas', { entradas: [{ codigo: 'TK-1', estado: 'anulada' }] }), /ya se usó/); assert.equal((await api('POST entradas', { entradas: [{ codigo: 'TK-2', estado: 'anulada' }] })).anuladas, 1); await falla(rpc(S.recepcion, 'puerta_boleto', { p_local: id.local, p_codigo: 'TK-2' }), /anulada/);
+  assert.deepEqual((await api('GET entradas')).filter((x) => x.codigo).map((x) => [x.codigo, x.estado]).sort(), [['TK-1', 'usada'], ['TK-2', 'anulada']]);
+  const o = await rpc(S.gina, 'crear_pedido', { p_items: [{ producto_id: id.agua, cantidad: 1 }] }), codigo = await rpc(S.gina, 'pagar_en_caja', { p_pago: o.pago_id }), lista = await api('GET pedidos');
+  assert.equal(lista[0].pedido, codigo); assert.doesNotMatch(JSON.stringify(lista), /gina|cliente/); assert.equal((await api('POST pagos', { pagos: [{ pedido: codigo, medio: 'tarjeta', boleta: 'B-9' }] })).cobrados, 1); assert.equal((await api('POST pagos', { pagos: [{ pedido: codigo }] })).cobrados, 0);
+  assert.equal((await uno(`select estado from pedidos where id = $1`, [o.pedido_id])).estado, 'pagado');
+  const ventas = [{ referencia: 'V-1', medio: 'efectivo', productos: [{ nombre: 'Piscola', cantidad: 2, precio: 4500 }] }]; assert.equal((await api('POST ventas', { ventas })).registradas, 1); assert.equal((await api('POST ventas', { ventas })).registradas, 0);
+  await falla(api('POST ventas', { ventas: [{ referencia: 'V-2', productos: [{ sku: 'NO', cantidad: 1, precio: 1 }] }] }), /no está en la carta/);
+  const caja = await rpc(S.admin, 'caja_noche', { p_noche: id.noche }), real = await uno(`select sum(g.monto)::int t from pagos g left join entradas e on e.id = g.entrada_id left join ventas_entrada ve on ve.id = g.venta_entrada_id left join reservas rv on rv.id = g.reserva_id left join pedidos p on p.id = g.pedido_id where $1 in (e.noche_id, ve.noche_id, rv.noche_id, p.noche_id) and g.estado <> 'pendiente' and g.monto > 0`, [id.noche]);
+  assert.equal(caja.movimientos.reduce((s, m) => s + m.monto, 0), real.t); assert.deepEqual([...new Set(caja.movimientos.map((m) => m.canal))].sort(), ['app', 'caja', 'manual', 'otro_sistema', 'ventanilla']);
+  const n = await rpc(S.admin, 'resumen_noche', { p_noche: id.noche }); assert.equal(n.ventas_entradas + n.ventas_barra + n.ventas_mesas, caja.medios.reduce((s, m) => s + m.neto, 0)); assert.ok(n.papel.ventanilla === 2 && n.papel.externas === 1);
+  const tb = await rpc(S.admin, 'tablero', { p_local: id.local }); assert.equal(tb.tramos.reduce((s, x) => s + (x.ingresos ?? 0), 0), tb.ingresados);
+});
+
 test('cierre: se apaga todo, se reembolsa lo pendiente y las fotos quedan por borrar', async () => {
   const ruta = (await uno(`select ruta from fotos where user_id=$1 and tipo='espejo' and retirada_en is null`, [id.ana])).ruta;
   await falla(rpc(S.barra, 'cerrar_noche', { p_noche: id.noche }), /rol/);
+  const debe = (await q(`select 1 from pagos g join pedidos p on p.id=g.pedido_id where p.noche_id=$1 and p.estado in ('invitacion','pagado','preparando','listo') and g.estado='pagado'`, [id.noche])).length; assert.ok(debe > 0);
   await rpc(S.admin, 'cerrar_noche', { p_noche: id.noche });
   await falla(rpc(S.ana, 'explorar'), /modo noche/);
-  assert.equal((await q(`select 1 from pagos g join pedidos p on p.id=g.pedido_id where p.noche_id=$1 and p.estado='anulado' and g.estado='por_reembolsar'`, [id.noche])).length, 1);
+  assert.equal((await q(`select 1 from pagos g join pedidos p on p.id=g.pedido_id where p.noche_id=$1 and p.estado='anulado' and g.estado='por_reembolsar'`, [id.noche])).length, debe);
   assert.equal((await rpc(S.caro, 'mis_matches')).length, 1, 'el chat sigue hasta el mediodía');
   assert.ok((await S.beto.storage.from('fotos').createSignedUrl(ruta, 60)).error);
   const por = async () => (await rpc(root, 'tarea_fotos_por_borrar')).some((f) => f.ruta === ruta);

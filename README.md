@@ -67,7 +67,9 @@ Para medir si funciona, el portal cuenta a quienes entran sin la app (Puerta), a
 
 ## Accesos del equipo
 
-Cada puesto tiene su dirección: `/` administración, `/puerta`, `/barra` y `/seguridad`. Los permisos se revisan en la base, no solo en el menú. En **Equipo y permisos**, administración inscribe a cada persona, elige rol y permisos, y le muestra un código de un solo uso. La persona crea su propia clave y activa su huella o rostro (passkey) desde su teléfono; el local nunca recibe la huella. El portal se cierra solo tras unos minutos sin uso.
+La forma en que se paga, en la app y en el local, está en [docs/PAGOS.md](docs/PAGOS.md).
+
+Cada puesto tiene su dirección: `/` administración, `/puerta`, `/caja`, `/barra` y `/seguridad`. Los permisos se revisan en la base, no solo en el menú. En **Equipo y permisos**, administración inscribe a cada persona, elige rol y permisos, y le muestra un código de un solo uso. La persona crea su propia clave y activa su huella o rostro (passkey) desde su teléfono; el local nunca recibe la huella. El portal se cierra solo tras unos minutos sin uso.
 
 En local la biometría funciona solo en `http://localhost:3000`, no en `127.0.0.1`.
 
@@ -98,6 +100,7 @@ Para dejarlo en internet, sigue [docs/PUBLICAR.md](docs/PUBLICAR.md). La direcci
 ## Comprobar
 
 ```bash
+npm run pruebas:rapidas # las mismas reglas en segundos, sin Docker
 npm run pruebas        # reglas de negocio y permisos contra la base local
 ```
 

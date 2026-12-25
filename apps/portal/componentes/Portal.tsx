@@ -20,6 +20,7 @@ import Inventario from '@/secciones/Inventario';
 import Likes from '@/secciones/Likes';
 import Local from '@/secciones/Local';
 import Moderacion from '@/secciones/Moderacion';
+import Cobrar from '@/secciones/Cobrar';
 import Codigos from '@/secciones/Codigos';
 import Instagram from '@/secciones/Instagram';
 import MiAcceso from '@/secciones/MiAcceso';
@@ -32,13 +33,15 @@ import Resultados from '@/secciones/Resultados';
 import Resumen from '@/secciones/Resumen';
 import Seguridad from '@/secciones/Seguridad';
 import VentaManual from '@/secciones/VentaManual';
+import Ventanilla from '@/secciones/Ventanilla';
 
 const VISTAS: Record<string, React.ComponentType<Ctx>> = {
-  resumen: Resumen, puerta: Puerta, barra: Barra, venta: VentaManual, disponible: Disponibilidad, seguridad: Seguridad, moderacion: Moderacion, caja: Caja, resultados: Resultados, reembolsos: Reembolsos,
+  resumen: Resumen, puerta: Puerta, barra: Barra, cobrar: Cobrar, ventanilla: Ventanilla, venta: VentaManual, disponible: Disponibilidad, seguridad: Seguridad, moderacion: Moderacion, caja: Caja, resultados: Resultados, reembolsos: Reembolsos,
   mesas: Mesas, noches: Noches, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
 };
-const DE_PUESTO = ['puerta', 'barra', 'venta', 'disponible', 'seguridad', 'inventario', 'mi-acceso'];
-const CORTOS: Record<string, string> = { codigos: 'Cortesías', mesas: 'Mesas', 'mi-acceso': 'Acceso', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Seguridad', caja: 'Caja' };
+const DE_PUESTO = ['puerta', 'barra', 'cobrar', 'ventanilla', 'venta', 'disponible', 'seguridad', 'inventario', 'mi-acceso'];
+const CORTOS: Record<string, string> = { codigos: 'Cortesías', mesas: 'Mesas', 'mi-acceso': 'Acceso', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Seguridad', caja: 'Caja', cobrar: 'Cobrar', ventanilla: 'Entradas', venta: 'Vender' };
+const EN_PUESTO: Record<string, string> = { barra: 'Pedidos', cobrar: 'Cobrar', ventanilla: 'Entradas', 'mi-acceso': 'Acceso' };
 
 function Reloj() {
   const [h, setH] = useState('');
@@ -46,8 +49,8 @@ function Reloj() {
   return <b className="reloj">{h}</b>;
 }
 
-export type Puesto = 'recepcion' | 'barra' | 'seguridad';
-const DE_PIE = ['recepcion', 'barra', 'seguridad', 'admin'];
+export type Puesto = 'recepcion' | 'barra' | 'caja' | 'seguridad';
+const DE_PIE = ['recepcion', 'barra', 'caja', 'seguridad', 'admin'];
 /** `puesto` fija la pantalla en la puerta, la barra o seguridad, para dejar cada equipo en su propia dirección. `ejemplo` lo usa solo la demo. */
 export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?: { titulo: string; correo: string; clave: string } }) {
   const [yo, setYo] = useState<string | null | undefined>(undefined);
@@ -92,7 +95,7 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   // Puestos de trabajo: una tarea, botones grandes y fondo oscuro para no encandilar en el local.
   if (mias.every((x) => DE_PUESTO.includes(x[0]))) return <div className="puesto">
     <header className="alto"><Marca corta /><div className="quien"><b>{ROLES[c.rol][0]}</b><span className="suave">{c.locales?.nombre}</span></div>
-      {mias.length > 1 && <nav aria-label="Secciones">{mias.map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{s[1]}</button>)}</nav>}
+      {mias.length > 1 && <nav aria-label="Secciones">{mias.map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{EN_PUESTO[s[0]] ?? s[1]}</button>)}</nav>}
       <div className="derecha">{elegirLocal}{deNoche && actual[0] !== 'seguridad' && <LlamarSeguridad local={c.local_id} zonas={alertas.datos?.zonas ?? []} listo={alertas.recargar} />}<Reloj /><button className="b chico" onClick={salir}>Salir</button></div></header>
     <main>{ayuda}{vista}</main></div>;
 

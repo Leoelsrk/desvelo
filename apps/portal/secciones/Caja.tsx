@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Ctx, Dato, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
-const MEDIO: Record<string, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta en barra', transferencia: 'Transferencia', simulado: 'App, pago simulado' };
+const MEDIO: Record<string, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', apple_pay: 'Apple Pay', google_pay: 'Google Pay', webpay: 'Webpay', onepay: 'Onepay', otro_sistema: 'Otro sistema del local', simulado: 'App, pago simulado' };
+const CANAL: Record<string, string> = { manual: 'Venta manual', caja: 'App, pagado en caja', ventanilla: 'Ventanilla', otro_sistema: 'Otro sistema del local' };
 const ESTADO: Record<string, string> = { pagado: 'Cobrado', por_reembolsar: 'Por reembolsar', reembolsado: 'Reembolsado' };
 // Excel en español separa con punto y coma. El apóstrofo evita que un texto que parte con = se lea como fórmula.
 const celda = (v: unknown) => { const t = String(v ?? ''); return `"${(typeof v !== 'number' && /^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
@@ -20,7 +21,7 @@ export default function Caja({ local }: Ctx) {
   const suma = (k: string) => c.medios.reduce((s: number, m: Fila) => s + m[k], 0), hora = (x: string) => new Date(x).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago' });
   const bajar = () => {
     const csv = planilla([['Fecha y hora', 'Concepto', 'Origen', 'Pedido', 'Detalle', 'Medio de pago', 'Monto', 'Estado', 'Referencia', 'Folio boleta'],
-      ...c.movimientos.map((m: Fila) => [hora(m.creado), m.concepto, m.canal === 'manual' ? 'Venta manual' : 'App', m.codigo ? `#${m.codigo}` : '', m.detalle, MEDIO[m.medio] ?? m.medio, m.monto, ESTADO[m.estado], m.referencia, m.boleta_folio])]);
+      ...c.movimientos.map((m: Fila) => [hora(m.creado), m.concepto, CANAL[m.canal] ?? 'App', m.codigo ? `#${m.codigo}` : '', m.detalle, MEDIO[m.medio] ?? m.medio, m.monto, ESTADO[m.estado], m.referencia, m.boleta_folio])]);
     const u = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), l = document.createElement('a');
     l.href = u; l.download = `caja-${c.abre.slice(0, 10)}.csv`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
   };

@@ -4,12 +4,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, Share, View } from 'react-native';
 import { useAccion, useDesvelo } from '@/lib/datos';
 import { cargarMesas, MiMesa, useMesas } from '@/lib/mesas';
-import { ES_DEMO, pagar } from '@/lib/pago';
+import { Medio, pagar } from '@/lib/pago';
 import { mensaje, rpc } from '@/lib/sb';
 import { Boton, BotonIcono, c, Caja, Campo, Chips, Fila, Hueco, Icono, Pantalla, Portada, Sombra, T } from '@/ui';
+import { Pago } from '@/ui/pago';
 
 type Mesa = { id: string; nombre: string; sector: string; capacidad: number; abono: number; minimo: number; entradas: number; descripcion: string; libre: boolean };
-type Datos = { noche: string; local: string; abre: string; cierra: string; imagen: string | null; devuelve_hasta: string; mesas: Mesa[] };
+type Datos = { local_id: string; noche: string; local: string; abre: string; cierra: string; imagen: string | null; devuelve_hasta: string; mesas: Mesa[] };
 const MOTIVOS = ['Salida con amistades', 'Cumpleaños', 'Celebración', 'Empresa', 'Otro'];
 const base = () => process.env.EXPO_PUBLIC_APP_URL || (Platform.OS === 'web' ? location.origin : '');
 const regla = (hasta: string) => (+new Date(hasta) > Date.now() ? `Si cancelas antes del ${fecha(hasta)} a las ${hora(hasta)}, el local te devuelve el abono. Después no se devuelve.` : 'Falta poco para el evento: si cancelas, el abono no se devuelve.');
@@ -48,14 +49,14 @@ export default function ReservarMesa() {
   if (d === undefined || !mias) return <Pantalla volver titulo="Reservar mesa"><Hueco style={{ height: 170 }} /><Hueco style={{ height: 120 }} /><Hueco style={{ height: 120 }} /></Pantalla>;
   if (!d || !d.mesas.length) return <Pantalla volver titulo="Reservar mesa"><T t="sub">Esta noche no tiene mesas para reservar</T><T color={c.suave}>Puedes ir igual con tu entrada.</T></Pantalla>;
   const m = d.mesas.find((x) => x.id === sel && x.libre), personas = m ? Math.min(k, m.capacidad) : k;
-  const reservar = () => correr(async () => {
-    try { await pagar(await rpc('reservar_mesa', { p_noche: id, p_mesa: m!.id, p_personas: personas, p_motivo: motivo, p_nota: nota.trim() })); }
+  const reservar = (medio: Medio) => correr(async () => {
+    try { await pagar(await rpc('reservar_mesa', { p_noche: id, p_mesa: m!.id, p_personas: personas, p_motivo: motivo, p_nota: nota.trim() }), medio); }
     catch (e) { await cargar(); throw e; }
     if (m!.entradas) await rpc('obtener_entrada', { p_noche: id }).catch(() => {}); // la suya queda lista; si falla, la saca desde el inicio
     await Promise.all([cargarMesas(), recargar()]);
   });
   const sectores = [...new Set(d.mesas.map((x) => x.sector))];
-  return <Pantalla volver titulo="Reservar mesa" pie={m && <View style={{ padding: 18, paddingTop: 10, gap: 8 }}><Boton tono="coral" disabled={ocupado} onPress={reservar}>{m.abono ? `Pagar abono · ${clp(m.abono)}` : 'Confirmar reserva'}</Boton><T t="chico" color={c.suave} style={{ textAlign: 'center' }}>{ES_DEMO && m.abono ? 'Demostración: no se cobra dinero.' : 'La mesa queda apartada 10 minutos mientras pagas.'}</T></View>}>
+  return <Pantalla volver titulo="Reservar mesa" pie={m && <View style={{ padding: 18, paddingTop: 10, gap: 8 }}>{m.abono ? <Pago local={d.local_id} total={m.abono} texto="Pagar abono de" ocupado={ocupado} onPagar={reservar} /> : <Boton tono="coral" disabled={ocupado} onPress={() => reservar('webpay')}>Confirmar reserva</Boton>}</View>}>
     {!m && <Cabeza d={d} titulo="Elige tu mesa" />}
     {m ? <><Caja style={{ gap: 11 }}><Fila style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><T t="titulo">{m.nombre}</T><T color={c.suave}>{m.sector}, {d.noche}</T></View><Boton tono="linea" onPress={() => setSel('')}>Cambiar</Boton></Fila>{!!m.descripcion && <T color={c.claro}>{m.descripcion}</T>}
         {m.abono > 0 && <Dato t="Abono ahora" v={clp(m.abono)} />}{m.minimo > 0 && <Dato t="Consumo mínimo" v={clp(m.minimo)} />}<Dato t="Entradas incluidas" v={m.entradas ? String(Math.min(m.entradas, personas)) : 'Ninguna'} /></Caja>

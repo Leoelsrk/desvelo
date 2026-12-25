@@ -22,7 +22,12 @@ Todas las consultas van a `https://<portal>/api/v1/…` con la cabecera `Authori
 | `GET /ventas?evento=<id>` | Llevarse ventas | Ventas de un evento, sin nombres ni teléfonos |
 | `GET /carta` | Llevarse ventas | Productos y precios |
 | `PUT /carta` | Actualizar la carta | Crea o cambia productos según su `sku` |
-| `POST /invitados` | Traer entradas | Suma a la lista a quienes ya pagaron en otro lado |
+| `POST /invitados` | Traer entradas | Suma a la lista, por teléfono, a quienes ya pagaron en otro lado |
+| `POST /entradas` | Traer entradas | Registra cada entrada vendida con su código, para que la puerta la lea |
+| `GET /entradas?evento=<id>` | Llevarse ventas | Entradas de papel del evento y si ya se usaron |
+| `GET /pedidos?evento=<id>` | Cobrar y anotar | Pedidos de la app que esperan pago en la caja |
+| `POST /pagos` | Cobrar y anotar | Marca pagado un pedido; recién ahí llega a la barra |
+| `POST /ventas` | Cobrar y anotar | Suma ventas de barra hechas en la otra caja y descuenta inventario |
 
 ```bash
 curl -X PUT https://local.tudominio.cl/api/v1/carta \
@@ -33,6 +38,32 @@ curl -X POST https://local.tudominio.cl/api/v1/invitados \
   -H "Authorization: Bearer $LLAVE" -H "Content-Type: application/json" \
   -d '{"evento":"<id>","personas":[{"nombre":"Camila Rojas","telefono":"56912345678"}]}'
 ```
+
+## Entradas y pedidos que se pagan en el local
+
+```bash
+# Una entrada vendida por la ticketera o la caja del local. Para anularla: "estado":"anulada".
+curl -X POST https://local.tudominio.cl/api/v1/entradas \
+  -H "Authorization: Bearer $LLAVE" -H "Content-Type: application/json" \
+  -d '{"evento":"<id>","entradas":[{"codigo":"TK-48211","precio":8000,"medio":"tarjeta"}]}'
+
+# El pedido #1024 se pagó en la caja del local.
+curl -X POST https://local.tudominio.cl/api/v1/pagos \
+  -H "Authorization: Bearer $LLAVE" -H "Content-Type: application/json" \
+  -d '{"evento":"<id>","pagos":[{"pedido":"1024","medio":"efectivo","boleta":"5531"}]}'
+
+# Una venta hecha completa en la otra caja.
+curl -X POST https://local.tudominio.cl/api/v1/ventas \
+  -H "Authorization: Bearer $LLAVE" -H "Content-Type: application/json" \
+  -d '{"evento":"<id>","ventas":[{"referencia":"V-900","medio":"efectivo","productos":[{"sku":"PS-01","cantidad":2,"precio":5500}]}]}'
+```
+
+- La puerta lee el código impreso por el otro sistema tal como viene (`TK-48211`). La respuesta trae además `codigo_desvelo`: impreso como enlace `https://<app>/c/<codigo_desvelo>`, sirve en la puerta y para pasar la entrada al teléfono.
+- El código del otro sistema no sirve dentro de la app, solo en la puerta.
+- Repetir un envío no duplica entradas, cobros ni ventas. Máximo 500 por envío.
+- Sin conexión también funciona: la pantalla **Caja** (`/caja`) vende entradas y cobra pedidos a mano.
+
+## Reglas
 
 - Categorías: `Tragos`, `Cervezas`, `Sin alcohol` y `Comida`. Precios en pesos, sin decimales.
 - En la carta, lo que no se envía no cambia. Las fotos y las recetas se conservan. Si un producto del envío está mal, no se guarda ninguno.

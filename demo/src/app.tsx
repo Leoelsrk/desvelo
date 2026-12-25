@@ -47,12 +47,13 @@ type Paso = { t: string; d: string; b?: string; f?: () => Promise<unknown> | voi
 async function ahora(): Promise<Paso> {
   const u = yo(); if (!u) return { t: 'Empieza por aquí', d: 'Regístrate con cualquier número de 9 cifras y el código 123456, o usa un perfil listo.', b: 'Usar perfil de ejemplo', f: ejemplo };
   const r = await uno(`select exists (select 1 from perfiles where user_id = $1) as perfil, (select max(estado) filter (where estado <> 'pendiente_pago') from entradas where user_id = $1 and noche_id in (select id from noches where abre <= now())) as entrada, (select count(*)::int from matches where $1 in (a, b)) as m,
-    exists (select 1 from fotos where user_id = $1 and tipo = 'espejo' and retirada_en is null) as espejo, (select id from pedidos where retira = $1 and estado = 'listo' order by creado limit 1) as listo,
+    exists (select 1 from fotos where user_id = $1 and tipo = 'espejo' and retirada_en is null) as espejo, (select id from pedidos where retira = $1 and estado = 'listo' order by creado limit 1) as listo, (select id from pedidos where comprador = $1 and en_caja and estado = 'pendiente_pago' order by creado limit 1) as debe,
     exists (select 1 from pedidos where retira = $1 and estado in ('pagado','preparando')) as curso, exists (select 1 from pedidos where retira = $1 and estado = 'entregado') as retiro`, [u]);
   if (!r.perfil) return { t: 'Crea tu perfil', d: 'Un nombre y una fecha de nacimiento, por ejemplo 15 03 1995.' };
-  if (!r.entrada) return { t: 'Compra tu entrada', d: 'El pago es de mentira, no pide tarjeta. Prueba “Tengo un código” con AMIGOS20.' };
+  if (!r.entrada) return { t: 'Compra tu entrada', d: 'El pago es de mentira, no pide tarjeta. Prueba “Tengo un código” con AMIGOS20, o con PAPEL2026X si compraste en la ventanilla.' };
   if (r.entrada !== 'usada') return { t: 'Estás en la fila', d: 'En el local, recepción escanea este código y revisa tu cédula.', b: 'Que me escaneen', f: entrarAlLocal };
   if (r.listo) return { t: 'Tu pedido está listo', d: 'En la barra leen tu código y te lo entregan.', b: 'Retirar pedido', f: () => { router.navigate('/pedidos'); return retirar(r.listo); } };
+  if (r.debe) return { t: 'Paga en la caja', d: 'En el local dices tu número y pagas como siempre. Recién ahí tu pedido entra a la barra.', b: 'Pagar en la caja', f: async () => llamar(await equipo('caja'), 'cobrar_pedido', { p_pedido: r.debe, p_medio: 'efectivo' }) };
   if (r.curso) return { t: 'La barra prepara tu pedido', d: 'Toma unos segundos en la demo. Te avisa cuando está listo.' };
   if (!r.espejo) return { t: 'Ya estás adentro', d: 'El espejo mágico te saca la foto de esta noche. Con ella se activa el match y, si quieres, la compartes.', b: 'Tomarme la foto', f: espejo };
   if (!r.m) return { t: 'Haz un match', d: 'Dale like a Cami, Fran o Isi: ya les gustaste.', b: 'Abrir Explorar', f: () => router.navigate('/explorar') };
@@ -88,6 +89,8 @@ function Guia() {
 arrancar().then(async () => {
   router.replace(`/l/${(await uno('select codigo from locales limit 1')).codigo}`);
   await root(`update perfiles set instagram = lower(translate(nombre, 'áéíóúñ', 'aeioun')) || '.demo'`);
+  await root(`update equipo set nombre = 'Marcos Leiva' where rol = 'seguridad'`);
+  await root(`with n as (select id, local_id from noches where nombre = 'Viernes de lanzamiento'), v as (insert into ventas_entrada (local_id, noche_id, origen, tipo, cantidad, precio) select local_id, id, 'ventanilla', 'General', 1, 8000 from n returning id, noche_id) insert into boletos (venta_id, noche_id, codigo) select id, noche_id, 'PAPEL2026X' from v`);
   createRoot($('telefono')).render(<Movil />); createRoot($('guia')).render(<Guia />); setInterval(cambio, 60000);
   document.body.dataset.listo = 'si';
 }).catch(fallo);

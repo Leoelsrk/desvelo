@@ -8,7 +8,8 @@ import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 const PERMISOS: [string, string, string][] = [
   ['leer', 'Llevarse ventas, eventos y carta', 'Para contabilidad, reportes o cuadrar con tu caja'],
   ['carta', 'Actualizar la carta', 'Tu sistema manda productos y precios, y aquí se actualizan solos'],
-  ['invitados', 'Traer entradas vendidas en otro lado', 'Quien compró en tu ticketera no vuelve a pagar'],
+  ['invitados', 'Traer entradas vendidas en otro lado', 'Por teléfono o por código: la puerta lee la entrada de tu ticketera'],
+  ['cobros', 'Cobrar y anotar ventas', 'Tu caja ve los pedidos por pagar, los marca pagados y suma lo que vendió'],
 ];
 // Excel ejecuta celdas que parten con estos signos: se neutralizan.
 const celda = (x: unknown) => { const t = String(x ?? ''); return `"${(/^[=+\-@\t]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`; };

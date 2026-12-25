@@ -48,8 +48,11 @@ export async function encender(avance: (t: string, p: number) => void) {
   avance('Preparando la base de datos', 0.8);
   const [pgliteWasmModule, initdbWasmModule] = await Promise.all([w, i].map(async (b) => WebAssembly.compile(await b.arrayBuffer())));
   pg = await PGlite.create({ pgliteWasmModule, initdbWasmModule, fsBundle });
-  avance('Abriendo el local', 0.92);
-  await pg.exec(PREPARAR); await pg.exec(sql);
+  avance('Abriendo el local', 0.92); await cargar(pg);
+}
+/** Deja una base vacía con todas las migraciones. Las pruebas rápidas la usan en Node. */
+export async function cargar(base: PGlite) {
+  pg = base; await pg.exec(PREPARAR); await pg.exec(sql);
   for (const f of await root(`select proname, provolatile = 'v' as escribe, coalesce(proargnames, '{}') as nombres, array(select format_type(t, null) from unnest(proargtypes) with ordinality x(t, n) order by n) as tipos from pg_proc where pronamespace = 'public'::regnamespace`))
     tipos.set(f.proname, { escribe: f.escribe, args: Object.fromEntries(f.tipos.map((t: string, n: number) => [f.nombres[n], t])) });
 }

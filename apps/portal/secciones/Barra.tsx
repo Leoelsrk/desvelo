@@ -48,9 +48,10 @@ export default function Barra({ local }: Ctx) {
     <div className="cola">{COLS.map(([k, t, acc]) => { const its = peds.filter((p) => p.estado === k); return (
       <section key={k} className={`col ${k}`} aria-label={t}><h3>{t}<b>{its.length}</b></h3>
         {its.map((p) => { const m = minutos(p); return <article key={p.id} className="ped">
-          <div className="fila entre"><b className="codigo">#{p.codigo}</b>{k !== 'listo' ? <span className={`eti ${m >= 6 ? 'mal' : m >= 3 ? 'ojo' : ''}`}>{hace(p.desde)}</span> : <span className="eti ok">Avisado</span>}</div>
+          <div className="fila entre"><b className="codigo">#{p.codigo}</b>{k !== 'listo' ? <span className={`eti ${m >= 6 ? 'mal' : m >= 3 ? 'ojo' : ''}`}>{hace(p.desde)}</span> : <span className="eti ok">{p.vale ? 'Llama el número' : 'Avisado'}</span>}</div>
           <ul>{p.items.map((i: Fila) => <li key={i.nombre}><b>{i.cantidad}</b>{i.nombre}</li>)}</ul>
-          <div className="fila entre"><span className="suave">{p.cliente}</span><button className="enlace" aria-label={`Rechazar el pedido ${p.codigo}`} onClick={() => setRech(p)}>Rechazar</button></div>
+          <div className="fila entre"><span className="suave">{p.vale ? 'Pagó en la caja, sin app' : p.cliente}</span><button className="enlace" aria-label={`Rechazar el pedido ${p.codigo}`} onClick={() => setRech(p)}>Rechazar</button></div>
+          {k === 'listo' && p.vale && <button className="b si grande" disabled={a.ocupado} onClick={() => a.correr(async () => { const c = await rpc('barra_entregar_vale', { p_pedido: p.id }); await recargar(); return `Pedido #${c} entregado.`; })}>Entregar a quien diga el número</button>}
           {acc && <button className={`b grande ${k === 'pagado' ? '' : 'si'}`} disabled={a.ocupado} onClick={() => a.correr(async () => { await rpc('barra_avanzar', { p_pedido: p.id }); await recargar(); })}>{acc}</button>}
         </article>; })}
         {!its.length && <p className="suave nada">{k === 'pagado' ? 'Los pedidos pagados aparecen aquí al instante.' : k === 'preparando' ? 'Nada en preparación.' : 'Nadie espera retirar.'}</p>}

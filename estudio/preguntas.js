@@ -31,7 +31,7 @@ window.ESTUDIO = {
       { id: 'cambia', t: '¿Qué le cambiarías o le falta?', texto: 1 }] },
     { id: 'cierre', t: 'Para terminar', pre: [
       { id: 'avisar', t: '¿Quieres que te avisemos cuando un local la tenga?', ops: ['Sí', 'No'] },
-      { id: 'contacto', t: 'WhatsApp o Instagram', contacto: 1, opcional: 1, lee: 'Si me dejas tu contacto, el equipo de Desvelo lo usa solo para dos cosas: confirmar que esta conversación ocurrió y avisarte si me dijiste que sí. No se comparte y se borra al terminar el estudio. Es opcional y puedes pedir que lo borren antes.' },
+      { id: 'contacto', t: 'WhatsApp o Instagram', contacto: 1, opcional: 1, lee: 'Si me dejas tu contacto, el equipo de Desvelo lo usa solo para dos cosas: confirmar que esta conversación ocurrió y avisarte si me dijiste que sí. No se comparte, no queda en mi teléfono y se borra al terminar el estudio. Es opcional y puedes pedir que lo borren antes.' },
       { id: 'permiso', t: '¿Aceptó dejar su contacto para eso?', ops: ['Sí', 'No'], si: 'contacto' },
       { id: 'animo', t: '¿Cuánto interés mostró al usar la app?', tuya: 1, escala: ['Nada', 'Mucho'] },
       { id: 'lugar', t: '¿Dónde fue la encuesta?', tuya: 1, ops: ['Universidad o instituto', 'Cerca de un local', 'Plaza o café', 'Una casa', 'Otro lugar'] },

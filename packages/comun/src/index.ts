@@ -23,7 +23,7 @@ export type Tarjeta = {
   disponibilidad: string; invitar: string[]; busco: string | null; vengo: string | null; situacion: string | null;
   intereses: string[]; musica: string[]; ingreso_en: string | null; fotos: Foto[];
 };
-export type EstadoPedido = 'invitacion' | 'pagado' | 'preparando' | 'listo' | 'entregado' | 'rechazado' | 'anulado';
+export type EstadoPedido = 'pendiente_pago' | 'invitacion' | 'pagado' | 'preparando' | 'listo' | 'entregado' | 'rechazado' | 'anulado';
 
 export const clp = (n: number) => '$' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 export const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });

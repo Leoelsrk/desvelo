@@ -35,7 +35,7 @@ for (const [nombre, sector, cap, abono, minimo, entradas, desc] of [['VIP 1', 'V
 
 const crear = async (datos) => { const { data, error } = await sb.auth.admin.createUser(datos); if (error) throw error; return data.user.id; };
 const CLAVE = 'desvelo-demo-2026';
-for (const [correo, nombre, rol, permisos = []] of [['admin', 'Administración', 'admin'], ['recepcion', 'Recepción', 'recepcion'], ['barra', 'Barra', 'barra'], ['seguridad', 'Seguridad', 'seguridad'], ['espejo', 'Tótem espejo', 'totem'], ['redes', 'Redes y eventos', 'oficina', ['eventos', 'cortesias', 'instagram']]]) {
+for (const [correo, nombre, rol, permisos = []] of [['admin', 'Administración', 'admin'], ['recepcion', 'Recepción', 'recepcion'], ['barra', 'Barra', 'barra'], ['caja', 'Caja y ventanilla', 'caja'], ['seguridad', 'Seguridad', 'seguridad'], ['espejo', 'Tótem espejo', 'totem'], ['redes', 'Redes y eventos', 'oficina', ['eventos', 'cortesias', 'instagram']]]) {
   const id = await crear({ email: `${correo}@clubdemo.test`, password: CLAVE, email_confirm: true });
   await q(`insert into equipo (local_id, user_id, nombre, rol, permisos) values ($1,$2,$3,$4,$5)`, [local, id, nombre, rol, permisos]);
 }
@@ -83,5 +83,5 @@ for (const n of ['Cami', 'Fran']) {
 }
 await db.end();
 console.log(`Listo.
-Portal: admin@clubdemo.test, recepcion@…, barra@…, seguridad@…, espejo@…, redes@…  clave: ${CLAVE}
+Portal: admin@clubdemo.test, recepcion@…, barra@…, caja@…, seguridad@…, espejo@…, redes@…  clave: ${CLAVE}
 App:    teléfono 9 0000 0001 (cuenta nueva con likes esperando), código 123456`);

@@ -26,7 +26,7 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:9px}legend,.leyenda{font-w
   <div class="acc"><button id="nueva" class="fuerte">Nueva encuesta</button><button id="seguir" class="claro" hidden>Seguir la que dejé a medias</button><button id="practica" class="claro">Conocer la app antes de salir</button></div>
   <div><h3>Para que cuente y se pague</h3><ul class="lista" id="reglas"></ul></div>
   <div><h3>Cuídate</h3><p>Encuesta de día y en lugares con gente, como una universidad o una plaza. No entres a casas de personas que no conoces ni encuestes a alguien que haya bebido.</p></div>
-  <div id="caja-hechas" hidden><h3>Tus encuestas</h3><ul class="hechas" id="hechas"></ul><p class="sua">Se guardan solo en este teléfono. Envía cada una apenas la termines.</p></div>
+  <div id="caja-hechas" hidden><h3>Tus encuestas</h3><ul class="hechas" id="hechas"></ul><p class="sua">Se guardan solo en este teléfono. Envía cada una apenas la termines: ahí se borra de aquí el contacto de la persona. Cuando te confirmen que llegó, borra también el mensaje de WhatsApp.</p></div>
 </section>
 <section id="pasos" hidden></section>
 </main>
@@ -36,7 +36,9 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:9px}legend,.leyenda{font-w
 <script>{
 const E = ESTUDIO, $ = (i) => document.getElementById(i), CAJA = 'desvelo-estudio-1', el = (t, a = {}, ...h) => { const n = document.createElement(t); for (const k in a) k === 'on' ? n.addEventListener(a.on[0], a.on[1]) : k in n && k !== 'list' ? (n[k] = a[k]) : n.setAttribute(k, a[k]); n.append(...h.filter((x) => x != null)); return n; };
 let G = { quien: '', hechas: [], borrador: null }; try { G = { ...G, ...JSON.parse(localStorage.getItem(CAJA)) }; } catch {}
-let guardado = true; const guarda = () => { try { localStorage.setItem(CAJA, JSON.stringify(G)); } catch { guardado = false; } };
+// El contacto de la persona no se guarda mientras se responde, y sale del teléfono apenas la encuesta se envía.
+const sin = ({ contacto, permiso, ...r }) => r, sinContacto = (c) => { const [e] = E.lee(c).ok; return e ? E.escribe({ ...e, r: sin(e.r) }) : c; };
+let guardado = true; const guarda = () => { try { localStorage.setItem(CAJA, JSON.stringify({ ...G, borrador: G.borrador && { ...G.borrador, r: sin(G.borrador.r) }, hechas: G.hechas.map((h) => (h.enviada ? { ...h, codigo: sinContacto(h.codigo) } : h)) })); } catch { guardado = false; } };
 let paso = -1, marca = false, abierto = 0; const B = () => G.borrador, R = () => B().r;
 const pesos = '$' + String(E.pago).replace(/\B(?=(\d{3})+$)/g, '.');
 $('reglas').append(...[`Vale ${pesos} cuando queda aprobada.`, 'La persona tiene 18 años o más y salió a bailar en los últimos 3 meses.', 'Todas las preguntas tienen respuesta y los textos dicen algo de verdad.', `Dura al menos ${E.minutos} minutos y la app se usa al menos ${E.demo} segundos.`, 'Es una persona que no conoces. Amistades y familia no cuentan.', 'Pide el contacto. Es voluntario, pero sirve para confirmar: a algunas personas les escribiremos.', 'Una opinión mala vale lo mismo que una buena.'].map((t) => el('li', {}, t)));
