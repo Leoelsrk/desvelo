@@ -6,7 +6,8 @@ import { build } from 'esbuild';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
-const raiz = resolve(import.meta.dirname, '..'), aqui = join(raiz, 'demo'), sal = join(aqui, 'dist'), req = createRequire(join(raiz, 'package.json'));
+const raiz = resolve(import.meta.dirname, '..'), aqui = join(raiz, 'demo'), EVALUAR = process.argv.includes('--evaluar'), sal = join(aqui, EVALUAR ? '../evaluacion/dist' : 'dist'), // --evaluar arma una copia aparte que deja probar la base desde fuera de las pantallas
+   req = createRequire(join(raiz, 'package.json'));
 rmSync(sal, { recursive: true, force: true }); const DEMOS = ['app', 'local']; for (const d of DEMOS) mkdirSync(join(sal, d), { recursive: true });
 const cada = (f, x) => DEMOS.forEach((d) => writeFileSync(join(sal, d, f), x));
 
@@ -31,6 +32,7 @@ const nombres = {
   ...Object.fromEntries(['expo-font', 'expo-status-bar', 'expo-image-picker', 'expo-image-manipulator', '@expo-google-fonts/inter', '@expo-google-fonts/bricolage-grotesque', '@react-native-async-storage/async-storage'].map((m) => [m, s('varios.ts')])),
 };
 const puente = { name: 'puente', setup(b) {
+  if (EVALUAR) b.onLoad({ filter: /demo[\\/]src[\\/]base\.ts$/ }, (a) => ({ contents: readFileSync(a.path, 'utf8') + '\n(window as any).lab = { root, como, llamar };', loader: 'ts' }));
   b.onResolve({ filter: /^virtual:/ }, (a) => ({ path: a.path, namespace: 'v' }));
   b.onResolve({ filter: /^(node:.*|fs|fs\/promises|path|module|url|crypto|util|ws)$/ }, (a) => ({ path: a.path, namespace: 'nada' })); // solo existen en Node
   b.onLoad({ filter: /.*/, namespace: 'nada' }, () => ({ contents: 'module.exports = {}' }));
@@ -64,4 +66,4 @@ for (const p of [400, 600, 700]) letra('@fontsource/inter', `inter-latin-${p}-no
 letra('@fontsource/bricolage-grotesque', 'bricolage-grotesque-latin-800-normal.woff2', 'app');
 for (const d of DEMOS) { letra('@fontsource-variable/inter', 'inter-latin-wght-normal.woff2', d); letra('@fontsource-variable/bricolage-grotesque', 'bricolage-grotesque-latin-wght-normal.woff2', d);
   writeFileSync(join(sal, d, 'index.html'), readFileSync(join(aqui, `${d}.html`), 'utf8').replace('/*base*/', readFileSync(join(aqui, 'base.css'), 'utf8'))); }
-console.log('Demos listas en demo/dist/app y demo/dist/local');
+console.log(`Demos listas en ${EVALUAR ? 'evaluacion' : 'demo'}/dist/app y ${EVALUAR ? 'evaluacion' : 'demo'}/dist/local`);
