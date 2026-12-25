@@ -8,6 +8,7 @@ Conocer gente dentro de la discoteca, esta noche. El monorepo tiene la app del a
 | `apps/portal` | Portal del local (Next.js). Administración ve todo; recepción, barra y seguridad ven solo la pantalla de su puesto; el espejo es un tótem |
 | `supabase/migrations` | Tablas, permisos y reglas del negocio (Postgres) |
 | `packages/comun` | Tipos, opciones del perfil, rompehielos y formatos compartidos |
+| `maquetas/evento` | Maqueta del planificador de eventos con asistente de IA. Se prueba con `node maquetas/evento/probar.mjs` |
 | `pruebas` | Pruebas de reglas (`noche.test.mjs`) noche completa en navegador (`recorrido.mjs`) e inscripción con huella (`accesos.mjs`) |
 
 ## Dos demos de un solo enlace
