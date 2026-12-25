@@ -18,18 +18,20 @@ export type Perfil = {
   situacion: string | null; genero: string | null; mostrar: string | null; instagram: string | null;
 };
 export type Match = {
-  id: string; creado: string; noche_id: string; noche_vigente: boolean; chat_hasta: string; mi_zona: string | null; su_zona: string | null; mi_instagram: boolean; su_instagram: string | null;
+  id: string; creado: string; noche_id: string; noche_vigente: boolean; chat_hasta: string; mi_zona: string | null; su_zona: string | null; mi_instagram: boolean; su_instagram: string | null; terminado: boolean;
   persona: Tarjeta; ultimo: { texto: string; mio: boolean; creado: string } | null;
 };
 export type Pedido = {
   id: string; codigo: number; estado: EstadoPedido; total: number; es_invitacion: boolean; soy_quien_retira: boolean; comprador: string | null; invitado: string | null;
   estacion: string | null; likes_dados: number | null; motivo: string | null; reembolso: string | null; creado: string; items: { nombre: string; cantidad: number; precio: number }[];
 };
+/** El aviso a seguridad y por dónde va. Queda en el servidor: cerrar la app no lo pierde. */
+export type Ayuda = { puede: boolean; zonas: { id: string; nombre: string }[]; ayuda: { id: string; estado: 'abierta' | 'en_camino' | 'llego' | 'atendida'; zona: string | null; motivo: string | null; sobre: string | null; creado: string; avisado_en: string; visto: boolean; va: string | null } | null };
 export type Aviso = { texto: string; ir?: string; mal?: boolean };
 
 type Ctx = {
   uid: string | null | undefined; perfil: Perfil | null | undefined; noche: Noche | null | undefined; matches: Match[]; pedidos: Pedido[];
-  aviso: Aviso | null; avisar: (a: Aviso | null) => void; recargar: () => Promise<void>; error: string;
+  aviso: Aviso | null; avisar: (a: Aviso | null) => void; recargar: () => Promise<void>; ayuda: Ayuda | null; verAyuda: () => Promise<void>; error: string;
 };
 const C = createContext<Ctx>(null!);
 export const useDesvelo = () => useContext(C);
@@ -42,6 +44,7 @@ export function Datos({ children }: { children: ReactNode }) {
   const [matches, setMatches] = useState<Match[]>([]);
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [aviso, avisar] = useState<Aviso | null>(null);
+  const [ayuda, setAyuda] = useState<Ayuda | null>(null), paso = useRef('');
   const [error, setError] = useState('');
   const antes = useRef<{ adentro: boolean; espejo: boolean; pedidos: Map<string, string>; matches: Set<string>; mensajes: Map<string, string> } | null>(null);
   const turno = useRef(0), sinEspejo = useRef(false); // la foto del espejo no llega por tiempo real
@@ -49,8 +52,20 @@ export function Datos({ children }: { children: ReactNode }) {
   useEffect(() => { const { data } = sb.auth.onAuthStateChange((_e, s) => setUid(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); }, []);
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => avisar(null), 7000); return () => clearTimeout(t); }, [aviso]);
 
+  const verAyuda = useCallback(async () => {
+    if (!uid) return;
+    try {
+      const x = await rpc<Ayuda>('mi_ayuda'), e = x.ayuda?.estado ?? ''; setAyuda(igual<Ayuda | null>(x));
+      if (paso.current && e !== paso.current) { if (e === 'en_camino') avisar({ texto: `Va ${x.ayuda!.va ?? 'seguridad'} hacia ti.`, ir: '/ayuda' }); else if (e === 'llego') avisar({ texto: 'Seguridad llegó donde estás.', ir: '/ayuda' }); else if (e === 'abierta') avisar({ texto: 'Seguridad busca a otra persona para ir.', ir: '/ayuda' }); }
+      paso.current = e;
+    } catch { /* se reintenta en la próxima consulta */ }
+  }, [uid]);
+  const pide = !!ayuda?.ayuda && ayuda.ayuda.estado !== 'atendida';
+  useEffect(() => { if (!pide) return; const i = setInterval(verAyuda, 4000); return () => clearInterval(i); }, [pide, verAyuda]);
+
   const recargar = useCallback(async () => {
     if (!uid) return;
+    verAyuda();
     const t = ++turno.current;
     try {
       const [p, n, m, o] = await Promise.all([
@@ -71,16 +86,16 @@ export function Datos({ children }: { children: ReactNode }) {
           if (x.estado === 'rechazado') avisar({ texto: `La barra no pudo entregar el pedido #${x.codigo}.`, ir: '/pedidos', mal: true });
         }
         if (n?.adentro && !a.adentro) avisar({ texto: `Ya estás adentro. Tienes ${n.likes} likes para esta noche.`, ir: n.match_activo ? '/explorar' : '/espejo' });
-        else if (n?.espejo && a.adentro && !a.espejo && !pantallaEspejo.abierta) avisar({ texto: n.match_con_espejo ? 'Tu foto quedó lista. Ya puedes hacer match.' : 'Tu foto quedó lista.', ir: '/espejo' });
+        else if (n?.espejo && a.adentro && !a.espejo && !pantallaEspejo.abierta) avisar({ texto: n.match_con_espejo ? 'Tu foto quedó lista. Desde ahora ves a los demás y te ven.' : 'Tu foto quedó lista.', ir: '/espejo' });
       }
       sinEspejo.current = !!n?.adentro && !n.espejo;
       antes.current = { adentro: !!n?.adentro, espejo: !!n?.espejo, pedidos: new Map(o.map((x) => [x.id, x.estado])), matches: new Set(m.map((x) => x.id)), mensajes: new Map(m.filter((x) => x.ultimo && !x.ultimo.mio).map((x) => [x.id, x.ultimo!.creado])) };
       setPerfil(igual<Perfil | null | undefined>(p)); setNoche(igual<Noche | null | undefined>(n)); setMatches(igual(m)); setPedidos(igual(o)); setError('');
     } catch (e) { if (t === turno.current) setError(mensaje(e)); }
-  }, [uid]);
+  }, [uid, verAyuda]);
 
   useEffect(() => {
-    antes.current = null; turno.current++; setPerfil(undefined); setNoche(undefined); setMatches([]); setPedidos([]); setError('');
+    antes.current = null; paso.current = ''; setAyuda(null); turno.current++; setPerfil(undefined); setNoche(undefined); setMatches([]); setPedidos([]); setError('');
     if (!uid) return;
     recargar();
     let t: ReturnType<typeof setTimeout>;
@@ -93,7 +108,7 @@ export function Datos({ children }: { children: ReactNode }) {
     return () => { clearTimeout(t); clearInterval(i); s.remove(); sb.removeChannel(canal); };
   }, [uid, recargar]);
 
-  return <C.Provider value={{ uid, perfil, noche, matches, pedidos, aviso, avisar, recargar, error }}>{children}</C.Provider>;
+  return <C.Provider value={{ uid, perfil, noche, matches, pedidos, aviso, avisar, recargar, ayuda, verAyuda, error }}>{children}</C.Provider>;
 }
 
 /** Si llegó lo mismo que ya había, conserva lo anterior: así nada se vuelve a dibujar en cada consulta. */

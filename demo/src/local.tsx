@@ -43,7 +43,10 @@ async function llenar(noche: string) {
   await root(`insert into likes (noche_id, de, a) select $1, x.user_id, y.user_id from entradas x, entradas y where x.user_id <> y.user_id and x.estado = 'usada' and y.estado = 'usada' and random() < 0.018 on conflict do nothing`, [noche]);
   await root(`insert into matches (noche_id, a, b, creado) select $1, x.user_id, y.user_id, now() - random() * interval '70 minutes' from entradas x, entradas y where x.user_id < y.user_id and x.estado = 'usada' and y.estado = 'usada' and random() < 0.0042 on conflict do nothing`, [noche]);
   await root(`insert into denuncias (local_id, noche_id, de, sobre, motivo, detalle, creado) select $1, $2, (select user_id from perfiles where nombre = 'Cami'), (select user_id from perfiles where nombre = 'Javi' limit 1), 'Mensajes insistentes o agresivos', 'Me escribió muchas veces seguidas.', now() - interval '11 minutes'`, [local, noche]);
-  await root(`insert into ayudas (local_id, noche_id, user_id, zona, creado) select $1, $2, (select user_id from perfiles where nombre = 'Anto' limit 1), 'Terraza', now() - interval '2 minutes'`, [local, noche]);
+  const guardia = await equipo('seguridad'); await root(`update equipo set nombre = 'Marcos Leiva' where user_id = $1`, [guardia]);
+  await root(`insert into ayudas (local_id, noche_id, user_id, zona, motivo, estado, creado, visto_en, va, en_camino_en, llego_en, cerrada_en, atendida_por, resultado, nota) select $1, $2, (select user_id from entradas where noche_id = $2 and estado = 'usada' order by random() limit 1), z, m, 'atendida', now() - h * interval '1 minute', now() - h * interval '1 minute' + interval '6 seconds', $3, now() - h * interval '1 minute' + c * interval '1 second', now() - h * interval '1 minute' + l * interval '1 second', now() - h * interval '1 minute' + interval '9 minutes', $3, r, n
+    from (values ('Pista central', 'No me siento bien', 74, 18, 85, 'Atención de salud', 'Mareo por calor. Agua y aire en la terraza.'), ('Barra 1', 'Alguien me molesta', 41, 24, 70, 'Se conversó y quedó bien', null)) v(z, m, h, c, l, r, n)`, [local, noche, guardia]);
+  await root(`insert into ayudas (local_id, noche_id, user_id, zona, motivo, sobre, creado) select $1, $2, (select user_id from perfiles where nombre = 'Anto' limit 1), 'Terraza', 'Alguien me molesta', (select user_id from perfiles where nombre = 'Nico' limit 1), now() - interval '2 minutes'`, [local, noche]);
   const cam = await root(`select user_id, nombre from perfiles where nombre in ('Nico', 'Isi')`);
   for (const p of cam) { const ruta = `galeria/pendiente/${p.nombre}.jpg`; await guardarFoto(ruta, await foto(LOOKS[p.nombre], 2)); await root(`insert into fotos (user_id, tipo, ruta) values ($1, 'galeria', $2)`, [p.user_id, ruta]); }
   for (let i = 0; i < 6; i++) await pedido();
@@ -60,6 +63,7 @@ let puesto = 'admin', vuelta = 0;
 /** Cada pocos segundos pasa algo, con las mismas funciones que usarían la puerta, la barra y cada teléfono. Nadie toca el puesto que se está mirando. */
 async function vida(noche: string) {
   if (document.hidden) return; vuelta++;
+  if (puesto !== 'seguridad') await root(`insert into turnos_seguridad (local_id, user_id, zona) select local_id, user_id, 'Pista central' from equipo where user_id = $1 on conflict (local_id, user_id) do update set visto = now()`, [await equipo('seguridad')]);
   const enBarra = puesto === 'barra' || location.hash === '#barra', enPuerta = puesto === 'recepcion' || location.hash === '#puerta';
   const n = await uno(`select count(*) filter (where estado = 'pagado')::int as nuevos, count(*) filter (where estado in ('pagado','preparando','listo'))::int as todos from pedidos where noche_id = $1`, [noche]);
   if (n.nuevos < 4 && n.todos < 9 && vuelta % 2) await pedido();
@@ -74,19 +78,20 @@ type Equipo = 'computador' | 'tablet' | 'telefono';
 const PUESTOS: [string, string, string, Equipo[]][] = [
   ['admin', 'Administración', 'Jefatura ve toda la noche y configura el local.', ['computador', 'tablet', 'telefono']],
   ['recepcion', 'Puerta', 'Recepción escanea entradas y revisa la cédula.', ['tablet', 'telefono']],
+  ['seguridad', 'Seguridad', 'Cada guardia recibe los avisos de ayuda en su teléfono, con sonido, y avisa que va.', ['telefono', 'tablet']],
   ['barra', 'Barra', 'Recibe pedidos pagados y los entrega con el código.', ['tablet']],
   ['oficina', 'Redes', 'Una persona con permisos a medida: eventos, cortesías e Instagram.', ['computador', 'telefono']],
 ];
 const MEDIDAS: Record<Equipo, [number, number]> = { computador: [1360, 850], tablet: [1112, 800], telefono: [390, 800] }, NOMBRE = { computador: 'Computador', tablet: 'Tablet', telefono: 'Teléfono' };
 
-const CORREOS: Record<string, string> = { admin: 'admin', recepcion: 'recepcion', barra: 'barra', oficina: 'redes' };
+const CORREOS: Record<string, string> = { admin: 'admin', recepcion: 'recepcion', barra: 'barra', seguridad: 'seguridad', oficina: 'redes' };
 let mostrar: (p: string) => void = () => {};
 /** Cada puesto pide su propio ingreso la primera vez que se abre. */
 function Pantalla({ ids }: { ids: Record<string, string> }) {
   const [p, setP] = useState('admin'); mostrar = setP; const x = PUESTOS.find((y) => y[0] === p)!;
   useEffect(() => { sesiones.portal.entrar(abiertos.has(p) ? ids[p] : null); }, [p, ids]);
   useEffect(() => alCambiar(() => { if (sesiones.portal.uid === ids[p]) abiertos.add(p); else if (!sesiones.portal.uid) abiertos.delete(p); }), [p, ids]);
-  return <Portal key={p} puesto={p === 'recepcion' || p === 'barra' ? p : undefined} ejemplo={EJEMPLOS[p] ??= { titulo: x[1], correo: `${CORREOS[p]}@clubdemo.test`, clave: 'desvelo-demo-2026' }} />;
+  return <Portal key={p} puesto={p === 'recepcion' || p === 'barra' || p === 'seguridad' ? p : undefined} ejemplo={EJEMPLOS[p] ??= { titulo: x[1], correo: `${CORREOS[p]}@clubdemo.test`, clave: 'desvelo-demo-2026' }} />;
 }
 const abiertos = new Set<string>(), EJEMPLOS: Record<string, { titulo: string; correo: string; clave: string }> = {};
 

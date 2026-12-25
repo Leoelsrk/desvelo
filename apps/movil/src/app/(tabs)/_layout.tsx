@@ -7,7 +7,7 @@ const icono = (n: NombreIcono) => ({ focused }: { focused: boolean }) => <Icono 
 export default function Pestanas() {
   const { pedidos, matches } = useDesvelo();
   const porAtender = pedidos.filter((p) => p.soy_quien_retira && (p.estado === 'listo' || p.estado === 'invitacion')).length;
-  const porResponder = matches.filter((m) => !m.ultimo || !m.ultimo.mio).length;
+  const porResponder = matches.filter((m) => !m.terminado && (!m.ultimo || !m.ultimo.mio)).length;
   return <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: c.coral, tabBarInactiveTintColor: '#A39ABA', tabBarStyle: { backgroundColor: c.negro, borderTopColor: c.linea, minHeight: 70, paddingTop: 6 }, tabBarLabelStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 12 }, tabBarBadgeStyle: { backgroundColor: c.coral, color: c.negro }, sceneStyle: { backgroundColor: c.fondo } }}>
     <Tabs.Screen name="index" options={{ title: 'Noche', tabBarIcon: icono('noche') }} />
     <Tabs.Screen name="explorar" options={{ title: 'Explorar', tabBarIcon: icono('explorar') }} />

@@ -3,10 +3,11 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useAccion, useDesvelo } from '@/lib/datos';
+import { useUnaVez } from '@/lib/guia';
 import { rpc } from '@/lib/sb';
 import { adelantar, Boton, BotonIcono, c, Corazon, Fila, Foto, Hueco, Icono, Pantalla, Retrato, Sombra, T, vibrar } from '@/ui';
 
-const UMBRAL = 96, LLENO = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const, NATIVO = Platform.OS !== 'web';
+const UMBRAL = 110, LLENO = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const, NATIVO = Platform.OS !== 'web';
 const Chapa = ({ t, comun }: { t: string; comun?: boolean }) => <View style={{ backgroundColor: comun ? c.lila : 'rgba(255,255,255,.16)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 }}><T t="chico" fuerte color={comun ? c.negro : c.tinta}>{t}</T></View>;
 
 /** Tarjeta a pantalla completa. La foto manda; el resto del perfil se abre encima sin perder a la persona de vista. */
@@ -66,23 +67,28 @@ export default function Explorar() {
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
     onPanResponderMove: (_e, g) => x.setValue(g.dx),
-    onPanResponderRelease: (_e, g) => { if (Math.abs(g.dx) > UMBRAL || Math.abs(g.vx) > 0.9) accion.current(g.dx > 0); else volver(); },
+    onPanResponderRelease: (_e, g) => { if (Math.abs(g.dx) > UMBRAL || (Math.abs(g.dx) > 64 && Math.abs(g.vx) > 0.9 && g.vx * g.dx > 0)) /* un roce rápido no gasta un like */ accion.current(g.dx > 0); else volver(); },
     onPanResponderTerminate: volver,
   })).current;
   const sello = (like: boolean) => <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 96, [like ? 'left' : 'right']: 24, opacity: x.interpolate({ inputRange: like ? [20, 110] : [-110, -20], outputRange: like ? [0, 1] : [1, 0], extrapolate: 'clamp' }), transform: [{ rotate: like ? '-10deg' : '10deg' }], backgroundColor: like ? c.coral : c.tinta, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 18 }}><T t="gigante" color={c.negro}>{like ? 'Me gusta' : 'Paso'}</T></Animated.View>;
+
+  const [explica, entendi] = useUnaVez('likes');
 
   return <Pantalla titulo="Explorar" fija>
     {!n?.adentro ? <Mensaje t="El modo noche se activa al entrar" d="Solo ves y te ven las personas que pasaron por la puerta esta noche, con su edad ya verificada."><Boton onPress={() => router.navigate('/')}>Ir a mi entrada</Boton></Mensaje>
       : n.suspendido ? <Mensaje t="Tu perfil está suspendido en este local" d={`Puedes seguir usando la barra. Si crees que es un error, escribe a ${n.contacto ?? 'administración'}.`} />
       : perfil?.invisible ? <Mensaje t="Estás invisible" d="Nadie te ve en Explorar. Tus matches siguen pudiendo escribirte."><Boton disabled={ocupado} onPress={() => correr(async () => { await rpc('guardar_perfil', { p: { invisible: false } }); await recargar(); })}>Volver a mostrarme</Boton></Mensaje>
       : !n.match_activo ? <Mensaje t="Activa el match con tu foto" d="Aquí todos aparecen con su foto de esta noche, tomada en el espejo mágico de la entrada. Tómate la tuya y empieza."><Boton tono="coral" icono="camara" onPress={() => router.push('/espejo')}>Usar el espejo mágico</Boton></Mensaje>
+      : explica && p ? <Mensaje t={`Tienes ${n.likes} likes para esta noche`} d="Úsalos en quien de verdad te gustaría conocer.">
+          {[['Dar like gasta 1', 'Toca el corazón o desliza a la derecha.'], ['Pasar no gasta nada', 'Toca la cruz o desliza a la izquierda. Nadie se entera.'], ['Si el like es de los dos, es match', 'Recién ahí se abre un chat. Si no es mutuo, la otra persona no lo sabe.'], ['Puedes sumar más', `Cada pedido que retiras en la barra suma ${n.reglas.pedido}, también si es agua.`]].map(([t, d]) => <View key={t}><T t="sub">{t}</T><T color={c.suave}>{d}</T></View>)}
+          <Boton tono="coral" onPress={entendi}>Entendido, ver quién está</Boton></Mensaje>
       : p ? <><View style={{ flex: 1, minHeight: 0, marginHorizontal: 12, marginTop: 6 }}>
           {sigue && <Animated.View aria-hidden importantForAccessibility="no-hide-descendants" style={{ ...LLENO, borderRadius: 28, overflow: 'hidden', transform: [{ scale: x.interpolate({ inputRange: [-220, 0, 220], outputRange: [1, 0.94, 1], extrapolate: 'clamp' }) }] }}><Retrato p={sigue} letra={170} style={LLENO} /><Sombra alto="58%" /></Animated.View>}
           <Animated.View key={p.user_id} {...pan.panHandlers} style={{ flex: 1, ...(Platform.OS === 'web' && { touchAction: 'pan-y' }), transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [-400, 400], outputRange: ['-9deg', '9deg'] }) }] }}><Persona p={p} abierto={abierto} abrir={setAbierto} />{sello(true)}{sello(false)}</Animated.View></View>
         <Fila style={{ gap: 22, justifyContent: 'center', paddingTop: 14, paddingBottom: 6 }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Pasar" disabled={ocupado} onPress={() => actuar(false)} style={({ pressed }) => ({ width: 64, height: 64, borderRadius: 32, backgroundColor: c.panel2, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.9 : 1 }] })}><Icono n="cerrar" s={28} /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Dar like" accessibilityState={{ disabled: n.likes < 1 }} disabled={ocupado || n.likes < 1} onPress={() => actuar(true)} style={({ pressed }) => ({ width: 76, height: 76, borderRadius: 38, backgroundColor: c.coral, opacity: n.likes < 1 ? 0.35 : 1, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.9 : 1 }] })}><Corazon s={36} color={c.negro} /></Pressable></Fila>
-        <T t="chico" color={c.suave} style={{ textAlign: 'center', paddingHorizontal: 20, paddingBottom: 12, minHeight: 31 }}>{n.likes > 0 ? (n.likes < 4 ? `Te quedan ${n.likes}. Cada pedido retirado suma ${n.reglas.pedido}.` : 'Desliza o toca. Cada like es uno de los tuyos.') : n.extra_ganados < n.reglas.tope ? `Te quedaste sin likes. Cada pedido retirado suma ${n.reglas.pedido}, también si es agua.` : 'Usaste todos los likes de esta noche. Sigue conversando en Chats.'}</T></>
+        <T t="chico" color={c.suave} style={{ textAlign: 'center', paddingHorizontal: 20, paddingBottom: 12, minHeight: 31 }}>{n.likes > 0 ? (n.likes < 4 ? `Te quedan ${n.likes}. Cada pedido retirado suma ${n.reglas.pedido}.` : `Te quedan ${n.likes} likes. Dar like gasta 1, pasar no gasta.`) : n.extra_ganados < n.reglas.tope ? `Te quedaste sin likes. Cada pedido retirado suma ${n.reglas.pedido}, también si es agua.` : 'Usaste todos los likes de esta noche. Sigue conversando en Chats.'}</T></>
       : cola ? <Mensaje t="Ya viste a todos por ahora" d="La lista se actualiza sola cuando entra más gente."><Boton tono="linea" disabled={ocupado} onPress={() => correr(async () => { await rpc('reiniciar_pases'); await cargar(); })}>Volver a ver a quienes pasé</Boton></Mensaje>
       : <Hueco style={{ flex: 1, margin: 12, marginBottom: 130, borderRadius: 28 }} />}
   </Pantalla>;

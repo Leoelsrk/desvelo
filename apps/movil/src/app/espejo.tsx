@@ -12,7 +12,7 @@ const VIS = { todos: 'Todos en modo noche', matches: 'Solo mis matches' } as con
 
 /** La foto sale de Desvelo solo si la persona lo pide. Se prepara antes de tocar el botón: el navegador exige compartir al instante. */
 function MiFoto({ n }: { n: Noche }) {
-  const foto = n.espejo!, { recargar, avisar } = useDesvelo(), { ocupado, correr } = useAccion();
+  const foto = n.espejo!, { recargar, avisar, perfil } = useDesvelo(), { ocupado, correr } = useAccion();
   const [directa, setDirecta] = useState<Lista | null>(null), [historia, setHistoria] = useState<Lista | null>(null), [ver, setVer] = useState(false), [mal, setMal] = useState(false);
   useEffect(() => {
     let vivo = true; setDirecta(null); setHistoria(null); setMal(false);
@@ -26,7 +26,8 @@ function MiFoto({ n }: { n: Noche }) {
     <Boton tono="coral" icono="instagram" disabled={ocupado || !historia} onPress={() => enviar(historia)}>Llevar a Instagram</Boton><Boton tono="linea" onPress={() => setVer(false)}>Volver a mi foto</Boton>
     <T t="chico" color={c.suave}>Se verá en qué local estás. Si sale alguien más, pregúntale antes de publicar.</T></Pantalla>;
   return <Pantalla volver titulo="Tu foto">
-    {n.match_con_espejo && <Fila style={{ gap: 12, borderRadius: 20, padding: 16, backgroundColor: '#143B33' }}><Icono n="listo" color={c.menta} /><View style={{ flex: 1 }}><T t="sub" color={c.menta}>Tu match está activo</T><T color={c.claro}>Ya puedes ver quién está y dar likes.</T></View></Fila>}
+    {n.match_con_espejo && <Fila style={{ gap: 12, borderRadius: 20, padding: 16, backgroundColor: '#143B33' }}><Icono n="listo" color={c.menta} /><View style={{ flex: 1 }}><T t="sub" color={c.menta}>Tu match está activo</T><T color={c.claro}>{perfil?.invisible ? 'Ya puedes ver quién está. Tú sigues invisible hasta que decidas mostrarte.' : foto.visibilidad === 'todos' ? 'Ves quién está y te ven: tu nombre, tu edad y esta foto aparecen a las personas que están adentro.' : 'Ves quién está y te ven con tu nombre y tu edad. Esta foto la ven solo tus matches.'}</T></View></Fila>}
+    {n.match_con_espejo && !!perfil && <Boton tono="texto" disabled={ocupado} onPress={() => correr(async () => { await rpc('guardar_perfil', { p: { invisible: !perfil.invisible } }); await recargar(); })}>{perfil.invisible ? 'Mostrarme a los demás' : 'Prefiero que no me vean por ahora'}</Boton>}
     <Foto foto={foto} alt="Tu foto del espejo" style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 28 }} />
     {n.match_activo && <Boton onPress={() => router.dismissTo('/explorar')}>Ver quién está esta noche</Boton>}
     <Caja style={{ gap: 12 }}><View><T t="sub">¿La quieres compartir?</T><T color={c.suave}>Solo si tú quieres. Desvelo no publica nada por ti.</T></View>
@@ -47,6 +48,6 @@ export default function Espejo() {
   return <Pantalla volver titulo="Espejo"><T style={{ fontSize: 17, lineHeight: 25 }}>El espejo mágico está junto a la entrada. Te toma una foto de cuerpo entero de cómo vienes hoy, para que te reconozcan de verdad.</T>
     {n.adentro ? <View style={{ borderRadius: 26, padding: 20, backgroundColor: '#fff' }}><T t="sub" color={c.negro} style={{ textAlign: 'center', marginBottom: 14 }}>Muéstrale este código al espejo</T><QrEntrada id={n.entrada_id} /></View> : <T fuerte color={c.lila2}>Podrás usarlo cuando la puerta confirme tu entrada.</T>}
     <Caja>{['Acerca este código al espejo.', 'Lee y acepta. Puedes decir que no.', 'Tienes hasta 3 tomas. Publicas la que te guste o ninguna.', 'Tu foto llega aquí y decides si la compartes.'].map((t, i) => <Fila key={t} style={{ alignItems: 'flex-start', gap: 14 }}><T t="titulo" color={c.lila} style={{ width: 24 }}>{i + 1}</T><T style={{ flex: 1, paddingTop: 4 }}>{t}</T></Fila>)}</Caja>
-    <T fuerte color={c.lila2}>{n.match_con_espejo ? 'Con tu foto se activa el match de esta noche' : 'Tu foto es opcional'}{n.espejo_likes_dados ? '.' : ` y sumas ${n.reglas.espejo} likes.`} Sin ella igual usas la barra y las mesas.</T>
+    <T fuerte color={c.lila2}>{n.match_con_espejo ? 'Con tu foto se activa el match de esta noche: ves a los demás y ellos te ven' : 'Tu foto es opcional'}{n.espejo_likes_dados ? '.' : ` y sumas ${n.reglas.espejo} likes.`} Sin ella igual usas la barra y las mesas.</T>
     <Caja><T t="chico" color={c.suave}>{texto}</T></Caja></Pantalla>;
 }

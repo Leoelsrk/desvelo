@@ -65,7 +65,7 @@ Copia las variables en cada proyecto de Vercel y vuelve a desplegar ambos. Las v
 
 En Supabase → **Authentication → Passkeys**, activa las passkeys y escribe el dominio del portal (`local.tudominio.cl`) y su dirección completa (`https://local.tudominio.cl`). Hazlo con el dominio definitivo: si después cambia, todas las huellas dejan de servir y hay que activarlas de nuevo. En **Authentication → URL Configuration** agrega `https://local.tudominio.cl/inscripcion`. Es una función nueva de Supabase, todavía en etapa beta; la clave siempre queda como alternativa.
 
-Direcciones del portal: `/` para administración, `/puerta` para la entrada y `/barra` para la barra. Deja cada equipo abierto en la suya.
+Direcciones del portal: `/` para administración, `/puerta` para la entrada, `/barra` para la barra y `/seguridad` para el teléfono de cada guardia. Deja cada equipo abierto en la suya.
 
 ## 4. Revisar
 

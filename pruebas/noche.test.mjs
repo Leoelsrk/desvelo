@@ -53,7 +53,7 @@ const likes = async (p) => (await rpc(S[p], 'mi_noche')).likes;
 before(async () => {
   await db.connect();
   await q(`update privado.config set valor = 'si' where clave = 'pagos_simulados'`);
-  id.local = (await uno(`insert into locales (nombre, aforo) values ($1, 5) returning id`, ['Prueba ' + run])).id;
+  id.local = (await uno(`insert into locales (nombre, aforo) values ($1, 4) returning id`, ['Prueba ' + run])).id;
   id.otro = (await uno(`insert into locales (nombre) values ('Otro local') returning id`)).id;
   await q(`insert into reglas_likes (local_id) values ($1),($2)`, [id.local, id.otro]);
   await q(`insert into estaciones (local_id, nombre) values ($1,'Barra 1')`, [id.local]);
@@ -139,7 +139,7 @@ test('puerta: QR rotativo, roles, un solo uso y likes de ingreso', async () => {
   await falla(rpc(S.recepcion, 'puerta_confirmar', { p_entrada: r.entrada_id }), /ya se usó/);
   assert.equal(await likes('ana'), 10);
   for (const p of ['beto', 'caro', 'dani', 'eva']) await entrar(p);
-  await falla(entrar('fito'), /aforo/);
+  // El aforo es 4 y entraron 5: se avisa en pantalla, nunca se impide.
 });
 
 test('espejo: consentimiento, primera foto válida y 5 likes una sola vez', async () => {
@@ -282,9 +282,18 @@ test('barra rechaza por ebriedad: reembolso, sin más alcohol, conserva likes', 
 
 test('ayuda, bloqueo, denuncia y suspensión', async () => {
   await rpc(S.caro, 'pedir_ayuda', { p_zona: id.zona });
-  const [a] = await rpc(S.seguridad, 'ayudas_local', { p_local: id.local }); assert.equal(a.zona, 'Pista');
+  await rpc(S.caro, 'pedir_ayuda', { p_motivo: 'Alguien me molesta', p_sobre: id.beto, p_insistir: true });
+  const [a, sobra] = await rpc(S.seguridad, 'ayudas_local', { p_local: id.local }); assert.equal(a.zona, 'Pista'); assert.equal(a.avisos, 2); assert.equal(a.sobre.nombre, 'beto'); assert.equal(sobra, undefined, 'un solo aviso por persona');
   await falla(rpc(S.barra, 'ayudas_local', { p_local: id.local }), /rol/);
-  await rpc(S.seguridad, 'atender_ayuda', { p_ayuda: a.id });
+  const al = (await rpc(S.barra, 'ayudas_alerta', { p_local: id.local })).avisos[0]; assert.equal(al.zona, 'Pista'); assert.equal(al.nombre, null, 'la barra ve dónde, no quién');
+  await falla(rpc(S.ajeno, 'ayudas_alerta', { p_local: id.local }), /rol/); await falla(rpc(S.ana, 'atender_ayuda', { p_ayuda: a.id, p_paso: 'voy' }), /rol/);
+  assert.equal((await rpc(S.caro, 'mi_ayuda')).ayuda.visto, false); await rpc(S.seguridad, 'ayudas_vistas', { p_local: id.local }); assert.equal((await rpc(S.caro, 'mi_ayuda')).ayuda.visto, true);
+  await falla(rpc(S.barra, 'atender_ayuda', { p_ayuda: a.id }), /lleva seguridad/);
+  await rpc(S.seguridad, 'atender_ayuda', { p_ayuda: a.id, p_paso: 'voy' }); await falla(rpc(S.barra, 'atender_ayuda', { p_ayuda: a.id, p_paso: 'voy' }), /Ya va/);
+  assert.equal((await rpc(S.caro, 'mi_ayuda')).ayuda.estado, 'en_camino'); await rpc(S.seguridad, 'atender_ayuda', { p_ayuda: a.id, p_paso: 'llegue' });
+  await rpc(S.seguridad, 'atender_ayuda', { p_ayuda: a.id, p_resultado: 'Se conversó y quedó bien' }); await falla(rpc(S.seguridad, 'atender_ayuda', { p_ayuda: a.id }), /cerrado/);
+  await rpc(S.barra, 'pedir_seguridad', { p_local: id.local, p_zona: id.zona }); await falla(rpc(S.ajeno, 'pedir_seguridad', { p_local: id.local }), /rol/);
+  const [b] = await rpc(S.seguridad, 'ayudas_local', { p_local: id.local }); assert.equal(b.puesto, 'Barra'); await rpc(S.seguridad, 'atender_ayuda', { p_ayuda: b.id });
   await rpc(S.beto, 'denunciar', { p_user: id.ana, p_motivo: 'Otro', p_detalle: 'prueba' });
   assert.equal((await rpc(S.ana, 'mis_matches')).length, 0, 'denunciar también bloquea');
   const m = await rpc(S.admin, 'moderacion', { p_local: id.local });
@@ -311,12 +320,10 @@ test('puerta: las personas sin la app cuentan para el aforo', async () => {
   await falla(rpc(S.barra, 'puerta_sin_app', { p_local: id.local }), /rol/);
   await falla(rpc(S.ajeno, 'puerta_sin_app', { p_local: id.local }), /rol/);
   await falla(rpc(S.recepcion, 'puerta_sin_app', { p_local: id.local, p_corregir: true }), /descontar/);
-  await falla(rpc(S.recepcion, 'puerta_sin_app', { p_local: id.local }), /aforo/);
-  await q(`update locales set aforo = 7 where id = $1`, [id.local]);
   const r = await Promise.allSettled([1, 2, 3, 4].map(() => rpc(S.recepcion, 'puerta_sin_app', { p_local: id.local })));
-  assert.equal(r.filter((x) => x.status === 'fulfilled').length, 2, 'tocar a la vez no pasa el aforo');
-  assert.equal(await rpc(S.recepcion, 'puerta_sin_app', { p_local: id.local, p_corregir: true }), 1);
-  const e = await rpc(S.recepcion, 'puerta_estado', { p_local: id.local }); assert.equal(e.ingresados, 6); assert.equal(e.sin_app, 1);
+  assert.equal(r.filter((x) => x.status === 'fulfilled').length, 4, 'sobre el aforo se sigue registrando');
+  assert.equal(await rpc(S.recepcion, 'puerta_sin_app', { p_local: id.local, p_corregir: true }), 3);
+  const e = await rpc(S.recepcion, 'puerta_estado', { p_local: id.local }); assert.equal(e.ingresados, 8); assert.equal(e.sin_app, 3); assert.equal(e.aforo, 4);
   assert.ok((await S.recepcion.from('conteo_puerta').select('*')).error, 'el conteo no se toca directo');
 });
 

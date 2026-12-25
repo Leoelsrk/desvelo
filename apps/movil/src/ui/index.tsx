@@ -72,12 +72,13 @@ export function Cabecera({ volver, titulo }: { volver?: boolean; titulo?: ReactN
 
 /** Pantalla con cabecera. Los avisos flotan arriba, sin mover el contenido. Con `fija`, el contenido ocupa el alto exacto y no se desplaza. */
 export function Pantalla({ children, volver, titulo, pie, sinCabecera, fija, alFinal }: { children: ReactNode; volver?: boolean; titulo?: ReactNode; pie?: ReactNode; sinCabecera?: boolean; fija?: boolean; alFinal?: boolean }) {
-  const { aviso, avisar, error } = useDesvelo(); const lista = useRef<ComponentRef<typeof ScrollView>>(null);
-  const mal = !aviso || aviso.mal;
+  const { aviso, avisar, error, ayuda } = useDesvelo(); const lista = useRef<ComponentRef<typeof ScrollView>>(null);
+  const mal = !aviso || aviso.mal, a = ayuda?.ayuda, pide = !!a && a.estado !== 'atendida' && titulo !== 'Ayuda' && !sinCabecera;
   return <SafeAreaView edges={volver || sinCabecera ? ['top', 'bottom'] : ['top']} style={{ flex: 1, backgroundColor: c.fondo }}><View style={e.ancho}>
     {!sinCabecera && <Cabecera volver={volver} titulo={titulo} />}
+    {pide && <Pressable accessibilityRole="button" onPress={() => router.push('/ayuda')} style={e.pide}><Icono n="escudo" s={22} color="#2A0E0A" /><T fuerte color="#2A0E0A" style={{ flex: 1 }}>{a!.estado === 'llego' ? 'Seguridad está contigo' : a!.estado === 'en_camino' ? `Va ${a!.va ?? 'seguridad'} hacia ti` : a!.visto ? 'Seguridad vio tu aviso' : 'Aviso enviado a seguridad'}</T><T fuerte color="#2A0E0A">Ver</T></Pressable>}
     {fija ? <View style={{ flex: 1, minHeight: 0 }}>{children}</View> : <ScrollView ref={lista} onContentSizeChange={alFinal ? () => lista.current?.scrollToEnd({ animated: false }) : undefined} style={{ flex: 1 }} contentContainerStyle={e.cont} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>}{pie}
-    {(aviso || error) ? <Pressable accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => { const ir = aviso?.ir; avisar(null); if (ir === '/explorar') router.dismissTo(ir); else if (ir) router.push(ir as never); }} style={[e.aviso, mal && { backgroundColor: '#5B1F2A' }]}><Icono n={mal ? 'info' : 'listo'} s={20} color={mal ? '#FFD9D2' : '#B8F2D6'} /><T fuerte t="chico" style={{ flex: 1 }} color={mal ? '#FFD9D2' : '#D6FBE8'}>{aviso?.texto ?? error}</T>{aviso?.ir && <T t="chico" fuerte color={c.tinta}>Ver</T>}</Pressable> : null}
+    {(aviso || error) ? <Pressable accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => { const ir = aviso?.ir; avisar(null); if (ir === '/explorar') router.dismissTo(ir); else if (ir) router.push(ir as never); }} style={[e.aviso, !sinCabecera && { top: 72 } /* bajo la cabecera: nunca tapa el botón Ayuda */, mal && { backgroundColor: '#5B1F2A' }]}><Icono n={mal ? 'info' : 'listo'} s={20} color={mal ? '#FFD9D2' : '#B8F2D6'} /><T fuerte t="chico" style={{ flex: 1 }} color={mal ? '#FFD9D2' : '#D6FBE8'}>{aviso?.texto ?? error}</T>{aviso?.ir && <T t="chico" fuerte color={c.tinta}>Ver</T>}</Pressable> : null}
   </View></SafeAreaView>;
 }
 
@@ -124,6 +125,7 @@ const e = StyleSheet.create({
   likes: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: c.panel2, borderRadius: 22, paddingHorizontal: 14 },
   cont: { padding: 18, paddingTop: 10, gap: 18, paddingBottom: 36 },
   aviso: { position: 'absolute', top: 8, left: 12, right: 12, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#155440', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 18, boxShadow: '0 10px 30px rgba(0,0,0,.45)' },
+  pide: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.alerta, marginHorizontal: 12, marginTop: 6, paddingHorizontal: 16, borderRadius: 18 },
   boton: { minHeight: 54, borderRadius: 27, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 42, borderRadius: 21, borderWidth: 1.5, borderColor: c.borde, paddingHorizontal: 15, justifyContent: 'center' },

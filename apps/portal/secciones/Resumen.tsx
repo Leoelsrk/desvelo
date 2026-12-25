@@ -14,19 +14,22 @@ export default function Resumen({ local }: Ctx) {
   if (error && !r) return <Error_ t={error} />;
   if (!r) return <div className="tablero"><div className="noche hueco" /><div className="caja hueco" /><div className="caja hueco" /><div className="caja hueco" /></div>;
   const d = r.x; if (!d) return <Vacio>Todavía no hay eventos. Crea el primero en Eventos.</Vacio>;
-  const total = d.ventas_barra + d.ventas_entradas + d.ventas_mesas, lleno = Math.min(100, Math.round((100 * d.ingresados) / d.aforo)), tope = Math.max(1, ...d.top.map((t: Fila) => t.unidades));
+  const total = d.ventas_barra + d.ventas_entradas + d.ventas_mesas, lleno = Math.round((100 * d.ingresados) / d.aforo), tope = Math.max(1, ...d.top.map((t: Fila) => t.unidades));
   const espera = d.cola.mas_antiguo ? Math.floor((Date.now() - +new Date(d.cola.mas_antiguo)) / 60000) : 0, abierta = !d.cerrada;
-  const nada = !d.ayuda && !d.denuncias && !d.fotos_pendientes && !d.bajo_minimo.length && espera < 6;
+  const avisos: Fila[] = d.avisos_ayuda, sinTurno = abierta && !d.de_turno;
+  const nada = !(abierta && lleno >= 90) && !avisos.length && !sinTurno && !d.denuncias && !d.fotos_pendientes && !d.bajo_minimo.length && espera < 6;
   return <><Error_ t={error} /><div className="tablero">
     <section className="noche"><div className="datos-noche"><div><h2>{d.nombre}</h2><p>{abierta ? `Abierta desde las ${hora(d.abre)}, cierra a las ${hora(d.cierra)}` : 'Noche cerrada'}</p></div>
-        <div><p className="enorme">{d.ingresados}<span> personas adentro</span></p><div className={`aforo ${lleno >= 95 ? 'lleno' : ''}`} role="meter" aria-valuenow={d.ingresados} aria-valuemin={0} aria-valuemax={d.aforo} aria-label="Aforo"><div style={{ width: `${lleno}%` }} /></div><p>{lleno}% del aforo de {d.aforo}. {d.con_app} con la app, {d.sin_app} sin ella.</p></div></div>
+        <div><p className="enorme">{d.ingresados}<span> personas adentro</span></p><div className={`aforo ${lleno >= 95 ? 'lleno' : ''}`} role="meter" aria-valuenow={d.ingresados} aria-valuemin={0} aria-valuemax={d.aforo} aria-label="Aforo"><div style={{ width: `${Math.min(100, lleno)}%` }} /></div><p>{lleno}% del aforo de {d.aforo}. {d.con_app} con la app, {d.sin_app} sin ella.</p></div></div>
       <div><h3>Llegadas cada media hora</h3><Barras que="Personas" datos={d.tramos.map((t: Fila) => ({ desde: t.desde, v: t.ingresos }))} formato={(n) => varios(n, 'persona', 'personas')} alto={176} /></div></section>
 
     <section className="caja dos"><div className="fila entre"><h3>Venta en barra</h3><a href="#caja">Ver caja</a></div><p className="cifra">{clp(d.ventas_barra)}</p><Barras que="Venta en barra" datos={d.tramos.map((t: Fila) => ({ desde: t.desde, v: t.barra }))} formato={clp} alto={184} />
       <div className="fila pares"><span>Entradas <b>{clp(d.ventas_entradas)}</b></span>{d.ventas_mesas > 0 && <span>Abonos de mesas <b>{clp(d.ventas_mesas)}</b></span>}<span>Total de la noche <b>{clp(total)}</b></span><span>Barra por persona <b>{d.ingresados ? clp(Math.round(d.barra_total / d.ingresados)) : '—'}</b></span></div></section>
 
     <section className="caja pila"><h3>Por atender</h3>
-      {d.ayuda && <Pendiente urgente i="escudo" ir="seguridad" t={`${d.ayuda.nombre ?? 'Una persona'} pidió ayuda`} d={`${d.ayuda.zona ?? 'Sin zona'}, hace ${hace(d.ayuda.creado).replace('recién', 'un momento')}`} />}
+      {avisos.map((x) => <Pendiente key={x.creado} urgente={x.estado === 'abierta'} i="escudo" ir="seguridad" t={`${x.puesto ? `${x.puesto} pide seguridad` : `${x.nombre ?? 'Una persona'} pidió ayuda`}`} d={`${x.zona ?? 'Sin zona'}, ${x.va ? (x.estado === 'llego' ? `${x.va} está ahí` : `va ${x.va}`) : `hace ${hace(x.creado).replace('recién', 'un momento')}`}`} />)}
+      {abierta && lleno >= 90 && <Pendiente i="puerta" ir="puerta" t={lleno > 100 ? 'Hay más gente que el aforo' : lleno === 100 ? 'Aforo completo' : 'El aforo está por completarse'} d={`Van ${d.ingresados} de ${d.aforo}. La puerta puede seguir registrando`} />}
+      {sinTurno && <Pendiente i="escudo" ir="seguridad" t="Nadie de seguridad de turno" d="Nadie tiene abierta la pantalla de avisos" />}
       {abierta && espera >= 6 && <Pendiente i="barra" ir="barra" t="La barra va lenta" d={`El pedido más antiguo lleva ${espera} min`} />}
       {d.denuncias > 0 && <Pendiente i="ojo" ir="moderacion" t={varios(d.denuncias, 'denuncia por revisar', 'denuncias por revisar')} d="Decide si suspender el perfil" />}
       {d.fotos_pendientes > 0 && <Pendiente i="camara" ir="moderacion" t={varios(d.fotos_pendientes, 'foto por aprobar', 'fotos por aprobar')} d="Nadie las ve hasta que las apruebes" />}

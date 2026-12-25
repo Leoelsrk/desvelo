@@ -3,14 +3,14 @@ import type { NombreIcono } from '@/componentes/iconos';
 export const ROLES: Record<string, [string, string]> = {
   recepcion: ['Recepción', 'Trabaja en la puerta: escanea entradas, confirma mayoría de edad y ve el aforo'],
   barra: ['Barra', 'Prepara y entrega pedidos, vende en caja, pausa productos y ve el inventario'],
-  seguridad: ['Seguridad', 'Recibe los avisos de ayuda con la zona del local'],
+  seguridad: ['Seguridad', 'Recibe los avisos de ayuda en su teléfono, con la zona y la foto de quien pide'],
   oficina: ['Oficina', 'No tiene un puesto fijo. Ve solo lo que marques en permisos'],
   admin: ['Administrador general', 'Ve y cambia todo, incluido el equipo y sus permisos'],
   totem: ['Tótem espejo', 'No es una persona: es la cuenta de la pantalla del espejo'],
 };
 /** Lo que administración puede sumar a cualquier persona, además de su rol. */
 export const PERMISOS: [string, [string, string, string][]][] = [
-  ['Puestos', [['recepcion', 'Puerta', 'Escanear entradas y ver el aforo'], ['barra', 'Barra', 'Pedidos, venta manual e inventario'], ['seguridad', 'Avisos de ayuda', 'Recibir y atender avisos']]],
+  ['Puestos', [['recepcion', 'Puerta', 'Escanear entradas y ver el aforo'], ['barra', 'Barra', 'Pedidos, venta manual e inventario'], ['seguridad', 'Seguridad', 'Recibir y atender avisos de ayuda']]],
   ['Mantenedores', [['carta', 'Carta y recetas', 'Productos, precios y fotos'], ['inventario', 'Inventario', 'Compras, mermas y ajustes'], ['eventos', 'Eventos', 'Crear y publicar noches'], ['mesas', 'Mesas y reservas', 'Anotar reservas, abonos y precios'], ['cortesias', 'Cortesías y códigos', 'Regalar entradas y crear descuentos'], ['promos', 'Promociones', 'Descuentos por horario y campañas'], ['instagram', 'Instagram', 'Imágenes y enlaces para publicar'], ['numeros', 'Números', 'Ventas, caja y resultados']]],
 ];
 export const nombrePermiso = (p: string) => PERMISOS.flatMap((g) => g[1]).find((x) => x[0] === p)?.[1] ?? p;
@@ -25,7 +25,7 @@ export const GRUPOS: [string, Seccion[]][] = [
     ['venta', 'Venta manual', ['admin', 'barra'], 'venta'],
     ['disponible', 'Disponibilidad', ['barra'], 'pausa'],
     ['mesas', 'Mesas y reservas', ['admin', 'mesas'], 'mesa'],
-    ['seguridad', 'Avisos de ayuda', ['admin', 'seguridad'], 'escudo'],
+    ['seguridad', 'Seguridad', ['admin', 'seguridad'], 'escudo'],
     ['moderacion', 'Moderación', ['admin'], 'ojo'],
   ]],
   ['Números', [

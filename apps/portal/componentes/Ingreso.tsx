@@ -6,9 +6,9 @@ import { disponible, entrar } from '@/lib/biometria';
 import { reiniciarUso } from '@/lib/bloqueo';
 import { mensaje, sb } from '@/lib/supabase';
 
-const TITULOS = { recepcion: 'Puerta', barra: 'Barra' }, CORREO = 'desvelo.correo';
+const TITULOS = { recepcion: 'Puerta', barra: 'Barra', seguridad: 'Seguridad' }, CORREO = 'desvelo.correo';
 
-export default function Ingreso({ puesto, motivo, ejemplo }: { puesto?: 'recepcion' | 'barra'; motivo?: string; ejemplo?: { titulo: string; correo: string; clave: string } }) {
+export default function Ingreso({ puesto, motivo, ejemplo }: { puesto?: 'recepcion' | 'barra' | 'seguridad'; motivo?: string; ejemplo?: { titulo: string; correo: string; clave: string } }) {
   const a = useAccion(); const [bio, setBio] = useState(false); const [correo, setCorreo] = useState(ejemplo?.correo ?? '');
   useEffect(() => { disponible().then(setBio); try { if (!ejemplo) setCorreo(localStorage.getItem(CORREO) ?? ''); } catch { /* sin almacenamiento */ } }, [ejemplo]);
   const listo = () => reiniciarUso();
