@@ -6,7 +6,7 @@ Necesitas tres cuentas: Supabase (base de datos), Vercel (los dos sitios) y Twil
 
 ## 1. Base de datos
 
-> El proyecto de ensayo `desvelo-ensayo` (código `khnwhngcmzzxrakoqrdl`, São Paulo) ya está creado y con las migraciones 1 a 6 cargadas; faltan desde la 7 en adelante (noche de prueba, tablero, mantenedor y permisos, conexiones, Instagram personal, mesas), que se cargan con el mismo comando del paso de la base. Para usarlo, sigue en el paso 2. Los pasos de abajo sirven para un proyecto nuevo, o para cargar migraciones posteriores.
+> El proyecto de ensayo `desvelo-ensayo` (código `khnwhngcmzzxrakoqrdl`, São Paulo) ya está creado y con las migraciones 1 a 6 cargadas; faltan desde la 7 en adelante (son 35 en total), que se cargan con el mismo comando del paso de la base. Para usarlo, sigue en el paso 2. Los pasos de abajo sirven para un proyecto nuevo, o para cargar migraciones posteriores.
 
 1. En Supabase crea un proyecto nuevo, vacío, en la región **São Paulo**. Guarda la clave de la base.
 2. En tu computador, dentro del repositorio:
@@ -61,12 +61,28 @@ El comando:
 
 Copia las variables en cada proyecto de Vercel y vuelve a desplegar ambos. Las variables se leen al compilar: cambiarlas sin desplegar no tiene efecto. `SUPABASE_SECRET_KEY` y `CRON_SECRET` van **solo en el portal**, igual que `ANTHROPIC_API_KEY` si usas el asistente.
 
+### Tu acceso a la central
+
+La primera persona de la central se agrega a mano, para que ninguna pantalla pueda regalar ese acceso:
+
+1. En Supabase → **Authentication → Users → Add user**, crea tu usuario con tu correo y una clave larga. Marca *Auto confirm*. Usa un correo distinto al de cualquier local.
+2. En **SQL Editor** ejecuta, con tu correo y tu nombre:
+
+```sql
+insert into public.central_equipo (user_id, nombre)
+select id, 'Tu nombre' from auth.users where email = 'tu@correo.cl';
+```
+
+3. Entra en `https://local.tudominio.cl/central`. Para sumar a otra persona se repiten los mismos dos pasos.
+
 ### Asistente (opcional)
 
-El asistente del planificador necesita una llave propia de la API de Claude:
+El asistente del portal y el de la central, la búsqueda de reglas por país y la lectura de PDF y fotos necesitan una llave de la API de Claude:
 
 1. En https://platform.claude.com crea una cuenta, carga saldo y pon un **límite de gasto mensual**.
 2. Crea una llave y agrégala en Vercel, en el proyecto del **portal**, como `ANTHROPIC_API_KEY`. Vuelve a desplegar. No la mandes por chat ni la guardes en el repositorio.
+
+Un cliente puede usar su propia cuenta: administración pega su llave en **Conexiones**, y desde ahí sus preguntas se cobran a esa cuenta.
 
 La cuenta de Anthropic debe permitir retención de datos por 30 días. Cuesta alrededor de US$ 0,10 a 0,20 por pregunta, según el largo; es una estimación, así que revisa el gasto real la primera semana.
 

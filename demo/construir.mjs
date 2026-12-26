@@ -68,4 +68,4 @@ for (const p of [400, 600, 700]) letra('@fontsource/inter', `inter-latin-${p}-no
 letra('@fontsource/bricolage-grotesque', 'bricolage-grotesque-latin-800-normal.woff2', 'app');
 for (const d of DEMOS) { letra('@fontsource-variable/inter', 'inter-latin-wght-normal.woff2', d); letra('@fontsource-variable/bricolage-grotesque', 'bricolage-grotesque-latin-wght-normal.woff2', d);
   writeFileSync(join(sal, d, 'index.html'), readFileSync(join(aqui, `${d}.html`), 'utf8').replace('/*base*/', readFileSync(join(aqui, 'base.css'), 'utf8'))); }
-console.log(`Demos listas en ${EVALUAR ? 'evaluacion' : 'demo'}/dist/app y ${EVALUAR ? 'evaluacion' : 'demo'}/dist/local`);
+console.log(`Demos listas en ${EVALUAR ? 'evaluacion' : 'demo'}/dist: app, local y central`);

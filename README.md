@@ -1,26 +1,32 @@
 # Desvelo
 
-Conocer gente dentro de la discoteca, esta noche. El monorepo tiene la app del asistente, el portal web del local y la base de datos con todas las reglas.
+Una plataforma para discotecas, clubes y productoras de eventos. Tiene tres partes que comparten una base de datos con todas las reglas:
+
+- **La app**: la persona compra su entrada, conoce gente dentro del local, pide en la barra y reserva mesa.
+- **El portal**: cada local o evento administra su operación completa, con un asistente de IA al centro.
+- **La central**: quien vende la plataforma administra a sus clientes, módulos, cobros y las reglas de cada país.
 
 | Carpeta | Qué es |
 |---|---|
-| `apps/movil` | App del asistente (Expo / React Native, iOS y Android; también exporta a web) |
-| `apps/portal` | Portal del local (Next.js). Administración ve todo; recepción, barra y seguridad ven solo la pantalla de su puesto; el espejo es un tótem |
+| `apps/movil` | App de los clientes (Expo / React Native, iOS y Android; también exporta a web) |
+| `apps/portal` | Portal (Next.js). Administración ve todo; recepción, caja, barra y seguridad ven solo su puesto; el espejo es un tótem; la central vive en `/central` |
 | `supabase/migrations` | Tablas, permisos y reglas del negocio (Postgres) |
 | `packages/comun` | Tipos, opciones del perfil, rompehielos y formatos compartidos |
 | `maquetas/evento` | Maqueta del planificador de eventos con asistente de IA. Se prueba con `node maquetas/evento/probar.mjs` |
-| `pruebas` | Pruebas de reglas (`noche.test.mjs`) noche completa en navegador (`recorrido.mjs`) e inscripción con huella (`accesos.mjs`) |
+| `pruebas` | Reglas y permisos (`noche.test.mjs`), asistente, documentos y redes sin conexión, y recorridos con navegador contra el sistema real |
+| `evaluacion` | Ambiente para que varios evaluadores usen las pantallas a la vez, cada uno con su propia base |
 
-## Dos demos de un solo enlace
+## Tres demos de un solo enlace
 
-`npm run demo:construir` arma dos páginas independientes, con las pantallas reales y la base de datos (las mismas migraciones y datos de prueba) corriendo dentro del navegador:
+`npm run demo:construir` arma tres páginas independientes, con las pantallas reales y la base de datos (las mismas migraciones y datos de prueba) corriendo dentro del navegador:
 
 | Carpeta | Para mostrar |
 |---|---|
 | `demo/dist/app` | Lo que ve cada persona en su teléfono. El local y las otras personas responden solos |
 | `demo/dist/local` | Lo que usa el equipo del local: administración (computador, tablet o teléfono), puerta (tablet o teléfono) y barra (tablet). La noche ya viene llena y avanza sola |
+| `demo/dist/central` | Lo que ve quien vende la plataforma: clientes, cobros, países y avisos |
 
-No necesitan servidor ni cuentas, no comparten datos entre sí y todo se borra al recargar. En las dos siempre es la 1:15 de la madrugada. Con Playwright disponible, `node demo/probar.mjs` las recorre completas.
+No necesitan servidor ni cuentas, no comparten datos entre sí y todo se borra al recargar. Siempre es la 1:15 de la madrugada. El asistente responde con reglas locales; si la página se abre como artefacto de Claude, puede usar el Claude de quien la mira. Con Playwright disponible, `node demo/probar.mjs` las recorre completas.
 
 ## Ponerlo en marcha
 
@@ -70,7 +76,7 @@ Para medir si funciona, el portal cuenta a quienes entran sin la app (Puerta), a
 
 La forma en que se paga, en la app y en el local, está en [docs/PAGOS.md](docs/PAGOS.md).
 
-Cada puesto tiene su dirección: `/` administración, `/puerta`, `/caja`, `/barra` y `/seguridad`. Los permisos se revisan en la base, no solo en el menú. En **Equipo y permisos**, administración inscribe a cada persona, elige rol y permisos, y le muestra un código de un solo uso. La persona crea su propia clave y activa su huella o rostro (passkey) desde su teléfono; el local nunca recibe la huella. El portal se cierra solo tras unos minutos sin uso.
+Cada puesto tiene su dirección: `/` administración, `/puerta`, `/caja`, `/barra` y `/seguridad`. Los permisos se revisan en la base, no solo en el menú. En **Equipo y permisos**, administración inscribe a cada persona, elige rol y permisos, y le muestra un código de un solo uso. El acceso puede valer para todos los lugares, para algunos, o para un solo evento y con fecha de término. Quien recibe permiso para administrar accesos no puede dar más de lo que tiene. La persona crea su propia clave y activa su huella o rostro (passkey) desde su teléfono; el local nunca recibe la huella. El portal se cierra solo tras unos minutos sin uso.
 
 En local la biometría funciona solo en `http://localhost:3000`, no en `127.0.0.1`.
 
@@ -95,14 +101,63 @@ Una misma cuenta administra todos los lugares de la empresa. **Mis locales** los
 
 Desvelo anota los pagos, no los hace. Tampoco calcula sueldos ni impuestos: eso lo confirma el contador.
 
-### Asistente
+### Dimensionar un evento
 
-Dentro del Planificador, **solo para administración**. Responde sobre el evento abierto, calcula, escribe informes y propone tareas, turnos, pedidos y horarios. No cambia nada: cada propuesta se marca, se aplica y se puede deshacer.
+En el Planificador, **Dimensionar** pide cuánta gente se espera, cuántas horas y si es al aire libre. Propone baños, barras, guardias, primeros auxilios, energía, agua y personal, y muestra de dónde sale cada número: norma, guía del rubro o estimación. Todo se puede corregir antes de pasarlo al plan. Es un punto de partida, no reemplaza a quien firma el plan de seguridad.
 
-- Lee el plan, las cuentas, los papeles pendientes, el inventario y los nombres y cargos del equipo. No lee perfiles, fotos, mensajes, coincidencias ni denuncias de los clientes.
-- Esos datos se envían a la API de Claude (Anthropic) para responder. Desvelo no guarda la pregunta ni la respuesta: solo cuenta cuántas hubo.
-- Cada local tiene 300 preguntas por mes. Se cambia en Supabase, en `locales.ia_tope`, porque cada pregunta cuesta plata.
-- Funciona cuando el portal tiene la llave `ANTHROPIC_API_KEY`: [docs/PUBLICAR.md](docs/PUBLICAR.md). Sin ella, el resto del portal sigue igual.
+## El asistente
+
+Es la portada del portal para administración. Se le habla o se le escribe, y al costado queda lo que pasa ahora y lo que está por resolver. **Todas las secciones siguen en el menú**: nada depende del asistente.
+
+- **Qué hace.** Responde sobre cualquier lugar de la empresa, crea eventos, pide personal y mercadería, registra documentos, da y quita accesos, dimensiona eventos y escribe informes para socios o contador.
+- **Siempre propone.** Cada cambio se muestra, la persona lo aplica y después se puede deshacer. No paga, no firma, no despide y no cambia nada por su cuenta. Los accesos y lo que borra algo se confirman con el dedo, no con la voz.
+- **Órdenes cortas** como "aplica", "deshaz" o "abre artistas" no gastan preguntas.
+- **Quién lo usa.** Solo administración. Se puede prestar con el permiso *Asistente*: esa persona ve y propone solo lo que ya podía hacer a mano.
+- **Qué no ve.** Coincidencias, mensajes, fotos, perfiles ni denuncias de los clientes, ni datos de otras empresas.
+- **Voz.** Dictar y Conversar usan el reconocimiento del navegador. Según el navegador, el audio se procesa en el teléfono o en los servidores de quien lo hizo.
+- **Costo.** 300 preguntas al mes por empresa. La central cambia el tope, y un cliente puede poner su propia llave de la API en Conexiones: entonces no hay tope y el gasto va a su cuenta.
+- Los datos necesarios se envían a la API de Claude (Anthropic). Desvelo no guarda la pregunta ni la respuesta. Sin llave, el resto del portal sigue igual.
+
+## Boletas y facturas que llegan por correo
+
+Cada lugar tiene su dirección. Lo que llega se lee, se compara con lo que ya se esperaba y queda en **Boletas y facturas**. Se registra solo cuando el correo está comprobado, quien cobra es conocido y el monto coincide. Lo demás espera una revisión, y un aviso de cambio de cuenta de banco siempre se marca. Para activarlo: [docs/PUBLICAR.md](docs/PUBLICAR.md).
+
+## Permisos, leyes e impuestos
+
+Las reglas de cada país, región y comuna se cargan desde la central **cuando se elige el lugar**, no antes. Cada una lleva su fuente y la fecha en que se revisó. En el portal, **Permisos y leyes** muestra qué pide el lugar, qué falta y qué está por vencer, y se ve en todas las pantallas. Desvelo informa: no bloquea la venta ni la apertura, y no reemplaza a la autoridad ni a un abogado.
+
+La moneda, la hora, los documentos de identidad y las retenciones salen del país de cada local. Las pantallas están en español.
+
+## Eventos privados
+
+Un evento puede pedir solicitud, ser solo para miembros, vender entradas para dos, revelar la dirección horas antes y tener noche discreta: sin espejo ni historias, y con la opción de aparecer sin foto hasta el match.
+
+## Instagram
+
+Con la cuenta conectada, comentarios y mensajes llegan a una lista con una respuesta de partida, y cada publicación muestra cuánto vendió. Nada se contesta solo. Sin conectarla, los enlaces por publicación miden igual.
+
+## La central
+
+En `/central`, para quien vende la plataforma:
+
+- **Clientes.** Alta con su primer local o evento, módulos encendidos, marca, mensualidad y estado de la cuenta.
+- **Cobros.** Las mensualidades se agregan solas; el pago se anota a mano. Una cuenta limitada conserva la puerta, la barra y la caja.
+- **Países y reglas.** Elegir un país o una comuna busca sus reglas y las deja para aprobar.
+- **Avisos y actividad.** Mensajes dentro del portal de los clientes y registro de quién cambió qué.
+- **Asistente propio**, con las mismas reglas: propone y tú aplicas.
+
+La central ve cuánto se usa la plataforma. No ve ventas, equipo, asistentes, fotos ni mensajes de los clientes. Quienes entran a la central se agregan por SQL, a propósito: [docs/PUBLICAR.md](docs/PUBLICAR.md).
+
+## Datos personales y plazos
+
+| Qué | Cuánto dura |
+|---|---|
+| Foto del espejo | Hasta el cierre de la noche, salvo denuncia abierta |
+| Mensajes, teléfono y notas de reservas | 30 días |
+| Likes, matches y detalle de denuncias | 12 meses |
+| Marca anónima de suspensión | Hasta 24 meses |
+
+Cada persona puede bajar sus datos y borrar su cuenta desde la app. Las ventas quedan en la contabilidad del local, sin su nombre.
 
 ## Mesas y reservas
 
@@ -129,6 +184,8 @@ Para dejarlo en internet, sigue [docs/PUBLICAR.md](docs/PUBLICAR.md). La direcci
 ```bash
 npm run pruebas:rapidas # las mismas reglas en segundos, sin Docker
 npm run pruebas        # reglas de negocio y permisos contra la base local
+npm run barrido        # abre todas las secciones del portal y avisa de errores
+npm run correo         # un correo con factura, de punta a punta (portal con CORREO_SECRETO=ensayo)
 ```
 
 La noche completa en navegador usa Playwright, que no está entre las dependencias, y cierra la noche de demostración. Reinicia los datos antes de repetirla:
@@ -145,8 +202,9 @@ npm run accesos && npm run recorrido                                            
 - **Pago.** Hoy es simulado y solo funciona donde `privado.config` tiene `pagos_simulados = 'si'`; por defecto está apagado. Falta conectar Webpay o Mercado Pago: el servidor debe llamar a `confirmar_pago` al recibir la confirmación, y el inicio del pago va en `apps/movil/src/lib/pago.ts`.
 - **Boleta electrónica (SII).** Solo existe el campo para guardar el folio.
 - **SMS.** Falta contratar el proveedor del código de ingreso. Los pasos están en [docs/PUBLICAR.md](docs/PUBLICAR.md).
-- **Instagram automático.** Publicar sin subir a mano exige una cuenta profesional del local y permisos de Meta.
+- **Instagram.** Leer y contestar exige una cuenta profesional y que Meta apruebe la aplicación. Publicar se hace a mano.
+- **Asistente.** Sus respuestas con Claude real, la lectura de documentos y la voz con micrófono están por probar con una llave propia.
 - **Notificaciones push.** Los avisos solo se ven con la app o la pestaña abierta.
 - **Fotos de galería.** Las aprueba una persona en Moderación; no hay filtro automático.
 - **Teléfonos físicos.** Falta probar en iPhone y Android, también en Safari y Chrome de celular. La app nativa aún usa el ícono de Expo; la web ya tiene el suyo.
-- **Revisión legal** de datos personales, publicidad de alcohol, promociones y condiciones de venta.
+- **Revisión legal** de datos personales, publicidad de alcohol, promociones y condiciones de venta, en cada país donde se use.
