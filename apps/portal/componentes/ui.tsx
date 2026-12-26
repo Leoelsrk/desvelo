@@ -25,9 +25,9 @@ export const Dato = ({ t, v, n, alerta }: { t: string; v: React.ReactNode; n?: s
   <div className={`caja dato ${alerta ? 'alerta' : ''}`}><span className="suave" style={alerta ? { color: 'inherit' } : undefined}>{t}</span><b>{v}</b>{n && <span className="suave">{n}</span>}</div>
 );
 
-export function FotoPrivada({ ruta, alt }: { ruta: string; alt: string }) {
+export function FotoPrivada({ ruta, alt, cubo }: { ruta: string; alt: string; cubo?: 'fotos' | 'papeles' }) {
   const [u, setU] = useState<string | null>(null);
-  useEffect(() => { let v = true; urlFoto(ruta).then((x) => v && setU(x)); return () => { v = false; }; }, [ruta]);
+  useEffect(() => { let v = true; urlFoto(ruta, cubo).then((x) => v && setU(x)); return () => { v = false; }; }, [ruta, cubo]);
   // eslint-disable-next-line @next/next/no-img-element
   return u ? <img src={u} alt={alt} /> : <div style={{ aspectRatio: '3/4', background: 'var(--tenue)', borderRadius: 14 }} />;
 }

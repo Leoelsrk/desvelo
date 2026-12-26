@@ -622,6 +622,37 @@ test('conexión: entradas, cobros y ventas del sistema del local quedan registra
   const tb = await rpc(S.admin, 'tablero', { p_local: id.local }); assert.equal(tb.tramos.reduce((s, x) => s + (x.ingresos ?? 0), 0), tb.ingresados);
 });
 
+test('papeles: privados, con fecha de la foto, y solo de quien tiene el permiso', async () => {
+  const L = { local_id: id.local }, { data: [p], error } = await S.admin.from('papeles').insert({ ...L, nombre: 'Resolución sanitaria', estado: 'listo', vence: '2020-01-01' }).select(); assert.ok(!error, error?.message);
+  const ruta = `${id.local}/${randomUUID()}.jpg`, sube = (c, r) => c.storage.from('papeles').upload(r, jpg(), { contentType: 'image/jpeg' });
+  assert.ok((await sube(S.barra, ruta)).error); assert.ok((await sube(S.ajeno, ruta)).error); assert.ok((await sube(S.admin, `${id.otro}/x.jpg`)).error, 'no sube a la carpeta de otro local'); assert.equal((await sube(S.admin, ruta)).error, null);
+  const q1 = (await S.admin.from('papeles').update({ archivo: ruta }).eq('id', p.id).select()).data[0]; assert.ok(q1.archivo_en, 'queda la fecha de la foto');
+  assert.ok((await S.admin.from('papeles').update({ archivo_en: '2020-01-01' }).eq('id', p.id)).error, 'nadie cambia esa fecha a mano'); assert.ok((await S.admin.from('papeles').update({ archivo: `${id.otro}/x.jpg` }).eq('id', p.id)).error);
+  for (const x of ['barra', 'recepcion', 'ajeno', 'ana']) { assert.equal((await S[x].from('papeles').select('*')).data?.length ?? 0, 0, x); assert.ok((await S[x].storage.from('papeles').createSignedUrl(ruta, 60)).error, x); }
+  await falla(rpc(S.barra, 'avisos_plan', { p_local: id.local }), /rol/); assert.equal((await rpc(S.admin, 'avisos_plan', { p_local: id.local })).papeles.length, 1);
+  // Un papel vencido avisa y no impide nada: la noche sigue abierta y se puede publicar.
+  assert.equal((await S.admin.from('noches').update({ publicada: true }).eq('id', id.noche).select()).data.length, 1);
+});
+
+test('planificador: un plan por evento, permisos, plata real que cuadra con la caja y nada de otro local', async () => {
+  const plan = { p_noche: id.noche, p_tipo: 'club', p_plata: { personas: 100, gasto: 9000 }, p_tarjetas: [{ zona: 'permisos', titulo: 'Permiso municipal', para: '2020-01-01' }, { zona: 'personal', titulo: 'Guardias', para: '2030-01-01', cantidad: 4, costo: 45000 }], p_horas: [{ hora: '23:00', que: 'Se abre la puerta' }] };
+  for (const x of ['barra', 'recepcion', 'ajeno', 'ana']) await falla(rpc(S[x], 'crear_plan', plan), /rol/);
+  await rpc(S.admin, 'crear_plan', plan); await falla(rpc(S.admin, 'crear_plan', plan), /ya tiene un plan/);
+  const d = await rpc(S.admin, 'plan_noche', { p_noche: id.noche }), [a, b] = d.tarjetas; assert.deepEqual([d.plan.precio, a.titulo, b.cantidad, d.horas.length], [8000, 'Permiso municipal', 4, 1]); assert.equal(d.papeles[0].nombre, 'Resolución sanitaria');
+  const caja = (await rpc(S.admin, 'caja_noche', { p_noche: id.noche })).medios, suma = (c) => caja.filter((m) => m.concepto === c).reduce((t, m) => t + m.neto, 0);
+  assert.ok(suma('Barra') > 0); assert.deepEqual([d.real.entrada, d.real.barra], [suma('Entrada'), suma('Barra')]); assert.equal(d.real.personas, (await rpc(S.admin, 'resumen_noche', { p_noche: id.noche })).ingresados);
+  assert.equal((await rpc(S.admin, 'avisos_plan', { p_local: id.local })).eventos[0].atrasadas, 1);
+  // Con el permiso marcado planifica, pero no ve las ventas. Sin él, nada.
+  await sesion('plan', false); const { id: fila } = await uno(`insert into equipo (local_id, user_id, nombre, rol, permisos) values ($1,$2,'Plan','oficina','{planificar}') returning id`, [id.local, id.plan]);
+  const suyo = await rpc(S.plan, 'plan_noche', { p_noche: id.noche }); assert.equal(suyo.real, null); assert.equal(suyo.gasto_habitual, null);
+  assert.equal((await S.plan.from('plan_tarjetas').update({ estado: 2 }).eq('id', a.id).select()).data[0].estado, 2); assert.equal((await S.plan.from('planes').update({ personas: 150 }).eq('noche_id', id.noche).select()).data[0].personas, 150);
+  const base = { noche_id: id.noche, local_id: id.local, titulo: 'X', para: '2030-01-01' }; assert.equal((await S.plan.from('plan_tarjetas').insert({ ...base, zona: 'publico' }).select()).error, null); assert.ok((await S.plan.from('plan_tarjetas').insert({ ...base, zona: 'otra' })).error);
+  assert.ok((await S.ajeno.from('plan_tarjetas').insert({ ...base, local_id: id.otro, zona: 'publico' })).error, 'no cuelga tarjetas del evento de otro local');
+  assert.equal((await S.plan.from('papeles').select('*')).data.length, 0); assert.ok((await S.plan.from('planes').insert({ noche_id: id.noche, local_id: id.local, tipo: 'club' })).error);
+  await S.admin.from('equipo').update({ permisos: [] }).eq('id', fila); await falla(rpc(S.plan, 'plan_noche', { p_noche: id.noche }), /rol/);
+  for (const t of ['planes', 'plan_tarjetas', 'plan_horas']) for (const x of ['plan', 'barra', 'ajeno', 'ana']) assert.equal((await S[x].from(t).select('*')).data?.length ?? 0, 0, `${t} ${x}`);
+});
+
 test('cierre: se apaga todo, se reembolsa lo pendiente y las fotos quedan por borrar', async () => {
   const ruta = (await uno(`select ruta from fotos where user_id=$1 and tipo='espejo' and retirada_en is null`, [id.ana])).ruta;
   await falla(rpc(S.barra, 'cerrar_noche', { p_noche: id.noche }), /rol/);

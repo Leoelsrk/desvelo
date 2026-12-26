@@ -1,8 +1,9 @@
 'use client';
-import { clp, hace, hora } from 'comun';
+import { clp, fecha, hace, hora } from 'comun';
 import Barras from '@/componentes/Barras';
 import { Icono, NombreIcono } from '@/componentes/iconos';
 import { Ctx, Error_, Vacio } from '@/componentes/ui';
+import { estadoPapel } from '@/lib/plan';
 import { Fila, rpc, useDatos } from '@/lib/supabase';
 
 const Pendiente = ({ i, t, d, ir, urgente }: { i: NombreIcono; t: string; d: string; ir: string; urgente?: boolean }) => <a className={`pendiente ${urgente ? 'urgente' : ''}`} href={`#${ir}`}><Icono n={i} /><span><b>{t}</b><span>{d}</span></span></a>;
@@ -11,13 +12,14 @@ const varios = (n: number, uno: string, mas: string) => `${n} ${n === 1 ? uno : 
 /** Lo que jefatura mira de un vistazo: cuánta gente hay, cuánto se vende, cómo va la barra y qué hay que atender. */
 export default function Resumen({ local }: Ctx) {
   const { datos: r, error } = useDatos(() => rpc<Fila | null>('tablero', { p_local: local }).then((x) => ({ x })), [local], 8000);
+  const { datos: plan } = useDatos(() => rpc<Fila>('avisos_plan', { p_local: local }), [local], 60000), papeles = (plan?.papeles ?? []) as Fila[], atrasos = (plan?.eventos ?? []) as Fila[], urge = papeles.filter((p) => estadoPapel(p)[1] === 'mal');
   if (error && !r) return <Error_ t={error} />;
   if (!r) return <div className="tablero"><div className="noche hueco" /><div className="caja hueco" /><div className="caja hueco" /><div className="caja hueco" /></div>;
   const d = r.x; if (!d) return <Vacio>Todavía no hay eventos. Crea el primero en Eventos.</Vacio>;
   const total = d.ventas_barra + d.ventas_entradas + d.ventas_mesas, lleno = Math.round((100 * d.ingresados) / d.aforo), tope = Math.max(1, ...d.top.map((t: Fila) => t.unidades));
   const espera = d.cola.mas_antiguo ? Math.floor((Date.now() - +new Date(d.cola.mas_antiguo)) / 60000) : 0, abierta = !d.cerrada;
   const avisos: Fila[] = d.avisos_ayuda, sinTurno = abierta && !d.de_turno;
-  const nada = !(abierta && (lleno >= 90 || d.por_cobrar.cantidad)) && !avisos.length && !sinTurno && !d.denuncias && !d.fotos_pendientes && !d.bajo_minimo.length && espera < 6;
+  const nada = !papeles.length && !atrasos.length && !(abierta && (lleno >= 90 || d.por_cobrar.cantidad)) && !avisos.length && !sinTurno && !d.denuncias && !d.fotos_pendientes && !d.bajo_minimo.length && espera < 6;
   return <><Error_ t={error} /><div className="tablero">
     <section className="noche"><div className="datos-noche"><div><h2>{d.nombre}</h2><p>{abierta ? `Abierta desde las ${hora(d.abre)}, cierra a las ${hora(d.cierra)}` : 'Noche cerrada'}</p></div>
         <div><p className="enorme">{d.ingresados}<span> personas adentro</span></p><div className={`aforo ${lleno >= 95 ? 'lleno' : ''}`} role="meter" aria-valuenow={d.ingresados} aria-valuemin={0} aria-valuemax={d.aforo} aria-label="Aforo"><div style={{ width: `${Math.min(100, lleno)}%` }} /></div><p>{lleno}% del aforo de {d.aforo}. {d.con_app} con la app, {d.sin_app} sin ella.</p>{d.papel.ventanilla + d.papel.externas > 0 && <p>{varios(d.papel.ventanilla, 'entrada vendida', 'entradas vendidas')} en ventanilla{d.papel.externas > 0 ? ` y ${d.papel.externas} de otra ticketera` : ''}.</p>}</div></div>
@@ -35,6 +37,8 @@ export default function Resumen({ local }: Ctx) {
       {d.denuncias > 0 && <Pendiente i="ojo" ir="moderacion" t={varios(d.denuncias, 'denuncia por revisar', 'denuncias por revisar')} d="Decide si suspender el perfil" />}
       {d.fotos_pendientes > 0 && <Pendiente i="camara" ir="moderacion" t={varios(d.fotos_pendientes, 'foto por aprobar', 'fotos por aprobar')} d="Nadie las ve hasta que las apruebes" />}
       {d.bajo_minimo.length > 0 && <Pendiente i="cajas" ir="inventario" t="Stock bajo el mínimo" d={d.bajo_minimo.join(', ')} />}
+      {papeles.length > 0 && <Pendiente i="papel" ir="papeles" t={urge.length ? varios(urge.length, 'papel vencido o que falta', 'papeles vencidos o que faltan') : varios(papeles.length, 'papel por vencer o en trámite', 'papeles por vencer o en trámite')} d={(urge.length ? urge : papeles).slice(0, 3).map((p) => p.nombre).join(', ')} />}
+      {atrasos.map((e) => <Pendiente key={e.id} i="lienzo" ir="planificar" t={varios(e.atrasadas, 'tarea atrasada', 'tareas atrasadas')} d={`Para ${e.nombre}, ${fecha(e.abre)}`} />)}
       {nada && <p className="suave">Todo en orden por ahora.</p>}</section>
 
     <section className="caja pila"><div className="fila entre"><h3>La barra ahora</h3><a href="#barra">Ver pedidos</a></div>

@@ -3,17 +3,26 @@ import { sb } from './supabase';
 /** Dirección pública de una imagen del local (carta o afiche). */
 export const urlPublica = (ruta: string) => sb.storage.from('publico').getPublicUrl(ruta).data.publicUrl;
 
-/** Achica la imagen en el navegador y la sube como JPEG. Así una foto de 8 MB del teléfono queda en unos 150 KB. */
-export async function subirImagen(local: string, carpeta: 'carta' | 'eventos', archivo: File, lado: number) {
+/** Achica la imagen en el navegador y la deja como JPEG. Así una foto de 8 MB del teléfono queda en unos 150 KB. */
+async function achicar(archivo: File, lado: number) {
   if (!archivo.type.startsWith('image/')) throw new Error('Elige una imagen, por ejemplo JPG o PNG.');
   const i = await createImageBitmap(archivo).catch(() => { throw new Error('No se pudo leer esa imagen. Prueba guardándola como JPG o PNG.'); });
   const e = Math.min(1, lado / Math.max(i.width, i.height)), c = document.createElement('canvas');
   c.width = Math.round(i.width * e); c.height = Math.round(i.height * e);
   const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height); i.close();
   const b = await new Promise<Blob | null>((si) => c.toBlob(si, 'image/jpeg', 0.84)); if (!b) throw new Error('No se pudo preparar la imagen.');
-  const ruta = `${local}/${carpeta}/${crypto.randomUUID()}.jpg`, r = await sb.storage.from('publico').upload(ruta, b, { contentType: 'image/jpeg', cacheControl: '31536000' });
+  return b;
+}
+export async function subirImagen(local: string, carpeta: 'carta' | 'eventos', archivo: File, lado: number) {
+  const b = await achicar(archivo, lado), ruta = `${local}/${carpeta}/${crypto.randomUUID()}.jpg`, r = await sb.storage.from('publico').upload(ruta, b, { contentType: 'image/jpeg', cacheControl: '31536000' });
   if (r.error) throw new Error('No se pudo subir la imagen. Intenta otra vez.');
   return ruta;
 }
 /** La imagen anterior se borra después de guardar; si falla, solo queda un archivo de más. */
 export const borrarImagen = (ruta?: string | null) => { if (ruta) sb.storage.from('publico').remove([ruta]).catch(() => {}); };
+/** Papeles del local: foto o PDF, en un espacio privado. */
+export async function subirPapel(local: string, archivo: File) {
+  const esPdf = archivo.type === 'application/pdf'; if (esPdf && archivo.size > 10485760) throw new Error('El PDF pesa más de 10 MB. Guárdalo más liviano o súbelo como foto.');
+  const b = esPdf ? archivo : await achicar(archivo, 2000), ruta = `${local}/${crypto.randomUUID()}.${esPdf ? 'pdf' : 'jpg'}`, r = await sb.storage.from('papeles').upload(ruta, b, { contentType: esPdf ? 'application/pdf' : 'image/jpeg' });
+  if (r.error) throw new Error('No se pudo subir el archivo. Intenta otra vez.'); return ruta;
+}

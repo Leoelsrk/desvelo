@@ -3,11 +3,12 @@ import './reloj';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import estilos from 'virtual:estilos';
-import { alCambiar, cambio, llamar, root } from './base';
+import { alCambiar, archivos, cambio, llamar, root } from './base';
 import { huellas, sesiones } from './cliente';
 import { $, arrancar, equipo, fallo, guardarFoto, uno } from './comun';
 import { foto, LOOKS } from './dibujo';
 import Portal from '../../apps/portal/componentes/Portal';
+import { iso, mas, MODELOS } from '../../apps/portal/lib/plan';
 
 const NOMBRES = 'Martina,Benjamín,Sofía,Vicente,Florencia,Matías,Josefa,Joaquín,Catalina,Tomás,Antonia,Lucas,Emilia,Agustín,Trinidad,Cristóbal,Amanda,Felipe,Constanza,Ignacio,Javiera,Sebastián,Valentina,Rodrigo,Daniela,Camilo,Paula,Gonzalo,Millaray,Andrés,Fernanda,Bastián,Isidora,Maximiliano,Renata,Diego,Laura,Esteban,Carla,Pablo'.split(',');
 const nueva = (n: number, estado: 'usada' | 'vigente', noche: string) => root(`with u as (insert into auth.users (phone, phone_confirmed_at) select '569' || (10000000 + floor(random() * 89999999))::int, now() from generate_series(1, $1::int) i returning id), f as (select id, row_number() over () as i, random() as r from u),
@@ -59,6 +60,28 @@ async function llenar(noche: string) {
   for (let i = 0; i < 3; i++) await pedido(true);
   const agua = await uno(`select id from productos where nombre = 'Mojito'`); await llamar(cajera, 'venta_manual', { p_local: local, p_items: JSON.stringify([{ producto_id: agua.id, cantidad: 2 }]), p_medio: 'efectivo', p_clave: crypto.randomUUID(), p_a_barra: true });
   const barra = await equipo('barra'), cola = await root(`select id from pedidos where estado = 'pagado' order by codigo`); for (const i of [0, 0, 1, 1, 2]) await llamar(barra, 'barra_avanzar', { p_pedido: cola[i].id });
+  await planear(local, noche, prox.id);
+}
+/** Un papel dibujado, que dice a la vista que es de ejemplo. */
+function hoja(titulo: string, lineas: string[]) {
+  const c = document.createElement('canvas'); c.width = 900; c.height = 1160; const x = c.getContext('2d')!; x.fillStyle = '#FBFAF6'; x.fillRect(0, 0, 900, 1160); x.fillStyle = '#2B2540'; x.font = '700 54px Inter, sans-serif'; x.fillText(titulo, 80, 170, 740); x.font = '400 32px Inter, sans-serif'; lineas.forEach((l, i) => x.fillText(l, 80, 270 + i * 58, 740));
+  x.fillStyle = '#E4E0EC'; for (let i = 0; i < 9; i++) x.fillRect(80, 560 + i * 46, i % 3 === 2 ? 480 : 740, 14); x.save(); x.translate(450, 760); x.rotate(-0.42); x.fillStyle = 'rgba(217,74,56,.55)'; x.font = '800 132px Inter, sans-serif'; x.textAlign = 'center'; x.fillText('EJEMPLO', 0, 0); x.restore();
+  return new Promise<Blob>((si) => c.toBlob((b) => si(b!), 'image/jpeg', 0.85));
+}
+/** Papeles del local y el plan de dos eventos: el de hoy, para comparar con lo que pasó, y el próximo, a medio armar. */
+async function planear(local: string, noche: string, prox: string) {
+  const hoy = iso(new Date()), jefe = await equipo('admin');
+  for (const [nombre, estado, vence, a_cargo, detalle, con] of [
+    ['Resolución sanitaria', 'listo', mas(hoy, 220), 'Paula Vera', 'El original está en la oficina', 1], ['Patente de alcoholes', 'listo', mas(hoy, 5), 'Paula Vera', 'Se paga cada semestre en el municipio', 1], ['Extintores', 'listo', mas(hoy, 96), 'Marcos Leiva', 'Son 5, foto con la fecha de carga', 1],
+    ['Plan de evacuación', 'listo', null, '', 'Con el aforo y las salidas', 1], ['Seguro del local', 'tramite', null, 'Paula Vera', 'Esperando la póliza nueva', 0], ['Certificado eléctrico', 'falta', null, '', '', 0]] as const) {
+    const ruta = con ? `${local}/${crypto.randomUUID()}.jpg` : null; if (ruta) { archivos.set(ruta, URL.createObjectURL(await hoja(nombre, ['Club Demo', vence ? `Vence el ${vence.split('-').reverse().join('-')}` : 'Sin vencimiento']))); await root(`insert into storage.objects (bucket_id, name) values ('papeles', $1)`, [ruta]); }
+    await root('insert into papeles (local_id, nombre, estado, vence, a_cargo, detalle, archivo) values ($1, $2, $3, $4, $5, $6, $7)', [local, nombre, estado, vence, a_cargo, detalle, ruta]); }
+  const costos: Record<string, [number, string]> = { 'Derechos de música': [90000, 'Paula Vera'], 'Confirmar artistas y horarios': [900000, 'Camila Rojas'], Guardias: [45000, 'Marcos Leiva'], Barra: [40000, 'Paula Vera'], 'Caja y puerta': [38000, 'Paula Vera'], 'Alcohol y bebidas': [780000, ''], 'Hielo y vasos': [85000, ''], 'Limpieza después del cierre': [70000, 'Paula Vera'], 'Avisos pagados': [120000, 'Camila Rojas'], 'Afiche e historias': [0, 'Camila Rojas'], 'Revisar los papeles del local': [0, 'Paula Vera'], 'Abrir la venta': [0, 'Camila Rojas'] };
+  for (const [id, personas, precio, gasto, mesas, dias] of [[noche, 260, 8000, 9000, 260000, 0], [prox, 320, 6000, 9000, 220000, 7]] as const) { const dia = mas(hoy, dias), m = MODELOS.club;
+    await llamar(jefe, 'crear_plan', { p_noche: id, p_tipo: 'club', p_plata: JSON.stringify({ personas, precio, gasto, mesas, auspicio: 150000 }), p_horas: JSON.stringify(m.horas.map(([hora, que], i) => ({ hora, que, a_cargo: ['Camila Rojas', 'Paula Vera', '', 'Marcos Leiva', '', 'Marcos Leiva', 'Paula Vera'][i] }))),
+      p_tarjetas: JSON.stringify(m.tarjetas.map(([zona, titulo, detalle, antes, cantidad]) => ({ zona, titulo, detalle, para: mas(dia, -(dias && antes > 7 && zona === 'permisos' ? 8 : antes)), cantidad: zona === 'personal' ? Math.max(2, Math.round((cantidad ?? 1) * 0.7)) : 1, costo: costos[titulo]?.[0] ?? 0, a_cargo: costos[titulo]?.[1] ?? '' }))) });
+    if (!dias) { await root('update plan_tarjetas set estado = 2 where noche_id = $1', [id]); await root(`update plan_horas set hecho = true where noche_id = $1 and hora between '20:00' and '23:00'`, [id]); }
+    else await root(`update plan_tarjetas set estado = case when titulo in ('Confirmar artistas y horarios','Afiche e historias','Avisos pagados','Abrir la venta') then 2 when titulo in ('Guardias','Barra') then 1 else 0 end where noche_id = $1`, [id]); }
 }
 async function pedido(enCaja = false) {
   const e = await uno(`select user_id from entradas where estado = 'usada' and not alcohol_bloqueado order by random() limit 1`), pd = await root(`select id from productos where activo and not pausado order by random() limit 1 + (random() < 0.4)::int`);

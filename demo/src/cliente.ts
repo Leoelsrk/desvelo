@@ -91,10 +91,10 @@ export function createClient(quien: string) {
     storage: { from: (cubo: string) => ({
       getPublicUrl: (ruta: string) => ({ data: { publicUrl: archivos.get(ruta) ?? '' } }),
       remove: (rutas: string[]) => envolver(async () => { for (const r of rutas) { await como(uid, 'delete from storage.objects where bucket_id = $1 and name = $2', [cubo, r]); archivos.delete(r); } return rutas; }),
-      upload: (ruta: string, x: Blob | ArrayBuffer, _?: Fila) => envolver(async () => { await como(uid, `insert into storage.objects (bucket_id, name) values ($1, $2)`, [cubo, ruta]); archivos.set(ruta, URL.createObjectURL(new Blob([x], { type: 'image/jpeg' }))); return { path: ruta }; }),
+      upload: (ruta: string, x: Blob | ArrayBuffer, o?: Fila) => envolver(async () => { await como(uid, `insert into storage.objects (bucket_id, name) values ($1, $2)`, [cubo, ruta]); archivos.set(ruta, URL.createObjectURL(new Blob([x], { type: o?.contentType ?? 'image/jpeg' }))); return { path: ruta }; }),
       // La página no puede volver a pedir un archivo que guardó en memoria: se copia desde la imagen.
       download: (ruta: string) => envolver(async () => { const r = await como(uid, `select 1 from storage.objects where bucket_id = 'fotos' and name = $1`, [ruta]), i = new Image(); if (!r.length || !archivos.has(ruta)) throw new Error('No encontrada'); i.src = archivos.get(ruta)!; await i.decode(); const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d')!.drawImage(i, 0, 0); return new Promise<Blob>((si) => c.toBlob((b) => si(b!), 'image/jpeg', 0.92)); }),
-      createSignedUrl: (ruta: string, _: number) => envolver(async () => { const r = await como(uid, `select 1 from storage.objects where bucket_id = 'fotos' and name = $1`, [ruta]); if (!r.length || !archivos.has(ruta)) throw new Error('No encontrada'); return { signedUrl: archivos.get(ruta)! }; }),
+      createSignedUrl: (ruta: string, _: number) => envolver(async () => { const r = await como(uid, `select 1 from storage.objects where bucket_id = $1 and name = $2`, [cubo, ruta]); if (!r.length || !archivos.has(ruta)) throw new Error('No encontrada'); return { signedUrl: archivos.get(ruta)! }; }),
     }) },
   };
 }

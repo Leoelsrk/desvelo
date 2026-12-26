@@ -26,6 +26,8 @@ import Instagram from '@/secciones/Instagram';
 import MiAcceso from '@/secciones/MiAcceso';
 import Mesas from '@/secciones/Mesas';
 import Noches from '@/secciones/Noches';
+import Papeles from '@/secciones/Papeles';
+import Planificar from '@/secciones/Planificar';
 import Promos from '@/secciones/Promos';
 import Puerta from '@/secciones/Puerta';
 import Reembolsos from '@/secciones/Reembolsos';
@@ -37,10 +39,10 @@ import Ventanilla from '@/secciones/Ventanilla';
 
 const VISTAS: Record<string, React.ComponentType<Ctx>> = {
   resumen: Resumen, puerta: Puerta, barra: Barra, cobrar: Cobrar, ventanilla: Ventanilla, venta: VentaManual, disponible: Disponibilidad, seguridad: Seguridad, moderacion: Moderacion, caja: Caja, resultados: Resultados, reembolsos: Reembolsos,
-  mesas: Mesas, noches: Noches, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
+  mesas: Mesas, noches: Noches, planificar: Planificar, papeles: Papeles, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
 };
 const DE_PUESTO = ['puerta', 'barra', 'cobrar', 'ventanilla', 'venta', 'disponible', 'seguridad', 'inventario', 'mi-acceso'];
-const CORTOS: Record<string, string> = { codigos: 'Cortesías', mesas: 'Mesas', 'mi-acceso': 'Acceso', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Seguridad', caja: 'Caja', cobrar: 'Cobrar', ventanilla: 'Entradas', venta: 'Vender' };
+const CORTOS: Record<string, string> = { codigos: 'Cortesías', planificar: 'Planificar', papeles: 'Papeles', mesas: 'Mesas', 'mi-acceso': 'Acceso', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Seguridad', caja: 'Caja', cobrar: 'Cobrar', ventanilla: 'Entradas', venta: 'Vender' };
 const EN_PUESTO: Record<string, string> = { barra: 'Pedidos', cobrar: 'Cobrar', ventanilla: 'Entradas', 'mi-acceso': 'Acceso' };
 
 function Reloj() {

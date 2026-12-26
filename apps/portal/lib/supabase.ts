@@ -46,7 +46,7 @@ export function useDatos<T>(cargar: () => Promise<T>, deps: unknown[], cada = 0)
 }
 
 /** Abre una foto privada con una URL firmada que dura un minuto. */
-export async function urlFoto(ruta: string) {
-  const { data } = await sb.storage.from('fotos').createSignedUrl(ruta, 60);
+export async function urlFoto(ruta: string, cubo: 'fotos' | 'papeles' = 'fotos') {
+  const { data } = await sb.storage.from(cubo).createSignedUrl(ruta, 60);
   return data?.signedUrl ?? null;
 }
