@@ -1,4 +1,4 @@
-import { clp } from 'comun';
+import { clp, hora } from 'comun';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -26,7 +26,7 @@ function Retiro({ p }: { p: Pedido }) {
 function EnCaja({ p }: { p: Pedido }) {
   const { recargar } = useDesvelo(), { ocupado, correr } = useAccion();
   return <View style={{ backgroundColor: '#fff', borderRadius: 26, overflow: 'hidden' }}><View style={{ backgroundColor: '#F5C26B', padding: 18, alignItems: 'center' }}><T fuerte color="#3A2503">Di este número en la caja</T><T t="gigante" color="#3A2503" style={{ fontSize: 46, lineHeight: 50 }}>#{p.codigo}</T></View>
-    <View style={{ padding: 18, alignItems: 'center', gap: 8 }}><T t="titulo" color={c.negro}>{clp(p.total)}</T><T color="#4A3F66" style={{ textAlign: 'center' }}>{p.items.map((i) => `${i.cantidad} ${i.nombre}`).join(', ')}{p.es_invitacion ? `, para ${p.invitado}` : ''}</T><T color="#4A3F66" style={{ textAlign: 'center' }}>{p.es_invitacion ? 'La invitación se envía cuando pagas.' : 'La barra lo prepara cuando pagas.'}</T>
+    <View style={{ padding: 18, alignItems: 'center', gap: 8 }}><T t="titulo" color={c.negro}>{clp(p.total)}</T><T color="#4A3F66" style={{ textAlign: 'center' }}>{p.items.map((i) => `${i.cantidad} ${i.nombre}`).join(', ')}{p.es_invitacion ? `, para ${p.invitado}` : ''}</T><T color="#4A3F66" style={{ textAlign: 'center' }}>{p.es_invitacion ? 'La invitación se envía cuando pagas.' : 'La barra lo prepara cuando pagas.'}{p.vence ? ` Tienes hasta las ${hora(p.vence)}.` : ''}</T>
       <Pressable accessibilityRole="button" disabled={ocupado} onPress={() => correr(async () => { await rpc('cancelar_en_caja', { p_pedido: p.id }); await recargar(); })} style={{ minHeight: 44, justifyContent: 'center' }}><T fuerte color="#5B2FB5">Cancelar pedido</T></Pressable></View></View>;
 }
 

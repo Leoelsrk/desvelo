@@ -2,7 +2,7 @@
 import { clp, fecha, formato, hora, palabra, simbolo } from 'comun';
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState } from 'react';
-import { aUnidad, Ctx, deUnidad, Error_, useAccion, Vacio } from '@/componentes/ui';
+import { ConMotivo, aUnidad, Ctx, deUnidad, Error_, useAccion, Vacio } from '@/componentes/ui';
 import { Fila, rpc, useDatos } from '@/lib/supabase';
 import { APP, enlaceDe } from './Codigos';
 import { MEDIOS } from './Cobrar';
@@ -44,6 +44,6 @@ export default function Ventanilla({ local }: Ctx) {
         <p className="suave">Cobra primero y toca cómo pagó. Con eso queda registrada.</p>{a.aviso}</section>
       <section className="caja pila" aria-label="Últimas ventas"><h3>Últimas ventas</h3><p className="suave">{n.nombre}: {n.ventanilla} en ventanilla{n.externas > 0 ? ` y ${n.externas} de otro sistema` : ''}.</p>
         {d.ventas.map((v: Fila) => <div key={v.id} className="fila entre"><span><b>{v.cantidad}</b> {v.cantidad === 1 ? 'entrada' : 'entradas'}, {clp(v.total)}<br /><span className="suave">{hora(v.creado)}, {(MEDIOS.find((m) => m[0] === v.medio)?.[1] ?? 'Sin cobro').toLowerCase()}</span></span>
-          <span className="fila"><button className="b chico" onClick={() => { a.setAviso(null); setBoletos({ codigos: v.codigos, noche: v.noche }); }}>Códigos</button><button className="b chico rojo" disabled={a.ocupado} onClick={() => a.correr(async () => { await rpc('ventanilla_anular', { p_venta: v.id }); setBoletos(null); recargar(); return `Venta anulada. Devuelve ${clp(v.total)} a la persona.`; })}>Anular</button></span></div>)}
+          <span className="fila"><button className="b chico" onClick={() => { a.setAviso(null); setBoletos({ codigos: v.codigos, noche: v.noche }); }}>Códigos</button><ConMotivo texto="Anular" motivos={['Me equivoqué al marcar', 'La persona se arrepintió', 'Pagó de otra forma']} ocupado={a.ocupado} onHacer={(m) => a.correr(async () => { await rpc('ventanilla_anular', { p_venta: v.id, p_motivo: m }); setBoletos(null); recargar(); return `Venta anulada. Devuelve ${clp(v.total)} a la persona.`; })} /></span></div>)}
         {!d.ventas.length && <p className="suave">Todavía no se vende ninguna.</p>}</section></div></>;
 }

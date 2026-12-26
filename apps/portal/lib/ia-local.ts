@@ -7,7 +7,7 @@ import { CARGOS, MEDIDAS, MEDIOS, renglon, TRATOS } from './operacion';
 import { corta, iso } from './plan';
 import type { Fila } from './supabase';
 
-const SECCIONES: Record<string, string> = { pendientes: 'Por revisar', personal: 'Personal y turnos', proveedores: 'Proveedores y pedidos', artistas: 'Artistas', papeles: 'Documentos', recibidos: 'Boletas y facturas', normas: 'Permisos y leyes', inventario: 'Inventario', noches: 'Eventos', accesos: 'Solicitudes y miembros', planificar: 'Planificador', informes: 'Informes', caja: 'Caja de la noche', resultados: 'Resultados', carta: 'Carta y recetas', mesas: 'Mesas y reservas', codigos: 'Cortesías y códigos', instagram: 'Instagram', equipo: 'Equipo y permisos', conexiones: 'Conexiones' };
+const SECCIONES: Record<string, string> = { pendientes: 'Por revisar', personal: 'Personal y turnos', proveedores: 'Proveedores y pedidos', artistas: 'Artistas', papeles: 'Documentos', recibidos: 'Boletas y facturas', normas: 'Permisos y leyes', inventario: 'Inventario', noches: 'Eventos', accesos: 'Solicitudes y miembros', planificar: 'Planificador', informes: 'Informes', caja: 'Caja de la noche', resultados: 'Resultados', carta: 'Carta y recetas', mesas: 'Mesas y reservas', codigos: 'Cortesías y códigos', instagram: 'Instagram', equipo: 'Equipo y permisos', conexiones: 'Conexiones', registro: 'Registro de cambios', reembolsos: 'Reembolsos' };
 export const nombreSeccion = (s: string) => SECCIONES[s];
 const TIPOS = ['permiso', 'contrato', 'liquidacion', 'boleta', 'factura', 'otro'] as const, numero = { type: 'number' }, lista = (items: Fila) => ({ type: 'array', items });
 

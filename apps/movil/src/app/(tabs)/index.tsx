@@ -30,6 +30,11 @@ function Boleto({ n }: { n: Noche }) {
       <QrEntrada id={n.entrada_id} /></View></View>;
 }
 
+type Cancelado = { id: string; nombre: string; local: string; contacto: string | null; formato?: Formato; abre: string; motivo: string; monto: number; devuelto: boolean };
+/** Un evento que el local canceló, para quien tenía entrada o mesa. Queda a la vista hasta que pasa la fecha y se devuelve la plata. */
+const Cancelados = ({ l }: { l: Cancelado[] }) => <>{l.map((x) => <View key={x.id} accessibilityRole="alert" style={{ borderRadius: 22, padding: 18, gap: 6, backgroundColor: '#3A1C26' }}><T t="sub" color={c.alerta}>{`Se canceló ${x.nombre}`}</T><T color={c.claro}>{`Era el ${fecha(x.abre, x.formato)} en ${x.local}. El local explicó: ${x.motivo}.`}</T>
+  {x.monto > 0 && <T fuerte>{x.devuelto ? `Ya te devolvieron ${clp(x.monto, x.formato)}.` : `El local te devuelve ${clp(x.monto, x.formato)} por el mismo medio con que pagaste.`}</T>}{!!x.contacto && !x.devuelto && x.monto > 0 && <T color={c.suave}>{`Si tienes dudas, escribe al local: ${x.contacto}`}</T>}</View>)}</>;
+
 function Acceso({ icono, titulo, texto, onPress, fondo, tinta = c.tinta }: { icono: NombreIcono; titulo: string; texto: string; onPress: () => void; fondo: string; tinta?: string }) {
   return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flex: 1, minHeight: 138, borderRadius: 22, padding: 16, backgroundColor: fondo, justifyContent: 'space-between', transform: [{ scale: pressed ? 0.97 : 1 }] })}><Icono n={icono} s={28} color={tinta} /><View><T t="sub" color={tinta}>{titulo}</T><T t="chico" color={tinta} style={{ opacity: 0.8 }}>{texto}</T></View></Pressable>;
 }
@@ -49,13 +54,13 @@ const Pregunta = ({ n }: { n: Noche }) => <View style={{ borderRadius: 26, paddi
 
 export default function Entrada() {
   const { noche: n, recargar, avisar } = useDesvelo(); const { ocupado, correr } = useAccion();
-  const [disp, setDisp] = useState<Disp[] | null>(null), [compra, setCompra] = useState(''), [paraDos, setParaDos] = useState('');
+  const [cancelados, setCancelados] = useState<Cancelado[]>([]), [disp, setDisp] = useState<Disp[] | null>(null), [compra, setCompra] = useState(''), [paraDos, setParaDos] = useState('');
   const local = useLocal();
   const visibles = local ? disp?.filter((d) => d.local_codigo === local.codigo) : disp;
   const otras = (disp?.length ?? 0) - (visibles?.length ?? 0);
   const [verQr, setVerQr] = useState(false), dijoNo = useDijoNo(), preguntar = !!n?.adentro && n.con_espejo && !n.espejo && !n.suspendido && dijoNo !== n.noche_id;
   const mesas = useMesas(), mesaDe = (id: string) => mesas?.reservas.some((r) => r.noche_id === id), quedan = (id: string) => !!mesas?.noches[id] && !mesaDe(id);
-  const cargar = useCallback(async () => { await Promise.all([rpc<Disp[]>('noches_disponibles').then(setDisp).catch(() => {}), cargarMesas().catch(() => {})]); }, []);
+  const cargar = useCallback(async () => { await Promise.all([rpc<Disp[]>('noches_disponibles').then(setDisp).catch(() => {}), rpc<Cancelado[]>('mis_cancelados').then(setCancelados).catch(() => {}), cargarMesas().catch(() => {})]); }, []);
   const reservarMesa = (id: string) => <Boton tono="linea" icono="mesa" onPress={() => router.push({ pathname: '/mesa/[id]', params: { id } })}>Reservar mesa</Boton>;
   useEffect(() => { cargar(); }, [cargar, n?.entrada_id]);
   const espera = !!disp?.some((d) => d.solicitud === 'pendiente'); useEffect(() => { if (!espera) return; const i = setInterval(cargar, 12000); return () => clearInterval(i); }, [espera, cargar]);
@@ -73,6 +78,7 @@ export default function Entrada() {
 
   const gastados = n ? n.reglas.ingreso + n.extra_ganados + (n.espejo_likes_dados ? n.reglas.espejo : 0) : 0, lleno = gastados ? Math.min(1, n!.likes / gastados) : 0;
   return <Pantalla subirCon={`${n?.entrada_id}${n?.adentro}`}>
+    <Cancelados l={cancelados} />
     {n && !n.adentro && <><Boleto n={n} />
       <Fila style={{ alignItems: 'flex-start', gap: 14 }}><Icono n="info" color="#F5C26B" /><View style={{ flex: 1, gap: 2 }}><T fuerte>{n.salio_en ? 'Saliste del local' : 'Falta verificar tu edad en la puerta'}</T><T color={c.suave}>{n.salio_en ? 'Mientras estás afuera nadie te ve en la app. Para volver, muestra este mismo código en la puerta.' : <>Muestra este código junto a tu {palabra('documento', n.formato)}. {n.con_match ? `Al entrar recibes ${n.reglas.ingreso} likes. ` : ''}No guardamos foto de tu {palabra('documento', n.formato)}.</>}</T></View></Fila></>}
     {n && !n.adentro && !n.salio_en && <EntradaDos n={n} />}

@@ -1,7 +1,7 @@
 'use client';
 import { clp } from 'comun';
 import { useRef, useState } from 'react';
-import { Ctx, Error_, useAccion } from '@/componentes/ui';
+import { ConMotivo, Ctx, Error_, useAccion } from '@/componentes/ui';
 import { Fila, rpc, useDatos } from '@/lib/supabase';
 import { MEDIOS } from './Cobrar';
 
@@ -27,6 +27,6 @@ export default function VentaManual({ local, rol }: Ctx) {
           <div className="medios" role="group" aria-label="Cómo pagó">{MEDIOS.map(([k, t]) => <button key={k} className="b p grande" disabled={a.ocupado} onClick={() => vender(k)}>{t}</button>)}</div></>}
         {a.aviso}
         {!!d?.ventas.length && <><h3>Últimas ventas</h3>{d.ventas.map((v: Fila) => <div key={v.id} className="fila entre"><span>#{v.codigo}, {v.items.map((i: Fila) => `${i.cantidad} ${i.nombre}`).join(', ')}<br /><span className="suave">{clp(v.total)}, {MEDIOS.find((m) => m[0] === v.medio)?.[1].toLowerCase()}</span></span>
-          <button className="b chico rojo" disabled={a.ocupado} onClick={() => a.correr(async () => { await rpc('anular_venta_manual', { p_pedido: v.id }); recargar(); return `Venta #${v.codigo} anulada. Devuelve el dinero a la persona.`; })}>Anular</button></div>)}</>}
+          <ConMotivo texto="Anular" motivos={['Me equivoqué al marcar', 'La persona se arrepintió', 'Pagó de otra forma']} ocupado={a.ocupado} onHacer={(m) => a.correr(async () => { await rpc('anular_venta_manual', { p_pedido: v.id, p_motivo: m }); recargar(); return `Venta #${v.codigo} anulada. Devuelve el dinero a la persona.`; })} /></div>)}</>}
       </section></div></>;
 }

@@ -378,11 +378,11 @@ test('venta manual: cobra una vez, descuenta inventario, no da likes y se puede 
   assert.equal((await uno(`select count(*)::int n from likes_movimientos where noche_id=$1`, [id.noche])).n, movs);
   const otra = await rpc(S.barra, 'venta_manual', { ...v, p_items: [{ producto_id: id.agua, cantidad: 1 }], p_medio: 'tarjeta', p_clave: randomUUID() });
   assert.equal((await rpc(S.barra, 'barra_manual', { p_local: id.local })).ventas.length, 2);
-  await falla(rpc(S.ajeno, 'anular_venta_manual', { p_pedido: r[0].pedido_id }), /rol/);
+  await falla(rpc(S.ajeno, 'anular_venta_manual', { p_pedido: r[0].pedido_id, p_motivo: 'Se equivocó de trago' }), /rol/);
   await q(`update pedidos set creado = now() - interval '11 minutes' where id = $1`, [r[0].pedido_id]);
-  await falla(rpc(S.barra, 'anular_venta_manual', { p_pedido: r[0].pedido_id }), /10 minutos/);
-  await rpc(S.admin, 'anular_venta_manual', { p_pedido: r[0].pedido_id });
-  await falla(rpc(S.admin, 'anular_venta_manual', { p_pedido: r[0].pedido_id }), /ya está anulada/);
+  await falla(rpc(S.barra, 'anular_venta_manual', { p_pedido: r[0].pedido_id, p_motivo: 'Se equivocó de trago' }), /10 minutos/);
+  await rpc(S.admin, 'anular_venta_manual', { p_pedido: r[0].pedido_id, p_motivo: 'Se equivocó de trago' });
+  await falla(rpc(S.admin, 'anular_venta_manual', { p_pedido: r[0].pedido_id, p_motivo: 'Se equivocó de trago' }), /ya está anulada/);
   assert.equal(await stock(), antes); assert.ok(otra.codigo > r[0].codigo);
 });
 
@@ -572,7 +572,7 @@ test('permisos: cada persona hace solo lo que le marcaron, y nadie se los da a s
   await dar(['instagram']); const cod = (tipo, x) => of.from('codigos').insert({ local_id: id.local, noche_id: id.noche, codigo: randomUUID().slice(0, 8).toUpperCase(), nombre: 'X', tipo, cupo: 5, ...x }).select();
   assert.ok(!(await cod('enlace')).error); assert.ok((await cod('cortesia')).error); assert.ok((await cod('descuento', { descuento_pct: 90 })).error);
   assert.ok((await rpc(of, 'codigos_local', { p_local: id.local })).every((c) => c.tipo === 'enlace'));
-  await dar(['numeros', 'recepcion', 'inventario']); await rpc(of, 'caja_noche', { p_noche: id.noche }); await rpc(of, 'puerta_estado', { p_local: id.local }); await rpc(of, 'mover_insumo', { p_insumo: id.pisco, p_motivo: 'ajuste', p_delta: 1 }); await rpc(of, 'mover_insumo', { p_insumo: id.pisco, p_motivo: 'ajuste', p_delta: -1 });
+  await dar(['numeros', 'recepcion', 'inventario']); await rpc(of, 'caja_noche', { p_noche: id.noche }); await rpc(of, 'puerta_estado', { p_local: id.local }); await rpc(of, 'mover_insumo', { p_insumo: id.pisco, p_motivo: 'ajuste', p_delta: 1, p_nota: 'Conteo' }); await rpc(of, 'mover_insumo', { p_insumo: id.pisco, p_motivo: 'ajuste', p_delta: -1, p_nota: 'Conteo' });
   await falla(rpc(of, 'barra_cola', { p_local: id.local }), /rol/); await falla(rpc(of, 'cerrar_noche', { p_noche: id.noche }), /rol/); await falla(rpc(of, 'moderacion', { p_local: id.local }), /rol/);
   // Al quitar el acceso se corta en el momento, aunque la sesión siga abierta.
   await S.admin.from('equipo').update({ activo: false }).eq('id', fila); await falla(rpc(of, 'caja_noche', { p_noche: id.noche }), /rol/); await falla(rpc(of, 'puerta_estado', { p_local: id.local }), /rol/);
@@ -612,9 +612,9 @@ test('ventanilla: el boleto entra una vez, pasa a la app sin pagar y no cuenta d
   const g = await pasar('gina', dos); assert.equal(g.ya_entro, null); await falla(rpc(S.hugo, 'canjear_codigo', { p_codigo: dos }), /Otra persona/);
   assert.equal((await rpc(S.recepcion, 'puerta_confirmar', { p_entrada: g.entrada_id })).ingresados, base + 2); await falla(rpc(S.recepcion, 'puerta_boleto', { p_local: id.local, p_codigo: dos }), /ya se usó/);
   const h = await pasar('hugo', uno_); assert.ok(h.ya_entro, 'la puerta ve que ese boleto ya entró'); assert.equal((await rpc(S.recepcion, 'puerta_confirmar', { p_entrada: h.entrada_id })).ingresados, base + 2, 'activar la app no suma otra persona');
-  await falla(rpc(S.caja, 'ventanilla_anular', { p_venta: v.venta_id }), /ya entró/);
+  await falla(rpc(S.caja, 'ventanilla_anular', { p_venta: v.venta_id, p_motivo: 'Se arrepintió' }), /ya entró/);
   const t = await rpc(S.caja, 'ventanilla_vender', { ...venta, p_cantidad: 3, p_medio: 'efectivo', p_clave: randomUUID(), p_entran: true }); assert.equal(await van(), base + 5);
-  await rpc(S.caja, 'ventanilla_anular', { p_venta: t.venta_id }); assert.equal(await van(), base + 2); await falla(rpc(S.caja, 'ventanilla_anular', { p_venta: t.venta_id }), /ya está anulada/);
+  await rpc(S.caja, 'ventanilla_anular', { p_venta: t.venta_id, p_motivo: 'Se arrepintió' }); assert.equal(await van(), base + 2); await falla(rpc(S.caja, 'ventanilla_anular', { p_venta: t.venta_id, p_motivo: 'Se arrepintió' }), /ya está anulada/);
   assert.equal((await uno(`select estado from pagos where venta_entrada_id = $1`, [t.venta_id])).estado, 'reembolsado');
 });
 
@@ -922,6 +922,31 @@ test('Instagram del local: una tarjeta por persona, lo grave solo a administraci
   await q('delete from insta_publicaciones where local_id = $1', [L]); await q('delete from codigos where id = $1', [k.id]); await q(`update equipo set permisos = array_remove(permisos, 'instagram') where local_id = $1 and user_id = $2`, [L, id.barra]);
 });
 
+test('control: anular pide motivo, la titular no se saca, los permisos dan lo justo y un evento se cancela entero', async () => {
+  const L = id.local, reg = async () => (await rpc(S.admin, 'registro_local', { p_local: L }));
+  await falla(rpc(S.barra, 'registro_local', { p_local: L }), /rol/); assert.ok((await S.admin.from('registro').select('*')).error, 'nadie lo toca directo');
+  const v = await rpc(S.barra, 'venta_manual', { p_local: L, p_items: [{ producto_id: id.agua, cantidad: 1 }], p_medio: 'efectivo', p_clave: randomUUID() });
+  await falla(rpc(S.barra, 'anular_venta_manual', { p_pedido: v.pedido_id, p_motivo: ' ' }), /motivo/); await rpc(S.barra, 'anular_venta_manual', { p_pedido: v.pedido_id, p_motivo: 'Me equivoqué' });
+  const r = (await reg())[0]; assert.deepEqual([r.clase, r.quien, r.motivo, r.monto], ['anulacion', 'barra', 'Me equivoqué', 1500]); assert.ok((await rpc(S.admin, 'caja_noche', { p_noche: id.noche })).anulaciones.some((x) => x.id === r.id));
+  // Titular: otra persona con administración no la puede sacar; solo ella traspasa.
+  const t = await uno('select id, titular from equipo where local_id = $1 and user_id = $2', [L, id.admin]), b = await uno('select id from equipo where local_id = $1 and user_id = $2', [L, id.barra]); assert.equal(t.titular, true);
+  await q(`update equipo set rol = 'admin' where id = $1`, [b.id]); assert.match((await S.barra.from('equipo').update({ activo: false }).eq('id', t.id)).error.message, /titular/); await falla(rpc(S.barra, 'pasar_titular', { p_equipo: b.id }), /titular/);
+  await rpc(S.admin, 'pasar_titular', { p_equipo: b.id }); assert.match((await S.admin.from('equipo').update({ activo: false }).eq('id', b.id)).error.message, /titular/); await rpc(S.barra, 'pasar_titular', { p_equipo: t.id });
+  // Permisos sueltos: prepara promociones pero no las activa; cambia un evento solo mientras nadie compró.
+  await q(`update equipo set rol = 'barra', permisos = '{promos,eventos,inventario}' where id = $1`, [b.id]);
+  const pr = (await S.barra.from('promociones').insert({ local_id: L, tipo: 'descuento', titulo: 'Todo gratis', desde: new Date().toISOString(), hasta: new Date(Date.now() + 36e5).toISOString(), descuento_pct: 100 }).select().single()).data;
+  assert.match((await S.barra.from('promociones').update({ estado: 'activa' }).eq('id', pr.id)).error.message, /administración/); assert.ok(!(await S.admin.from('promociones').update({ estado: 'activa' }).eq('id', pr.id)).error); await q('delete from promociones where id = $1', [pr.id]);
+  const n = (await uno(`insert into noches (local_id, nombre, abre, cierra, precio_entrada) values ($1, 'Por cancelar', now() + interval '5 days', now() + interval '5 days 5 hours', 7000) returning id`, [L])).id, cambia = (c, d) => c.from('noches').update(d).eq('id', n).select();
+  assert.ok(!(await cambia(S.barra, { precio_entrada: 8000 })).error); const e = await rpc(S.dani, 'obtener_entrada', { p_noche: n }); await rpc(S.dani, 'pagar_simulado', { p_pago: e.pago_id }); await rpc(S.admin, 'ventanilla_vender', { p_local: L, p_noche: n, p_cantidad: 2, p_precio: 5000, p_medio: 'efectivo', p_clave: randomUUID(), p_entran: false });
+  assert.match((await cambia(S.barra, { publicada: false })).error.message, /administración/); assert.ok(!(await cambia(S.barra, { descripcion: 'Con vista' })).error);
+  const pv = (await rpc(S.admin, 'preventa', { p_local: L }))[n]; assert.deepEqual([pv.total, pv.app, pv.ventanilla, pv.monto], [3, 1, 2, 18000]); assert.equal((await rpc(S.barra, 'preventa', { p_local: L }))[n].monto, undefined, 'la plata la ve quien ve los números');
+  await falla(rpc(S.barra, 'cancelar_noche', { p_noche: n, p_motivo: 'Porque sí' }), /rol/); const x = await rpc(S.admin, 'cancelar_noche', { p_noche: n, p_motivo: 'Falta un permiso' }); assert.deepEqual([x.pagos, x.monto, x.personas], [2, 18000, 1]);
+  const mio = (await rpc(S.dani, 'mis_cancelados')).find((y) => y.id === n); assert.deepEqual([mio.monto, mio.devuelto, mio.motivo], [8000, false, 'Falta un permiso']); assert.equal((await rpc(S.ana, 'mis_cancelados')).length, 0); await falla(rpc(S.dani, 'obtener_entrada', { p_noche: n }), /disponible/);
+  for (const g of (await rpc(S.admin, 'reembolsos', { p_local: L })).filter((y) => /Por cancelar/.test(y.motivo))) await rpc(S.admin, 'marcar_reembolsado', { p_pago: g.id }); assert.equal((await rpc(S.dani, 'mis_cancelados')).find((y) => y.id === n).devuelto, true); assert.equal((await rpc(S.admin, 'reembolsos', { p_local: L })).find((y) => /Por cancelar/.test(y.motivo)).devuelto_por, 'admin');
+  await falla(rpc(S.admin, 'cancelar_noche', { p_noche: id.noche, p_motivo: 'Lluvia' }), /Ya entró gente/); await falla(rpc(S.barra, 'mover_insumo', { p_insumo: id.pisco, p_motivo: 'merma', p_delta: -1 }), /motivo/); assert.ok((await rpc(S.barra, 'inventario', { p_local: L })).length); assert.ok((await S.barra.from('insumos').delete().eq('id', id.pisco)).error);
+  await q(`update equipo set rol = 'barra', permisos = '{}' where id = $1`, [b.id]); await q('delete from noches where id = $1', [n]).catch(() => {});
+});
+
 test('cierre: se apaga todo, se reembolsa lo pendiente y las fotos quedan por borrar', async () => {
   const ruta = (await uno(`select ruta from fotos where user_id=$1 and tipo='espejo' and retirada_en is null`, [id.ana])).ruta;
   await falla(rpc(S.barra, 'cerrar_noche', { p_noche: id.noche }), /rol/);
@@ -929,6 +954,9 @@ test('cierre: se apaga todo, se reembolsa lo pendiente y las fotos quedan por bo
   await rpc(S.admin, 'cerrar_noche', { p_noche: id.noche });
   await falla(rpc(S.ana, 'explorar'), /modo noche/);
   assert.equal((await q(`select 1 from pagos g join pedidos p on p.id=g.pedido_id where p.noche_id=$1 and p.estado='anulado' and g.estado='por_reembolsar'`, [id.noche])).length, debe);
+  // Un pedido que en verdad se entregó se corrige: no se devuelve y descuenta el inventario.
+  const sin = (await rpc(S.admin, 'reembolsos', { p_local: id.local })).filter((g) => g.sin_retirar); assert.ok(sin.length); await falla(rpc(S.barra, 'reembolso_no_va', { p_pago: sin[0].id, p_motivo: 'Lo entregué' }), /rol/); await rpc(S.admin, 'reembolso_no_va', { p_pago: sin[0].id, p_motivo: 'La barra lo confirmó' });
+  assert.equal((await uno('select p.estado from pedidos p join pagos g on g.pedido_id = p.id where g.id = $1', [sin[0].id])).estado, 'entregado'); await falla(rpc(S.admin, 'reembolso_no_va', { p_pago: sin[0].id, p_motivo: 'Otra vez' }), /sin retirar/);
   assert.equal((await rpc(S.caro, 'mis_matches')).length, 1, 'el chat sigue hasta el mediodía');
   assert.ok((await S.beto.storage.from('fotos').createSignedUrl(ruta, 60)).error);
   const por = async () => (await rpc(root, 'tarea_fotos_por_borrar')).some((f) => f.ruta === ruta);

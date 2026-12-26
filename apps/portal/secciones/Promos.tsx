@@ -7,7 +7,7 @@ import { Fila, ok, sb, useDatos } from '@/lib/supabase';
 const TIPOS: Record<string, string> = { promocion: 'Promoción', especial: 'Especial de la casa', descuento: 'Descuento', campana: 'Campaña de marca' };
 const EST: Record<string, [string, string]> = { borrador: ['Borrador', ''], revision: ['Revisión legal', 'ojo'], activa: ['Activa', 'ok'], pausada: ['Pausada', ''] };
 
-export default function Promos({ local }: Ctx) {
+export default function Promos({ local, rol }: Ctx) {
   const { datos, error, recargar } = useDatos(() => ok(sb.from('promociones').select('*, productos(nombre)').eq('local_id', local).order('creado', { ascending: false })), [local]);
   const prod = useDatos(() => ok(sb.from('productos').select('id,nombre,con_alcohol').eq('local_id', local).eq('activo', true).order('nombre')), [local]);
   const [tipo, setTipo] = useState('promocion'); const [aplica, setAplica] = useState(''); const [alc, setAlc] = useState(false);
@@ -22,14 +22,14 @@ export default function Promos({ local }: Ctx) {
         <td>{[p.descuento_pct && `${p.descuento_pct}% de descuento`, p.likes_bono && `+${p.likes_bono} likes por pedido`].filter(Boolean).join(' y ') || 'Solo difusión'}</td>
         <td><span className={`eti ${+new Date(p.hasta) < Date.now() ? '' : EST[p.estado][1]}`}>{+new Date(p.hasta) < Date.now() ? 'Terminó' : EST[p.estado][0]}</span></td>
         <td><div className="fila">{p.estado === 'activa' ? <button className="b chico" onClick={() => cambiar(p, { estado: 'pausada' })}>Pausar</button>
-          : p.tipo === 'campana' && !p.revision_legal ? <button className="b chico" onClick={() => cambiar(p, { revision_legal: true, estado: 'activa' })}>Revisión legal lista, activar</button>
+          : rol !== 'admin' ? <span className="suave">La activa administración</span> : p.tipo === 'campana' && !p.revision_legal ? <button className="b chico" onClick={() => cambiar(p, { revision_legal: true, estado: 'activa' })}>Revisión legal lista, activar</button>
           : <button className="b chico" onClick={() => cambiar(p, { estado: 'activa' })}>Activar</button>}</div></td></tr>)}
     </tbody></table></div>
     <form className="caja form" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, f = leer(form); a.correr(async () => {
       const cat = CATEGORIAS.includes(aplica);
       await ok(sb.from('promociones').insert({ local_id: local, tipo, titulo: f.titulo, descripcion: f.descripcion, marca: tipo === 'campana' ? f.marca : null, desde: desdeLocal(f.desde), hasta: desdeLocal(f.hasta),
         producto_id: aplica && !cat ? aplica : null, categoria: cat ? aplica : null, descuento_pct: Number(f.descuento), likes_bono: conAlcohol ? 0 : Number(f.bono), promueve_alcohol: conAlcohol, estado: tipo === 'campana' ? 'revision' : 'borrador' }).select());
-      form.reset(); setAplica(''); setAlc(false); recargar(); return tipo === 'campana' ? 'Campaña creada en revisión legal.' : 'Promoción creada como borrador. Actívala cuando quieras.'; }); }}>
+      form.reset(); setAplica(''); setAlc(false); recargar(); return tipo === 'campana' ? 'Campaña creada en revisión legal.' : rol === 'admin' ? 'Promoción creada como borrador. Actívala cuando quieras.' : 'Promoción creada. Administración la revisa y la activa.'; }); }}>
       <h3 style={{ gridColumn: '1/-1' }}>Nueva promoción</h3>
       <label>Tipo<select value={tipo} onChange={(e) => setTipo(e.target.value)}>{Object.entries(TIPOS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
       <label>Título<input name="titulo" required maxLength={80} /></label>

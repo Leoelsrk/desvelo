@@ -63,6 +63,7 @@ export const GRUPOS: [string, Seccion[]][] = [
     ['equipo', 'Equipo y permisos', ['admin'], 'equipo'],
     ['local', 'Datos del local', ['admin'], 'local'],
     ['cuenta', 'Mi cuenta de Desvelo', ['admin'], 'papel'],
+    ['registro', 'Registro de cambios', ['admin'], 'lista'],
     ['conexiones', 'Conexiones', ['admin'], 'enchufe'],
     ['mi-acceso', 'Mis turnos y acceso', ['admin', 'recepcion', 'barra', 'caja', 'seguridad', 'oficina'], 'llave'],
   ]],

@@ -7,7 +7,7 @@ create role anon; create role authenticated; create role service_role bypassrls;
 create schema auth; create schema storage; create schema extensions; create schema cron; create schema net;
 grant usage on schema public, auth, storage, extensions to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, phone text unique, clave text, phone_confirmed_at timestamptz, last_sign_in_at timestamptz);
+create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, phone text unique, clave text, phone_confirmed_at timestamptz, last_sign_in_at timestamptz, created_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('demo.uid', true), '')::uuid $$;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, unique (bucket_id, name));

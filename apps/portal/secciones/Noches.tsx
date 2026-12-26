@@ -3,18 +3,19 @@ import { mas as sumar } from '@/lib/plan';
 import { clp, desdeLocal, enLocal, fecha, hora, simbolo } from 'comun';
 import { useState } from 'react';
 import { CampoFoto, Mini } from '@/componentes/CampoFoto';
-import { Ctx, enPlata, Error_, leer, paraInput, useAccion, Vacio } from '@/componentes/ui';
+import { ConMotivo, Ctx, enPlata, Error_, leer, paraInput, useAccion, Vacio } from '@/componentes/ui';
 import { borrarImagen, subirImagen } from '@/lib/imagenes';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
 const cerrada = (n: Fila) => !!n.cerrada_en || +new Date(n.cierra) <= Date.now();
-const estado = (n: Fila) => (cerrada(n) ? ['Cerrado', ''] : !n.publicada ? ['Borrador', 'ojo'] : +new Date(n.abre) <= Date.now() ? ['Abierto', 'ok'] : ['Publicado', 'lila']);
+const estado = (n: Fila) => (n.cancelada_en ? ['Cancelado', 'mal'] : cerrada(n) ? ['Cerrado', ''] : !n.publicada ? ['Borrador', 'ojo'] : +new Date(n.abre) <= Date.now() ? ['Abierto', 'ok'] : ['Publicado', 'lila']);
 const mas = (f: string) => { const [dia, h] = enLocal(f).split('T'); let n = 7, d = f; do d = desdeLocal(`${sumar(dia, n)}T${h}`).toISOString(); while ((n += 7) && +new Date(d) < Date.now()); return d; }; // por calendario: respeta el cambio de hora
 
 const ACCESOS: Record<string, string> = { abierto: 'Abierto: cualquiera compra su entrada', solicitud: 'Con solicitud: se ve en la app y tú apruebas a cada persona', invitacion: 'Solo con invitación: no aparece en la app' };
 
 export default function Noches({ local, rol, modulos, ir }: Ctx) {
   const { datos, error, recargar } = useDatos(() => ok(sb.from('noches').select('*').eq('local_id', local).order('abre', { ascending: false }).limit(60)), [local], 20000);
+  const pre = useDatos(() => rpc<Fila>('preventa', { p_local: local }), [local], 20000), jefe = rol === 'admin';
   const [sel, setSel] = useState<Fila | null>(null); const [foto, setFoto] = useState<File | null>(null); const [sinFoto, setSinFoto] = useState(false);
   const [cierre, setCierre] = useState<string | null>(null), [acceso, setAcceso] = useState('abierto'), especiales = !modulos || modulos.includes('privados');
   const a = useAccion();
@@ -39,11 +40,19 @@ export default function Noches({ local, rol, modulos, ir }: Ctx) {
     const r = await fetch('/api/tareas', { method: 'POST', headers: { authorization: `Bearer ${data.session?.access_token}` } }).catch(() => null);
     return r?.ok ? 'Noche cerrada. Los perfiles se apagaron y las fotos del espejo se borraron.' : 'Noche cerrada y perfiles apagados. Las fotos ya no son visibles y se borran en la próxima tarea automática.';
   });
+  const cancelar = (n: Fila, motivo: string) => a.correr(async () => {
+    const r = await rpc<Fila>('cancelar_noche', { p_noche: n.id, p_motivo: motivo }); recargar(); pre.recargar(); scrollTo({ top: 0 });
+    return [`${n.nombre} quedó cancelado.`, r.personas > 0 && `${r.personas === 1 ? '1 persona con entrada lo ve' : `${r.personas} personas con entrada lo ven`} en su app, con el motivo.`, r.pagos > 0 && `Hay ${clp(r.monto)} por devolver en Reembolsos.`, r.turnos > 0 && `Avísales a las ${r.turnos} personas con turno.`, r.artistas > 0 && 'Avísales a los artistas y revisa qué dice su contrato.'].filter(Boolean).join(' ');
+  });
+  /** Cuánto va vendido, con el aforo como referencia. */
+  const Preventa = ({ v }: { v: Fila }) => { const p = Math.min(100, Math.round(v.total / Math.max(1, v.aforo) * 100)), partes = [v.app && `${v.app} en la app`, v.ventanilla && `${v.ventanilla} en ventanilla`, v.externas && `${v.externas} en otro sistema`, v.gratis && `${v.gratis} sin costo`, v.mesas && (v.mesas === 1 ? '1 mesa reservada' : `${v.mesas} mesas reservadas`)].filter(Boolean);
+    return <div className="pila preventa"><div className="fila entre"><span><b className="cifra chica">{v.total}</b> {v.total === 1 ? 'entrada' : 'entradas'} de {v.aforo}{v.dia > 0 && <span className="suave">, {v.dia} en las últimas 24 horas</span>}</span>{v.monto != null && <b>{clp(v.monto)}</b>}</div><div className="barra-uso" role="img" aria-label={`${p}% del aforo`}><i style={{ width: `${p}%` }} /></div>{!!partes.length && <p className="suave">{partes.join(', ')}</p>}{v.total > v.aforo && <p className="aviso ojo">Hay {v.total - v.aforo} entradas más que el aforo de {v.aforo}. Se puede seguir vendiendo, el local decide.</p>}</div>; };
   const tarjeta = (n: Fila) => { const [t, c] = estado(n); return <article key={n.id} className="evento"><Mini ruta={n.imagen} alt={`Afiche de ${n.nombre}`} />
     <div className="pila crece"><div className="fila entre"><h3>{n.nombre}</h3><span className={`eti ${c}`}>{t}</span></div>
-      <p>{fecha(n.abre)}, de {hora(n.abre)} a {hora(n.cierra)}. {n.precio_entrada ? `Entrada ${clp(n.precio_entrada)}` : 'Entrada liberada'}{n.precio_dos != null && `, para dos ${clp(n.precio_dos)}`}</p>{(n.acceso !== 'abierto' || n.discreta || n.lugar_desde) && <p className="fila marcas">{n.acceso !== 'abierto' && <span className="eti lila">{n.acceso === 'solicitud' ? 'Con solicitud' : 'Solo con invitación'}</span>}{n.discreta && <span className="eti lila">Discreto</span>}{n.lugar_desde && <span className="eti">{+new Date(n.lugar_desde) > Date.now() ? `Dirección desde el ${fecha(n.lugar_desde)}, ${hora(n.lugar_desde)}` : 'Dirección ya revelada'}</span>}</p>}{n.descripcion && <p className="suave">{n.descripcion}</p>}
+      <p>{fecha(n.abre)}, de {hora(n.abre)} a {hora(n.cierra)}. {n.precio_entrada ? `Entrada ${clp(n.precio_entrada)}` : 'Entrada liberada'}{n.precio_dos != null && `, para dos ${clp(n.precio_dos)}`}</p>{(n.acceso !== 'abierto' || n.discreta || n.lugar_desde) && <p className="fila marcas">{n.acceso !== 'abierto' && <span className="eti lila">{n.acceso === 'solicitud' ? 'Con solicitud' : 'Solo con invitación'}</span>}{n.discreta && <span className="eti lila">Discreto</span>}{n.lugar_desde && <span className="eti">{+new Date(n.lugar_desde) > Date.now() ? `Dirección desde el ${fecha(n.lugar_desde)}, ${hora(n.lugar_desde)}` : 'Dirección ya revelada'}</span>}</p>}{n.descripcion && <p className="suave">{n.descripcion}</p>}{n.cancelada_en && <p className="aviso grave">Se canceló: {n.cancelada_motivo}</p>}{!cerrada(n) && pre.datos?.[n.id] && <Preventa v={pre.datos[n.id]} />}
       <div className="fila">{!cerrada(n) && <button className="b chico" onClick={() => { abrir(n); scrollTo({ top: 0 }); }}>Editar</button>}{!cerrada(n) && n.acceso !== 'abierto' && especiales && <button className="b chico" onClick={() => ir('accesos')}>Ver solicitudes</button>}<button className="b chico" onClick={() => { abrir({ ...n, id: undefined, abre: mas(n.abre), cierra: new Date(+new Date(mas(n.abre)) + (+new Date(n.cierra) - +new Date(n.abre))).toISOString(), lugar_desde: n.lugar_desde && new Date(+new Date(n.lugar_desde) + (+new Date(mas(n.abre)) - +new Date(n.abre))).toISOString(), publicada: true }); scrollTo({ top: 0 }); }}>Repetir otra semana</button>
         {t === 'Abierto' && rol === 'admin' && (cierre === n.id ? <><button className="b chico rojo" disabled={a.ocupado} onClick={() => cerrar(n)}>Confirmar cierre</button><button className="b chico" onClick={() => setCierre(null)}>Volver</button></> : <button className="b chico rojo" onClick={() => setCierre(n.id)}>Cerrar noche</button>)}</div>
+      {jefe && !cerrada(n) && !n.cancelada_en && !(t === 'Abierto') && <div><ConMotivo texto="Cancelar evento" pregunta={`¿Por qué se cancela? Nadie podrá entrar y lo pagado queda por devolver${pre.datos?.[n.id]?.monto ? `: ${clp(pre.datos[n.id].monto)}` : ''}. La persona ve este motivo en su app. No se puede deshacer.`} motivos={['Problema con el artista', 'Falta un permiso', 'Fuerza mayor']} ocupado={a.ocupado} onHacer={(m) => cancelar(n, m)} /></div>}
       {cierre === n.id && <p className="aviso mal">Al cerrar se apagan los perfiles, vencen los likes, se borran las fotos del espejo y los pedidos sin retirar pasan a reembolso. No se puede deshacer.</p>}</div></article>; };
   const proximos = datos?.filter((n) => !cerrada(n)).reverse(), pasados = datos?.filter(cerrada);
 

@@ -17,8 +17,9 @@ async function buscar(sb: Raiz, req: Request, equipo_id: unknown) {
   const mios = await localesAdmin(req); if (!mios.length || typeof equipo_id !== 'string') return { error: mal('Tu rol no permite hacer esto.', 403) };
   const { data: m } = await sb.from('equipo').select('user_id, local_id').eq('id', equipo_id).maybeSingle();
   if (!m || !mios.includes(m.local_id)) return { error: mal('Tu rol no permite hacer esto.', 403) };
-  const { data: cargos, error } = await sb.from('equipo').select('local_id').eq('user_id', m.user_id); if (error) return { error: mal('No se pudo revisar la cuenta.', 500) };
+  const { data: cargos, error } = await sb.from('equipo').select('local_id, titular').eq('user_id', m.user_id); if (error) return { error: mal('No se pudo revisar la cuenta.', 500) };
   if (cargos.some((x) => !mios.includes(x.local_id))) return { error: mal('Esta persona también trabaja en otro local. Pídele que cambie su clave en Mi acceso.') };
+  if (cargos.some((x) => x.titular)) return { error: mal('Es titular de la cuenta. Solo esa persona puede cambiar su clave, en Mi acceso.', 403) };
   return { user: m.user_id as string };
 }
 const llaves = async (sb: Raiz, userId: string) => { const { data, error } = await sb.auth.admin.passkey.listPasskeys({ userId }); if (error && error.code !== 'passkey_disabled') throw error; return data ?? []; };

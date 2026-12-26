@@ -26,7 +26,7 @@ export type Match = {
 };
 export type Pedido = {
   id: string; codigo: number; estado: EstadoPedido; total: number; es_invitacion: boolean; soy_quien_retira: boolean; comprador: string | null; invitado: string | null;
-  estacion: string | null; likes_dados: number | null; motivo: string | null; reembolso: string | null; creado: string; en_caja: boolean; items: { nombre: string; cantidad: number; precio: number }[];
+  estacion: string | null; likes_dados: number | null; motivo: string | null; reembolso: string | null; creado: string; en_caja: boolean; vence?: string | null; items: { nombre: string; cantidad: number; precio: number }[];
 };
 /** El aviso a seguridad y por dónde va. Queda en el servidor: cerrar la app no lo pierde. */
 export type Ayuda = { puede: boolean; zonas: { id: string; nombre: string }[]; ayuda: { id: string; estado: 'abierta' | 'en_camino' | 'llego' | 'atendida'; zona: string | null; motivo: string | null; sobre: string | null; creado: string; avisado_en: string; visto: boolean; va: string | null } | null };

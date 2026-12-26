@@ -51,3 +51,12 @@ export function leer(form: HTMLFormElement) {
 export const paraInput = (iso: string | Date) => enLocal(iso);
 /** Un PDF, o el XML de una factura. El enlace dura un minuto: se pide al tocar y se abre con un segundo toque, porque Safari bloquea lo que se abre solo. */
 export function AbrirArchivo({ ruta }: { ruta: string }) { const [u, setU] = useState(''), xml = ruta.endsWith('.xml'); return u ? <a className="b chico p" href={u} target="_blank" rel="noreferrer" {...(xml && { download: 'factura.xml' })} onClick={() => setTimeout(() => setU(''), 500)}>Abrir ahora</a> : <button type="button" className="b chico" onClick={async () => setU(await urlFoto(ruta, 'papeles') ?? '')}>{xml ? 'Preparar XML' : 'Preparar PDF'}</button>; }
+
+/** Un botón que pide el motivo antes de actuar: un toque en un motivo frecuente, o escribirlo. */
+export function ConMotivo({ texto, pregunta = '¿Por qué?', motivos, ocupado, onHacer, clase = 'b chico rojo' }: { texto: string; pregunta?: string; motivos: string[]; ocupado?: boolean; onHacer: (motivo: string) => void; clase?: string }) {
+  const [abierto, setAbierto] = useState(false), [otro, setOtro] = useState('');
+  if (!abierto) return <button type="button" className={clase} disabled={ocupado} onClick={() => setAbierto(true)}>{texto}</button>;
+  const hacer = (m: string) => { setAbierto(false); setOtro(''); onHacer(m); };
+  return <div className="pila con-motivo"><b>{pregunta}</b><div className="fila">{motivos.map((m) => <button type="button" key={m} className="b chico" disabled={ocupado} onClick={() => hacer(m)}>{m}</button>)}</div>
+    <div className="fila"><input aria-label="Otro motivo" placeholder="Otro motivo" maxLength={160} value={otro} onChange={(e) => setOtro(e.target.value)} /><button type="button" className={clase} disabled={ocupado || otro.trim().length < 3} onClick={() => hacer(otro.trim())}>{texto}</button><button type="button" className="enlace" onClick={() => setAbierto(false)}>Volver</button></div></div>;
+}

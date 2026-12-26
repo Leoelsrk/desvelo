@@ -18,6 +18,7 @@ import Barra from '@/secciones/Barra';
 import Caja from '@/secciones/Caja';
 import Carta from '@/secciones/Carta';
 import Conexiones from '@/secciones/Conexiones';
+import Registro from '@/secciones/Registro';
 import Cuenta from '@/secciones/Cuenta';
 import Disponibilidad from '@/secciones/Disponibilidad';
 import Equipo from '@/secciones/Equipo';
@@ -53,7 +54,7 @@ import Ventanilla from '@/secciones/Ventanilla';
 
 const VISTAS: Record<string, React.ComponentType<Ctx>> = {
   lugares: Lugares, resumen: Resumen, puerta: Puerta, barra: Barra, cobrar: Cobrar, ventanilla: Ventanilla, venta: VentaManual, disponible: Disponibilidad, seguridad: Seguridad, moderacion: Moderacion, caja: Caja, resultados: Resultados, informes: Informes, reembolsos: Reembolsos,
-  mesas: Mesas, noches: Noches, accesos: Accesos, planificar: Planificar, papeles: Papeles, recibidos: Recibidos, normas: Normas, cuenta: Cuenta, pendientes: Pendientes, personal: Personal, proveedores: Proveedores, artistas: Artistas, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
+  mesas: Mesas, noches: Noches, accesos: Accesos, planificar: Planificar, papeles: Papeles, recibidos: Recibidos, normas: Normas, cuenta: Cuenta, pendientes: Pendientes, personal: Personal, proveedores: Proveedores, artistas: Artistas, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, registro: Registro, 'mi-acceso': MiAcceso,
 };
 const DE_PUESTO = ['puerta', 'barra', 'cobrar', 'ventanilla', 'venta', 'disponible', 'seguridad', 'inventario', 'mi-acceso'];
 const CORTOS: Record<string, string> = { codigos: 'Cortesías', accesos: 'Accesos', planificar: 'Planificar', papeles: 'Documentos', recibidos: 'Boletas', normas: 'Permisos', pendientes: 'Revisar', personal: 'Personal', proveedores: 'Pedidos', artistas: 'Artistas', mesas: 'Mesas', 'mi-acceso': 'Turnos', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Seguridad', caja: 'Caja', cobrar: 'Cobrar', ventanilla: 'Entradas', venta: 'Vender' };
