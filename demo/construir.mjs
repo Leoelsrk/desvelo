@@ -1,6 +1,7 @@
-// Arma dos demos de un solo enlace, con las pantallas reales y la base corriendo en el navegador:
+// Arma tres demos de un solo enlace, con las pantallas reales y la base corriendo en el navegador:
 //   demo/dist/app    lo que ve cada persona en su teléfono
 //   demo/dist/local  lo que usa el equipo del local: administración, puerta y barra
+//   demo/dist/central  lo que ve quien vende la plataforma
 //   npm run demo:construir
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 const raiz = resolve(import.meta.dirname, '..'), aqui = join(raiz, 'demo'), EVALUAR = process.argv.includes('--evaluar'), sal = join(aqui, EVALUAR ? '../evaluacion/dist' : 'dist'), // --evaluar arma una copia aparte que deja probar la base desde fuera de las pantallas
    req = createRequire(join(raiz, 'package.json'));
-rmSync(sal, { recursive: true, force: true }); const DEMOS = ['app', 'local']; for (const d of DEMOS) mkdirSync(join(sal, d), { recursive: true });
+rmSync(sal, { recursive: true, force: true }); const DEMOS = ['app', 'local', 'central']; for (const d of DEMOS) mkdirSync(join(sal, d), { recursive: true });
 const cada = (f, x) => DEMOS.forEach((d) => writeFileSync(join(sal, d, f), x));
 
 // Las migraciones se usan tal cual, salvo lo que PostgreSQL en el navegador no trae. Si una de estas piezas cambia, la construcción falla.
@@ -27,7 +28,7 @@ const css = readFileSync(join(raiz, 'apps/portal/app/globals.css'), 'utf8')
 const s = (f) => join(aqui, 'src/sustitutos', f);
 const nombres = {
   'react-native': req.resolve('react-native-web').replace(/dist[\\/]cjs[\\/]index\.js$/, 'dist/index.js'),
-  '@supabase/supabase-js': join(aqui, 'src/cliente.ts'), pg: s('pg.ts'), 'expo-router': s('rutas.tsx'), '@/componentes/Escaner': s('escaner.tsx'), '@/lib/bajar': s('bajar.ts'), '@/lib/biometria': s('biometria.ts'), '@/lib/preguntar': s('preguntar.ts'),
+  '@supabase/supabase-js': join(aqui, 'src/cliente.ts'), pg: s('pg.ts'), 'expo-router': s('rutas.tsx'), '@/componentes/Escaner': s('escaner.tsx'), '@/lib/bajar': s('bajar.ts'), '@/lib/biometria': s('biometria.ts'), '@/lib/preguntar': s('preguntar.ts'), '@/lib/buscar-reglas': s('buscar-reglas.ts'),
   'react-native-qrcode-svg': s('qr.tsx'), 'react-native-svg': s('svg.tsx'), 'react-native-safe-area-context': s('area.tsx'),
   ...Object.fromEntries(['expo-font', 'expo-status-bar', 'expo-image-picker', 'expo-image-manipulator', '@expo-google-fonts/inter', '@expo-google-fonts/bricolage-grotesque', '@react-native-async-storage/async-storage'].map((m) => [m, s('varios.ts')])),
 };

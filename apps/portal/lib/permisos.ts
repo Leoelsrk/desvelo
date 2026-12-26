@@ -45,6 +45,7 @@ export const GRUPOS: [string, Seccion[]][] = [
     ['proveedores', 'Proveedores y pedidos', ['admin', 'proveedores'], 'camion'],
     ['artistas', 'Artistas', ['admin', 'artistas'], 'nota'],
     ['papeles', 'Documentos', ['admin', 'papeles', 'personal', 'proveedores', 'artistas'], 'papel'],
+    ['normas', 'Permisos y leyes', ['admin', 'papeles', 'personal', 'proveedores', 'artistas'], 'escudo'],
     ['inventario', 'Inventario', ['admin', 'barra', 'inventario'], 'cajas'],
   ]],
   ['Preparar', [
@@ -59,8 +60,18 @@ export const GRUPOS: [string, Seccion[]][] = [
   ['Local', [
     ['equipo', 'Equipo y permisos', ['admin'], 'equipo'],
     ['local', 'Datos del local', ['admin'], 'local'],
+    ['cuenta', 'Mi cuenta de Desvelo', ['admin'], 'papel'],
     ['conexiones', 'Conexiones', ['admin'], 'enchufe'],
     ['mi-acceso', 'Mis turnos y acceso', ['admin', 'recepcion', 'barra', 'caja', 'seguridad', 'oficina'], 'llave'],
   ]],
 ];
-export const gruposDe = (rol: string, permisos: string[] = []) => GRUPOS.map(([t, s]) => [t, s.filter((x) => x[2].includes(rol) || x[2].some((p) => permisos.includes(p)))] as [string, Seccion[]]).filter((g) => g[1].length);
+/** Lo que se le puede prender o apagar a cada cliente desde la central: clave, nombre, qué trae y las secciones que son solo de ese módulo. */
+export const MODULOS: [string, string, string, string[]][] = [
+  ['match', 'Match entre asistentes', 'Likes, coincidencias y conversaciones de la noche', ['likes']], ['espejo', 'Espejo mágico', 'La pantalla que saca la foto en la entrada', []], ['mesas', 'Mesas y reservas', 'Reservar con abono desde la app', ['mesas']],
+  ['cortesias', 'Cortesías y códigos', 'Entradas de regalo y códigos de descuento', ['codigos']], ['promos', 'Promociones', 'Descuentos por horario y campañas de marcas', ['promos']], ['instagram', 'Instagram', 'Imágenes, enlaces y mensajes por responder', ['instagram']],
+  ['inventario', 'Inventario', 'Stock, recetas y mermas', []], ['personal', 'Personal', 'Turnos, contratos y pagos al equipo', ['personal']], ['proveedores', 'Proveedores', 'Pedidos, recepción y facturas', ['proveedores']], ['artistas', 'Artistas', 'Presentaciones, contratos y pagos', ['artistas']],
+  ['papeles', 'Documentos', 'Patentes, contratos, boletas y vencimientos', []], ['planificar', 'Planificador', 'El lienzo de cada evento, con costos y horarios', ['planificar']], ['asistente', 'Asistente', 'Inteligencia artificial por voz y texto', []], ['conexiones', 'Conexiones', 'Trabajar junto a otros sistemas del local', ['conexiones']], ['varios', 'Varios locales', 'Crear más locales y eventos especiales', []],
+];
+/** Lo mismo que hace la base: una sección se oculta si es de un módulo apagado y no la sostiene otro puesto o módulo. */
+const prendida = (x: Seccion, modulos?: string[]) => { if (!modulos) return true; const suyo = MODULOS.find((m) => m[3].includes(x[0])); if (suyo) return modulos.includes(suyo[0]); const claves = x[2].filter((r) => MODULOS.some((m) => m[0] === r)); return !claves.length || claves.some((r) => modulos.includes(r)) || x[2].some((r) => r !== 'admin' && !claves.includes(r)); };
+export const gruposDe = (rol: string, permisos: string[] = [], modulos?: string[]) => GRUPOS.map(([t, s]) => [t, s.filter((x) => (x[2].includes(rol) || x[2].some((p) => permisos.includes(p))) && prendida(x, modulos))] as [string, Seccion[]]).filter((g) => g[1].length);

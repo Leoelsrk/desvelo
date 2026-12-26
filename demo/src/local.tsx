@@ -7,6 +7,7 @@ import { alCambiar, archivos, cambio, llamar, root } from './base';
 import { huellas, sesiones } from './cliente';
 import { $, arrancar, equipo, fallo, guardarFoto, uno } from './comun';
 import { foto, LOOKS } from './dibujo';
+import { alDia, leyes } from './leyes';
 import Portal from '../../apps/portal/componentes/Portal';
 import { iso, mas, MODELOS } from '../../apps/portal/lib/plan';
 
@@ -61,7 +62,7 @@ async function llenar(noche: string) {
   for (let i = 0; i < 3; i++) await pedido(true);
   const agua = await uno(`select id from productos where nombre = 'Mojito'`); await llamar(cajera, 'venta_manual', { p_local: local, p_items: JSON.stringify([{ producto_id: agua.id, cantidad: 2 }]), p_medio: 'efectivo', p_clave: crypto.randomUUID(), p_a_barra: true });
   const barra = await equipo('barra'), cola = await root(`select id from pedidos where estado = 'pagado' order by codigo`); for (const i of [0, 0, 1, 1, 2]) await llamar(barra, 'barra_avanzar', { p_pedido: cola[i].id });
-  await planear(local, noche, prox.id); await operar(local, noche, prox.id); await otros(local);
+  await leyes(local); await planear(local, noche, prox.id); await operar(local, noche, prox.id); await alDia(local, 5); await otros(local);
 }
 /** Otro local de la misma dueña, abierto a la misma hora, y un evento especial por venir en otro lugar. */
 async function otros(local: string) {

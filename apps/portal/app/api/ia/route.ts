@@ -3,12 +3,12 @@ import { createClient } from '@supabase/supabase-js';
 import { conversacion } from '@/lib/ia';
 import { preparar, validar } from '@/lib/ia-local';
 import { abrirLlave } from '@/lib/llaves';
+import { MODELO } from '@/lib/claude';
 import { root } from '@/lib/servidor';
 
 // Asistente de la administración. Lee con la sesión de quien pregunta, así que ve solo lo que esa persona puede ver, y responde con propuestas: aquí no se cambia nada.
 // Usa la cuenta de inteligencia artificial de la empresa si la conectó en Conexiones; si no, la de la plataforma.
 export const maxDuration = 120;
-const MODELO = 'claude-opus-5-6';
 const mal = (error: string, status = 400) => Response.json({ error }, { status });
 
 export async function POST(req: Request) {

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Desvelo, central</title>
+<meta name="claude:search" content="Demo de la central de Desvelo: clientes, módulos, mensualidades, suspensión, avisos y reglas de cada país. Datos inventados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+/*base*/
+body{overflow:hidden}
+.demo{height:100vh;height:100dvh;display:flex;flex-direction:column}
+#mando{display:flex;align-items:center;gap:22px;padding:12px 28px}
+#mando button{min-height:44px;border-radius:13px;padding:0 18px;background:none;color:#CFC7DF}
+.puestos{display:flex;gap:4px;background:#160E26;border-radius:17px;padding:4px}#mando .puestos button[aria-pressed=true]{background:#FF7A7A;color:#2A0A10}
+.quees{color:#DDD6EC;font-size:15px;flex:1}
+.equipos{display:flex;gap:2px}#mando .equipos button[aria-pressed=true]{background:#4B3B70;color:#fff}
+.mesa{flex:1;min-height:0;display:grid;justify-items:center;align-items:center}
+#marco{width:calc(var(--ancho)*var(--escala));height:calc(var(--alto)*var(--escala))}
+#local{display:block;width:var(--ancho);height:var(--alto);transform:scale(var(--escala));transform-origin:0 0;background:#1B1429;overflow:hidden;border-radius:18px;box-shadow:0 0 0 10px #0B0714,0 0 0 12px #4B3B70}
+#marco[data-equipo=tablet] #local{border-radius:22px;box-shadow:0 0 0 20px #0B0714,0 0 0 22px #4B3B70}
+#marco[data-equipo=telefono] #local{border-radius:44px;box-shadow:0 0 0 11px #0B0714,0 0 0 13px #4B3B70}
+#marco[data-equipo=real] #local{border-radius:0;box-shadow:none}
+@media(max-width:999px){#mando{padding:8px;gap:8px}.quees,.equipos{display:none}.puestos{flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}.puestos button{flex:1 0 auto;padding:0 10px!important}}
+@media(min-width:1000px) and (max-width:1240px){.quees{visibility:hidden}}
+</style>
+</head>
+<body>
+<div class="carga"><h1>Central de Desvelo</h1><p>Abriendo clientes de ejemplo. La primera vez descarga unos 14 MB, mejor con wifi.</p><progress id="barra" max="1" value="0"></progress><p id="avance" role="status">Descargando la demo</p></div>
+<div class="demo"><div id="mando"></div><div class="mesa"><div id="marco"><div id="local" aria-label="Sistema del local"></div></div></div></div>
+<script type="module" src="demo.js"></script>
+</body>
+</html>

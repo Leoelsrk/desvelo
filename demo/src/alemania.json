@@ -1,0 +1,349 @@
+[
+ {
+  "pais": "DE",
+  "lugar": null,
+  "revisado": "2026-12-26",
+  "edad_entrada": 18,
+  "edad_alcohol": 18,
+  "palabras": {
+   "documento": "identificación",
+   "honorarios": "factura de independiente",
+   "retencion": "retención",
+   "impuesto": "IVA alemán (Umsatzsteuer)",
+   "autoridad": "Ordnungsamt"
+  },
+  "reglas": [
+   {
+    "clave": "menores_disco",
+    "area": "publico",
+    "titulo": "Revisar la edad en la puerta",
+    "aplica": "local",
+    "detalle": "Menores de 16 no entran sin una persona adulta a cargo. De 16 y 17 años pueden quedarse hasta la medianoche. En un club nocturno no entra nadie menor de 18. Cerveza y vino desde los 16, destilados desde los 18. La ley tiene que estar a la vista.",
+    "autoridad": "Jugendamt y Ordnungsamt",
+    "condiciones": {},
+    "unidad": "corridos",
+    "cuando": "antes",
+    "multa": "Hasta 50.000 euros",
+    "enlace": "https://www.gesetze-im-internet.de/juschg/"
+   },
+   {
+    "clave": "gestattung",
+    "area": "permisos",
+    "titulo": "Permiso temporal para vender alcohol (Gestattung)",
+    "aplica": "evento",
+    "detalle": "Para vender alcohol en un evento fuera de un local con licencia. Lo da el municipio, y cada uno fija su plazo: aquí se avisa cuatro semanas antes.",
+    "autoridad": "Ordnungsamt del municipio",
+    "condiciones": {
+     "alcohol": true,
+     "tipo": "evento"
+    },
+    "unidad": "corridos",
+    "cuando": "antes",
+    "multa": "",
+    "enlace": "https://www.gesetze-im-internet.de/gastg/__12.html",
+    "dias": 28
+   },
+   {
+    "clave": "gema",
+    "area": "permisos",
+    "titulo": "Avisar la música a GEMA",
+    "aplica": "evento",
+    "detalle": "La música del evento se informa antes y se paga según tamaño y entrada. Confirma el plazo y la tarifa con GEMA.",
+    "autoridad": "GEMA",
+    "condiciones": {},
+    "unidad": "corridos",
+    "cuando": "antes",
+    "multa": "",
+    "enlace": "https://www.gema.de/",
+    "dias": 14
+   },
+   {
+    "clave": "sofortmeldung",
+    "area": "personal",
+    "titulo": "Avisar cada contratación antes de empezar (Sofortmeldung)",
+    "aplica": "persona",
+    "detalle": "En gastronomía, la contratación se informa al seguro social a más tardar cuando la persona empieza a trabajar.",
+    "autoridad": "Deutsche Rentenversicherung",
+    "condiciones": {
+     "trato": [
+      "contrato"
+     ]
+    },
+    "unidad": "corridos",
+    "cuando": "antes",
+    "multa": "",
+    "enlace": "https://www.gesetze-im-internet.de/sgb_4/__28a.html",
+    "dias": 0
+   },
+   {
+    "clave": "identificacion_personal",
+    "area": "personal",
+    "titulo": "Todo el personal trabaja con su identificación encima",
+    "aplica": "local",
+    "detalle": "En gastronomía quien trabaja debe poder mostrar su identificación en una inspección. El empleador se lo informa por escrito.",
+    "autoridad": "Zoll",
+    "condiciones": {},
+    "unidad": "corridos",
+    "cuando": "antes",
+    "multa": "",
+    "enlace": "https://www.gesetze-im-internet.de/schwarzarbg_2004/__2a.html"
+   },
+   {
+    "clave": "guardias",
+    "area": "personal",
+    "titulo": "Guardias de puerta con examen y registro",
+    "aplica": "persona",
+    "detalle": "Quien controla la puerta de una discoteca necesita aprobar el examen Sachkundeprüfung y estar en el registro Bewacherregister. Confirma los detalles con la cámara de comercio de la zona.",
+    "autoridad": "IHK y Ordnungsamt",
+    "condiciones": {
+     "cargo": [
+      "guardia",
+      "seguridad"
+     ],
+     "trato": [
+      "contrato",
+      "honorarios",
+      "empresa",
+      "por definir"
+     ]
+    },
+    "unidad": "corridos",
+    "cuando": "antes",
+    "multa": "",
+    "enlace": "https://www.gesetze-im-internet.de/gewo/__34a.html",
+    "dias": 7
+   },
+   {
+    "clave": "sueldo_minimo",
+    "area": "personal",
+    "titulo": "Sueldo mínimo por hora",
+    "aplica": "local",
+    "detalle": "13,90 euros por hora en 2026 y 14,60 desde el 1 de enero de 2027. Un minijob llega hasta 633 euros al mes en 2027.",
+    "autoridad": "Zoll",
+    "condiciones": {},
+    "unidad": "corridos",
+    "cuando": "antes",
+    "multa": "",
+    "enlace": ""
+   },
+   {
+    "clave": "ksk",
+    "area": "artistas",
+    "titulo": "Aporte social por artistas (Künstlersozialabgabe)",
+    "aplica": "ano",
+    "detalle": "Quien contrata artistas independientes con frecuencia informa lo pagado en el año a más tardar el 31 de marzo y paga 4,9% de 2026 o 5,0% de 2027. Hay un mínimo bajo el cual no se paga: confírmalo.",
+    "autoridad": "Künstlersozialkasse",
+    "condiciones": {
+     "fecha": "03-31"
+    },
+    "unidad": "corridos",
+    "cuando": "antes",
+    "multa": "",
+    "enlace": "https://www.kuenstlersozialkasse.de/"
+   },
+   {
+    "clave": "artista_extranjero",
+    "area": "artistas",
+    "titulo": "Retener el impuesto del artista extranjero",
+    "aplica": "artista",
+    "detalle": "Al artista que no vive en Alemania se le retiene 15% del total, más el recargo de solidaridad. Hasta 250 euros por presentación no se retiene. Se declara al Bundeszentralamt hasta el día 10 del mes siguiente al trimestre.",
+    "autoridad": "Bundeszentralamt für Steuern",
+    "condiciones": {
+     "artista_extranjero": true
+    },
+    "unidad": "corridos",
+    "cuando": "despues",
+    "multa": "",
+    "enlace": "https://www.bzst.de/",
+    "dias": 10
+   },
+   {
+    "clave": "caja_tse",
+    "area": "impuestos",
+    "titulo": "Caja con módulo de seguridad (TSE)",
+    "aplica": "local",
+    "detalle": "Toda caja electrónica necesita un módulo certificado que impide borrar ventas, y hay que ofrecer el comprobante. Los registros se guardan por años.",
+    "autoridad": "Finanzamt",
+    "condiciones": {},
+    "unidad": "corridos",
+    "cuando": "antes",
+    "multa": "",
+    "enlace": "https://www.gesetze-im-internet.de/ao_1977/__146a.html"
+   },
+   {
+    "clave": "iva_mensual",
+    "area": "impuestos",
+    "titulo": "Declarar el IVA del mes",
+    "aplica": "mes",
+    "detalle": "La declaración previa se envía hasta el día 10 del mes siguiente. Algunas empresas la hacen cada trimestre.",
+    "autoridad": "Finanzamt",
+    "condiciones": {
+     "dia": 10
+    },
+    "unidad": "corridos",
+    "cuando": "antes",
+    "multa": "",
+    "enlace": ""
+   },
+   {
+    "clave": "brecha_datos",
+    "area": "publico",
+    "titulo": "Avisar una filtración de datos en 72 horas",
+    "aplica": "local",
+    "detalle": "Con el reglamento europeo de datos, una filtración con riesgo para las personas se informa a la autoridad dentro de 72 horas.",
+    "autoridad": "Autoridad de datos del Land",
+    "condiciones": {},
+    "unidad": "corridos",
+    "cuando": "antes",
+    "multa": "",
+    "enlace": "https://eur-lex.europa.eu/eli/reg/2016/679/oj"
+   }
+  ],
+  "tasas": [
+   {
+    "clave": "iva",
+    "nombre": "IVA general",
+    "sobre": "venta",
+    "pct": 19
+   },
+   {
+    "clave": "artista_extranjero",
+    "nombre": "Retención a artistas de otro país",
+    "sobre": "artista_extranjero",
+    "pct": 15
+   },
+   {
+    "clave": "ksk",
+    "nombre": "Aporte social por artistas",
+    "sobre": "aporte",
+    "pct": 4.9,
+    "desde": "2026-01-01",
+    "hasta": "2026-12-31"
+   },
+   {
+    "clave": "ksk",
+    "nombre": "Aporte social por artistas",
+    "sobre": "aporte",
+    "pct": 5,
+    "desde": "2027-01-01",
+    "hasta": "2027-12-31"
+   }
+  ],
+  "feriados": [
+   {
+    "fecha": "2027-01-01",
+    "nombre": "Año Nuevo"
+   },
+   {
+    "fecha": "2027-03-26",
+    "nombre": "Viernes Santo"
+   },
+   {
+    "fecha": "2027-03-29",
+    "nombre": "Lunes de Pascua"
+   },
+   {
+    "fecha": "2027-05-01",
+    "nombre": "Día del Trabajo"
+   },
+   {
+    "fecha": "2027-05-06",
+    "nombre": "Ascensión"
+   },
+   {
+    "fecha": "2027-05-17",
+    "nombre": "Lunes de Pentecostés"
+   },
+   {
+    "fecha": "2027-10-03",
+    "nombre": "Unidad Alemana"
+   },
+   {
+    "fecha": "2027-12-25",
+    "nombre": "Navidad"
+   },
+   {
+    "fecha": "2027-12-26",
+    "nombre": "Segundo día de Navidad"
+   }
+  ]
+ },
+ {
+  "pais": "DE",
+  "lugar": "Baviera",
+  "revisado": "2026-12-26",
+  "reglas": [
+   {
+    "clave": "recinto_200",
+    "area": "permisos",
+    "titulo": "Recinto para más de 200 personas",
+    "aplica": "evento",
+    "detalle": "Un recinto donde caben más de 200 personas sigue el reglamento bávaro de recintos: hasta dos personas por metro cuadrado de pie, salidas, encargado y personal de seguridad según el tamaño.",
+    "autoridad": "Bauaufsicht",
+    "condiciones": {
+     "personas_min": 201
+    },
+    "unidad": "corridos",
+    "cuando": "antes",
+    "multa": "",
+    "enlace": "https://www.gesetze-bayern.de/",
+    "dias": 28
+   },
+   {
+    "clave": "concepto_seguridad",
+    "area": "permisos",
+    "titulo": "Plan de seguridad acordado con policía y bomberos",
+    "aplica": "evento",
+    "detalle": "Para más de 5.000 personas, el plan de seguridad se acuerda con la policía, los bomberos y los servicios de emergencia.",
+    "autoridad": "Kreisverwaltungsbehörde",
+    "condiciones": {
+     "personas_min": 5001
+    },
+    "unidad": "corridos",
+    "cuando": "antes",
+    "multa": "",
+    "enlace": "https://www.gesetze-bayern.de/",
+    "dias": 60
+   }
+  ],
+  "tasas": [],
+  "feriados": [
+   {
+    "fecha": "2027-01-06",
+    "nombre": "Reyes",
+    "habil": false,
+    "restriccion": ""
+   },
+   {
+    "fecha": "2027-02-10",
+    "nombre": "Miércoles de Ceniza",
+    "habil": true,
+    "restriccion": "Día de silencio en Baviera: no se permite la música bailable en el horario que fija la ley. Confírmalo con el municipio."
+   },
+   {
+    "fecha": "2027-03-25",
+    "nombre": "Jueves Santo",
+    "habil": true,
+    "restriccion": "Día de silencio en Baviera: no se permite la música bailable en el horario que fija la ley. Confírmalo con el municipio."
+   },
+   {
+    "fecha": "2027-03-26",
+    "nombre": "Viernes Santo",
+    "habil": false,
+    "restriccion": "Día de silencio en Baviera, con las reglas más estrictas: no se permite música en locales con venta de alcohol."
+   },
+   {
+    "fecha": "2027-05-27",
+    "nombre": "Corpus Christi",
+    "habil": false,
+    "restriccion": ""
+   },
+   {
+    "fecha": "2027-11-01",
+    "nombre": "Todos los Santos",
+    "habil": false,
+    "restriccion": "Día de silencio en Baviera: no se permite la música bailable en el horario que fija la ley."
+   }
+  ]
+ }
+]

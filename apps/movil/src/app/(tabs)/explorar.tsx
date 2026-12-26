@@ -76,6 +76,7 @@ export default function Explorar() {
 
   return <Pantalla titulo="Explorar" fija>
     {!n?.adentro ? <Mensaje t="El modo noche se activa al entrar" d="Solo ves y te ven las personas que pasaron por la puerta esta noche, con su edad ya verificada."><Boton onPress={() => router.navigate('/')}>Ir a mi entrada</Boton></Mensaje>
+      : !n.con_match ? <Mensaje t="Esta noche no hay match" d="Este local usa Desvelo para las entradas y la barra."><Boton onPress={() => router.navigate('/')}>Volver a mi noche</Boton></Mensaje>
       : n.suspendido ? <Mensaje t="Tu perfil está suspendido en este local" d={`Puedes seguir usando la barra. Si crees que es un error, escribe a ${n.contacto ?? 'administración'}.`} />
       : perfil?.invisible ? <Mensaje t="Estás invisible" d="Nadie te ve en Explorar. Tus matches siguen pudiendo escribirte."><Boton disabled={ocupado} onPress={() => correr(async () => { await rpc('guardar_perfil', { p: { invisible: false } }); await recargar(); })}>Volver a mostrarme</Boton></Mensaje>
       : !n.match_activo ? <Mensaje t="Activa el match con tu foto" d="Aquí todos aparecen con su foto de esta noche, tomada en el espejo mágico de la entrada. Tómate la tuya y empieza."><Boton tono="coral" icono="camara" onPress={() => router.push('/espejo')}>Usar el espejo mágico</Boton></Mensaje>

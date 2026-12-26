@@ -1,14 +1,16 @@
 'use client';
 import { formatoDe, hora, usar } from 'comun';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AvisosCuenta, Suspendida } from '@/componentes/Cuenta';
 import { Alertas, LlamarSeguridad, useAlertas } from '@/componentes/Alertas';
 import { Icono, Marca } from '@/componentes/iconos';
 import Ingreso from '@/componentes/Ingreso';
 import { Ctx } from '@/componentes/ui';
 import { ponerTurno, useTurno } from '@/lib/alarma';
 import { useBloqueo } from '@/lib/bloqueo';
+import { colorDe, marcaDe } from '@/lib/marca';
 import { gruposDe, ROLES, Seccion } from '@/lib/permisos';
-import { Fila, mensaje, rpc, sb } from '@/lib/supabase';
+import { Fila, mensaje, rpc, sb, useDatos } from '@/lib/supabase';
 import Acceso from '@/secciones/Acceso';
 import Asistente, { PlanAbierto } from '@/secciones/Asistente';
 import Artistas from '@/secciones/Artistas';
@@ -16,6 +18,7 @@ import Barra from '@/secciones/Barra';
 import Caja from '@/secciones/Caja';
 import Carta from '@/secciones/Carta';
 import Conexiones from '@/secciones/Conexiones';
+import Cuenta from '@/secciones/Cuenta';
 import Disponibilidad from '@/secciones/Disponibilidad';
 import Equipo from '@/secciones/Equipo';
 import Espejo from '@/secciones/Espejo';
@@ -31,6 +34,7 @@ import Instagram from '@/secciones/Instagram';
 import MiAcceso from '@/secciones/MiAcceso';
 import Mesas from '@/secciones/Mesas';
 import Noches from '@/secciones/Noches';
+import Normas from '@/secciones/Normas';
 import Papeles from '@/secciones/Papeles';
 import Pendientes from '@/secciones/Pendientes';
 import Personal from '@/secciones/Personal';
@@ -47,10 +51,10 @@ import Ventanilla from '@/secciones/Ventanilla';
 
 const VISTAS: Record<string, React.ComponentType<Ctx>> = {
   lugares: Lugares, resumen: Resumen, puerta: Puerta, barra: Barra, cobrar: Cobrar, ventanilla: Ventanilla, venta: VentaManual, disponible: Disponibilidad, seguridad: Seguridad, moderacion: Moderacion, caja: Caja, resultados: Resultados, informes: Informes, reembolsos: Reembolsos,
-  mesas: Mesas, noches: Noches, planificar: Planificar, papeles: Papeles, pendientes: Pendientes, personal: Personal, proveedores: Proveedores, artistas: Artistas, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
+  mesas: Mesas, noches: Noches, planificar: Planificar, papeles: Papeles, normas: Normas, cuenta: Cuenta, pendientes: Pendientes, personal: Personal, proveedores: Proveedores, artistas: Artistas, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
 };
 const DE_PUESTO = ['puerta', 'barra', 'cobrar', 'ventanilla', 'venta', 'disponible', 'seguridad', 'inventario', 'mi-acceso'];
-const CORTOS: Record<string, string> = { codigos: 'Cortesías', planificar: 'Planificar', papeles: 'Documentos', pendientes: 'Revisar', personal: 'Personal', proveedores: 'Pedidos', artistas: 'Artistas', mesas: 'Mesas', 'mi-acceso': 'Turnos', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Seguridad', caja: 'Caja', cobrar: 'Cobrar', ventanilla: 'Entradas', venta: 'Vender' };
+const CORTOS: Record<string, string> = { codigos: 'Cortesías', planificar: 'Planificar', papeles: 'Documentos', normas: 'Permisos', pendientes: 'Revisar', personal: 'Personal', proveedores: 'Pedidos', artistas: 'Artistas', mesas: 'Mesas', 'mi-acceso': 'Turnos', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Seguridad', caja: 'Caja', cobrar: 'Cobrar', ventanilla: 'Entradas', venta: 'Vender' };
 const EN_PUESTO: Record<string, string> = { barra: 'Pedidos', cobrar: 'Cobrar', ventanilla: 'Entradas', 'mi-acceso': 'Mis turnos' };
 
 function Reloj() {
@@ -85,7 +89,7 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   usar(formatoDe(c?.locales)); // moneda, hora y palabras del lugar que se mira
   // Un aviso de ayuda se ve desde cualquier puesto y cualquier sección.
   const local = c?.local_id ?? '', deNoche = !!c && (DE_PIE.includes(c.rol) || c.permisos.some((p: string) => DE_PIE.includes(p))), alertas = useAlertas(local, deNoche), avisos = alertas.datos?.avisos ?? [], ayudas = avisos.filter((x) => !x.va).length;
-  const turno = useTurno();
+  const turno = useTurno(), cu = useDatos(async () => (local ? rpc<Fila>('mi_cuenta', { p_local: local }) : null), [local], 180000), cuenta = cu.datos, marca = marcaDe(cuenta), tinte = colorDe(marca.color), oscura = colorDe(marca.color, true);
 
   const { motivo, limpiar } = useBloqueo(!!yo && !!c && c.rol !== 'totem' && !(real!.rol === 'admin' && sec === 'espejo') && turno?.local !== local, c?.locales?.bloqueo_min ?? 10, ejemplo ? () => {} : () => { location.hash = ''; });
 
@@ -96,31 +100,34 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   if (!cargos) return null;
   if (!c) return <div className="puesto ingreso"><div className="caja pila"><Marca /><p>Esta cuenta no tiene acceso a ningún local. Pide a administración que te agregue.</p><button className="b" onClick={salir}>Salir</button></div></div>;
   if (puesto && c.rol !== puesto) return <div className="puesto ingreso"><div className="caja pila"><Marca /><h2>Esta pantalla es de {ROLES[puesto][0].toLowerCase()}</h2><p>Tu cuenta es de {ROLES[c.rol][0].toLowerCase()}, así que aquí no puedes ver nada.</p><button className="b p" onClick={salir}>Entrar con otra cuenta</button></div></div>;
-  if (c.rol === 'totem') return <Espejo salir={salir} />;
-  if (c.rol === 'admin' && sec === 'espejo') return <Espejo salir={() => { location.hash = 'resumen'; }} />;
+  const elegir = (l: string) => { setCual(l); localStorage.setItem(RECORDAR, l); }, elegirLocal = cargos.length > 1 && <select aria-label="Local" value={c.local_id} onChange={(e) => elegir(e.target.value)}>{cargos.map((x) => <option key={x.local_id} value={x.local_id}>{x.locales?.nombre}</option>)}</select>;
+  if (!cuenta && !cu.error) return null;
+  if (cuenta && !cuenta.abierta) return <Suspendida cuenta={cuenta} local={c.locales?.nombre} otro={elegirLocal} salir={salir} recargar={cu.recargar} />;
+  const modulos: string[] | undefined = cuenta?.modulos, hay = (m: string) => !modulos || modulos.includes(m);
+  if (c.rol === 'totem') return hay('espejo') ? <Espejo salir={salir} /> : <div className="puesto ingreso"><div className="caja pila"><Marca /><p>El espejo mágico no está en el plan de este local.</p><button className="b" onClick={salir}>Salir</button></div></div>;
+  if (c.rol === 'admin' && sec === 'espejo' && hay('espejo')) return <Espejo salir={() => { location.hash = 'resumen'; }} />;
 
-  const ir = (k: string) => { location.hash = k; setMenu(false); }, elegir = (l: string) => { setCual(l); localStorage.setItem(RECORDAR, l); };
-  const grupos = gruposDe(c.rol, c.permisos);
+  const ir = (k: string) => { location.hash = k; setMenu(false); };
+  const grupos = gruposDe(c.rol, c.permisos, modulos);
   const mias = grupos.flatMap((g) => g[1]), actual = mias.find((s) => s[0] === sec) ?? mias.find((s) => s[0] !== 'lugares')!, Vista = VISTAS[actual[0]];
   const vista = <Vista key={actual[0] === 'lugares' ? 'lugares' : c.local_id + actual[0]} local={c.local_id} rol={c.rol} permisos={c.permisos} yo={yo} ir={(k, l) => { if (l) elegir(l); ir(k); scrollTo({ top: 0 }); }} plan={plan} recargarLugares={() => cargar(yo)} lugares={cargos.map((x) => ({ id: x.local_id, nombre: x.locales.nombre, tipo: x.locales.tipo, rol: x.rol, permisos: x.permisos }))} />;
-  const elegirLocal = cargos.length > 1 && <select aria-label="Local" value={c.local_id} onChange={(e) => elegir(e.target.value)}>{cargos.map((x) => <option key={x.local_id} value={x.local_id}>{x.locales?.nombre}</option>)}</select>;
 
   const ayuda = actual[0] === 'seguridad' ? null : <Alertas avisos={avisos} recargar={alertas.recargar} suena ver={mias.some((s) => s[0] === 'seguridad') ? () => ir('seguridad') : undefined} />;
   // Puestos de trabajo: una tarea, botones grandes y fondo oscuro para no encandilar en el local.
-  const conIa = c.rol === 'admin' || c.permisos.includes('asistente');
-  if (!conIa && mias.every((x) => DE_PUESTO.includes(x[0]))) return <div className="puesto">
-    <header className="alto"><Marca corta /><div className="quien"><b>{ROLES[c.rol][0]}</b><span className="suave">{c.locales?.nombre}</span></div>
+  const conIa = hay('asistente') && (c.rol === 'admin' || c.permisos.includes('asistente')), deCuenta = cuenta && <AvisosCuenta cuenta={cuenta} recargar={cu.recargar} />;
+  if (!conIa && mias.every((x) => DE_PUESTO.includes(x[0]))) return <div className="puesto" style={oscura}>
+    <header className="alto"><Marca corta de={marca} /><div className="quien"><b>{ROLES[c.rol][0]}</b><span className="suave">{c.locales?.nombre}</span></div>
       {mias.length > 1 && <nav aria-label="Secciones">{mias.map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{EN_PUESTO[s[0]] ?? s[1]}</button>)}</nav>}
       <div className="derecha">{elegirLocal}{deNoche && actual[0] !== 'seguridad' && <LlamarSeguridad local={c.local_id} zonas={alertas.datos?.zonas ?? []} listo={alertas.recargar} />}<Reloj /><button className="b chico" onClick={salir}>Salir</button></div></header>
-    <main>{ayuda}{vista}</main></div>;
+    <main>{deCuenta}{ayuda}{vista}</main></div>;
 
   const boton = (s: Seccion) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} /><span>{s[1]}</span>{s[0] === 'seguridad' && ayudas > 0 && <i className="punto" aria-label={`${ayudas} sin atender`}>{ayudas}</i>}</button>;
-  return <div className="marco">
-    <aside className={`nav ${menu ? 'abierto' : ''}`}><div className="fila entre"><Marca /><button className="solo-movil b chico" onClick={() => setMenu(false)}>Cerrar</button></div>
-      {elegirLocal}<nav aria-label="Secciones">{grupos.map(([t, s]) => <div key={t} className="grupo">{t !== 'Todos' && <p>{t}</p>}{s.map(boton)}{t === 'Local' && c.rol === 'admin' && <button onClick={() => ir('espejo')}><Icono n="espejo" /><span>Abrir espejo</span></button>}</div>)}</nav>
+  return <div className="marco" style={tinte}>
+    <aside className={`nav ${menu ? 'abierto' : ''}`}><div className="fila entre"><Marca de={marca} /><button className="solo-movil b chico" onClick={() => setMenu(false)}>Cerrar</button></div>
+      {elegirLocal}<nav aria-label="Secciones">{grupos.map(([t, s]) => <div key={t} className="grupo">{t !== 'Todos' && <p>{t}</p>}{s.map(boton)}{t === 'Local' && c.rol === 'admin' && hay('espejo') && <button onClick={() => ir('espejo')}><Icono n="espejo" /><span>Abrir espejo</span></button>}</div>)}</nav>
       <div className="pie"><div><b>{c.nombre}</b><span>{c.locales?.nombre}</span></div><button onClick={salir}>Salir</button></div>
     </aside>
-    <main><div className="cab"><h1>{actual[1]}</h1><span className="suave">{actual[0] === 'lugares' ? 'Solo lo ve administración' : `${c.locales?.nombre}, ${ROLES[c.rol][0].toLowerCase()}`}</span>{conIa && !ia && <button className="b p abre-ia" onClick={() => setIa(true)}><Icono n="chispa" s={18} />Asistente</button>}</div>{ayuda}{vista}
+    <main><div className="cab"><h1>{actual[1]}</h1><span className="suave">{actual[0] === 'lugares' ? 'Solo lo ve administración' : `${c.locales?.nombre}, ${ROLES[c.rol][0].toLowerCase()}`}</span>{conIa && !ia && <button className="b p abre-ia" onClick={() => setIa(true)}><Icono n="chispa" s={18} />Asistente</button>}</div>{deCuenta}{ayuda}{vista}
       {conIa && <Asistente key={c.local_id} local={c.local_id} nombre={c.locales?.nombre} rol={c.rol} permisos={c.permisos} abierto={ia} cerrar={() => setIa(false)} plan={plan} ir={(k) => { ir(k); if (matchMedia('(max-width:1000px)').matches) setIa(false); scrollTo({ top: 0 }); }} />}</main>
     <nav className="inferior" aria-label="Accesos rápidos">{(mias.length <= 4 ? mias : mias.filter((s) => ['resumen', 'puerta', 'barra', 'caja'].includes(s[0]))).map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{CORTOS[s[0]] ?? s[1]}</button>)}<button aria-expanded={menu} onClick={() => setMenu(true)}><Icono n="menu" />Más{ayudas > 0 && <i className="punto">{ayudas}</i>}</button></nav>
   </div>;

@@ -100,9 +100,14 @@ export function createClient(quien: string) {
   };
 }
 
-/** Las dos rutas del servidor del portal. */
+/** Las rutas del servidor del portal. */
 export async function servidor(ruta: string, o?: RequestInit) {
   const uid = String(new Headers(o?.headers).get('authorization') ?? '').replace(/^Bearer /, ''), resp = (c: object, status = 200) => new Response(JSON.stringify(c), { status, headers: { 'content-type': 'application/json' } });
+  if (ruta === '/api/central/cliente') {
+    if (!(await root('select 1 from central_equipo where user_id::text = $1', [uid])).length) return resp({ error: 'Esto es solo para la central de Desvelo.' }, 403); const c = JSON.parse(String(o!.body)), correo = c.correo.trim().toLowerCase(), locales = await root('select id from locales where grupo = $1 and not archivado', [c.cliente]);
+    if ((await root('select 1 from auth.users where email = $1', [correo])).length) return resp({ error: 'Ese correo ya tiene una cuenta en Desvelo.' }, 400); const [u] = await root('insert into auth.users (email) values ($1) returning id', [correo]);
+    for (const l of locales) await root(`insert into equipo (local_id, user_id, nombre, rol) values ($1, $2, $3, 'admin')`, [l.id, u.id, c.nombre.trim()]); return resp({ enlace: `https://desvelo.example/inscripcion#${crypto.randomUUID()}` });
+  }
   const admin = (await root(`select local_id from equipo where user_id::text = $1 and rol = 'admin' and activo`, [uid])).map((x) => x.local_id);
   if (!admin.length) return resp({ error: 'Tu rol no permite hacer esto.' }, 403);
   if (ruta === '/api/ia/llave') return resp({ error: 'En la demo no se conectan cuentas de verdad. No escribas aquí tu llave.' }, 400);

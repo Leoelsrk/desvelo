@@ -14,4 +14,7 @@ const T = {
 };
 export type NombreIcono = keyof typeof T;
 export const Icono = ({ n, s = 21 }: { n: NombreIcono; s?: number }) => <svg className="icono" width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={T[n]} /></svg>;
-export const Marca = ({ corta }: { corta?: boolean }) => <div className="marca"><Icono n="luna" s={28} />{corta ? <span className="nombre">Desvelo</span> : <span>Desvelo <small>para el local</small></span>}</div>;
+/** Con marca propia se ve la del cliente, y Desvelo queda abajo en chico. */
+export const Marca = ({ corta, de }: { corta?: boolean; de?: { nombre?: string; logo?: string } }) => <div className="marca">
+  {/* eslint-disable-next-line @next/next/no-img-element */}
+  {de?.logo ? <img src={de.logo} alt="" /> : <Icono n="luna" s={28} />}{corta ? <span className="nombre">{de?.nombre || 'Desvelo'}</span> : <span>{de?.nombre || 'Desvelo'} <small>{de?.nombre ? 'con Desvelo' : 'para el local'}</small></span>}</div>;

@@ -7,7 +7,7 @@ import { CARGOS, MEDIDAS, MEDIOS, renglon, TRATOS } from './operacion';
 import { corta, iso } from './plan';
 import type { Fila } from './supabase';
 
-const SECCIONES: Record<string, string> = { pendientes: 'Por revisar', personal: 'Personal y turnos', proveedores: 'Proveedores y pedidos', artistas: 'Artistas', papeles: 'Documentos', inventario: 'Inventario', noches: 'Eventos', planificar: 'Planificador', informes: 'Informes', caja: 'Caja de la noche', resultados: 'Resultados', carta: 'Carta y recetas', mesas: 'Mesas y reservas', codigos: 'Cortesías y códigos', equipo: 'Equipo y permisos', conexiones: 'Conexiones' };
+const SECCIONES: Record<string, string> = { pendientes: 'Por revisar', personal: 'Personal y turnos', proveedores: 'Proveedores y pedidos', artistas: 'Artistas', papeles: 'Documentos', normas: 'Permisos y leyes', inventario: 'Inventario', noches: 'Eventos', planificar: 'Planificador', informes: 'Informes', caja: 'Caja de la noche', resultados: 'Resultados', carta: 'Carta y recetas', mesas: 'Mesas y reservas', codigos: 'Cortesías y códigos', equipo: 'Equipo y permisos', conexiones: 'Conexiones' };
 export const nombreSeccion = (s: string) => SECCIONES[s];
 const TIPOS = ['permiso', 'contrato', 'liquidacion', 'boleta', 'factura', 'otro'] as const, numero = { type: 'number' }, lista = (items: Fila) => ({ type: 'array', items });
 
@@ -18,6 +18,7 @@ Cómo responder
 - Trabaja solo con los datos que vienen abajo.
 - No inventes precios, nombres, cantidades ni disponibilidad. Si falta algo indispensable, pregunta una sola cosa. Si puedes avanzar con un supuesto razonable, avanza y dilo.
 - Los datos traen solo lo que esta persona puede ver. Si algo no está, di que no lo ves con sus permisos o que no está anotado.
+- "leyes" trae lo que exige el país, la región y el municipio de este local, ya revisado, con a quién le toca y hasta cuándo. Úsalo para responder sobre permisos, plazos e impuestos y manda a la sección normas. Si algo no está ahí, di que no lo tienes cargado: no respondas leyes de memoria.
 - En permisos, impuestos, contratos, sueldos y leyes, di que se confirme con la autoridad o con quien lleva la contabilidad.
 - No puedes pagar, firmar, contratar, despedir, publicar ni enviar mensajes. Los dejas escritos para que la persona los mande desde su correo o WhatsApp.
 - No ves fotos, mensajes, coincidencias ni denuncias de los clientes. Si preguntan por eso, dilo.

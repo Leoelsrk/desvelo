@@ -19,3 +19,12 @@ export async function localesAdmin(req: Request): Promise<string[]> {
   const { data: filas } = await root().from('equipo').select('local_id').eq('user_id', data.user.id).eq('rol', 'admin').eq('activo', true);
   return (filas ?? []).map((f) => f.local_id);
 }
+
+/** Quien llama, si es parte de la central de Desvelo. */
+export async function central(req: Request): Promise<string | null> {
+  const token = req.headers.get('authorization')?.replace(/^Bearer /, ''); if (!token) return null;
+  const { data } = await root().auth.getUser(token); if (!data.user) return null;
+  const { data: x } = await root().from('central_equipo').select('user_id').eq('user_id', data.user.id).maybeSingle(); return x ? data.user.id : null;
+}
+/** Enlace de un solo uso para que la persona cree su propia clave. Nadie más llega a saberla, y no se envía ningún correo. */
+export async function enlaceInscripcion(req: Request, correo: string) { const { data, error } = await root().auth.admin.generateLink({ type: 'recovery', email: correo }); return error ? null : `${origen(req)}/inscripcion#${data.properties.hashed_token}`; }

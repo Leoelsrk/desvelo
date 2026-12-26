@@ -11,7 +11,7 @@ export type Noche = {
   reglas: { ingreso: number; espejo: number; pedido: number; tope: number };
   espejo: { id: string; ruta: string; visibilidad: 'todos' | 'matches' } | null; espejo_likes_dados: boolean;
   zonas: { id: string; nombre: string }[]; imagen: string | null; descripcion: string | null; sin_grabar?: boolean;
-  instagram: string | null; match_con_espejo: boolean; match_activo: boolean;
+  instagram: string | null; match_con_espejo: boolean; match_activo: boolean; con_match: boolean; con_espejo: boolean;
 };
 export type Perfil = {
   user_id: string; nombre: string; nacimiento: string; ciudad: string | null; trabajo: string | null; frase: string | null; disponibilidad: string;

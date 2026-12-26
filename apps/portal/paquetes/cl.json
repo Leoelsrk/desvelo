@@ -1,0 +1,376 @@
+{
+ "pais": "CL",
+ "lugar": null,
+ "revisado": "2026-12-26",
+ "edad_entrada": 18,
+ "edad_alcohol": 18,
+ "palabras": {
+  "documento": "cédula",
+  "honorarios": "boleta de honorarios",
+  "retencion": "retención",
+  "impuesto": "IVA",
+  "tributario": "RUT",
+  "autoridad": "municipio o delegación presidencial"
+ },
+ "reglas": [
+  {
+   "clave": "evento_masivo_factibilidad",
+   "area": "permisos",
+   "titulo": "Pedir la factibilidad del evento masivo",
+   "aplica": "evento",
+   "detalle": "Un evento de más de 3.000 personas, o uno menor que exija medidas especiales o se haga en un lugar que no está pensado para eso, es masivo. La factibilidad se pide antes de promocionarlo o vender entradas. La autoridad tiene 30 días para responder. La operación normal de una discoteca queda fuera.",
+   "autoridad": "Delegación Presidencial Regional",
+   "condiciones": {
+    "personas_min": 3001
+   },
+   "unidad": "habiles",
+   "cuando": "antes",
+   "multa": "",
+   "enlace": "https://dprlaaraucania.dpr.gob.cl/media/2026/10/CIRCULAR-EVENTOS-MASIVOS.pdf",
+   "dias": 90
+  },
+  {
+   "clave": "evento_masivo_autorizacion",
+   "area": "permisos",
+   "titulo": "Pedir la autorización del evento masivo",
+   "aplica": "evento",
+   "detalle": "La pide quien organiza. Lleva descripción del evento, horarios, entradas que no pasen el aforo, control de acceso, seguros, los demás permisos, plan de seguridad, medidas para los vecinos y declaración jurada. Se necesita una persona encargada de seguridad que trabaje para quien organiza o para el recinto.",
+   "autoridad": "Delegación Presidencial Regional",
+   "condiciones": {
+    "personas_min": 3001
+   },
+   "unidad": "habiles",
+   "cuando": "antes",
+   "multa": "",
+   "enlace": "https://dprlaaraucania.dpr.gob.cl/media/2026/10/CIRCULAR-EVENTOS-MASIVOS.pdf",
+   "dias": 60
+  },
+  {
+   "clave": "organizador_habitual",
+   "area": "permisos",
+   "titulo": "Inscribirse como organizador habitual",
+   "aplica": "evento",
+   "detalle": "Quien organiza más de cinco eventos masivos en doce meses se considera organizador habitual y tiene exigencias propias.",
+   "autoridad": "Subsecretaría de Prevención del Delito",
+   "condiciones": {
+    "personas_min": 3001,
+    "eventos_ano_min": 6
+   },
+   "unidad": "habiles",
+   "cuando": "antes",
+   "multa": "",
+   "enlace": "https://dprlaaraucania.dpr.gob.cl/media/2026/10/CIRCULAR-EVENTOS-MASIVOS.pdf",
+   "dias": 90
+  },
+  {
+   "clave": "patente_alcoholes",
+   "area": "permisos",
+   "titulo": "Patente de alcoholes al día",
+   "aplica": "local",
+   "detalle": "La entrega el municipio y se renueva cada semestre. El horario de cierre depende de la comuna: revísalo ahí. Guarda la patente en Documentos con su fecha de vencimiento.",
+   "autoridad": "Municipio",
+   "condiciones": {
+    "alcohol": true,
+    "tipo": "local"
+   },
+   "unidad": "corridos",
+   "cuando": "antes",
+   "multa": "",
+   "enlace": ""
+  },
+  {
+   "clave": "alcohol_transitorio",
+   "area": "permisos",
+   "titulo": "Permiso transitorio para vender alcohol",
+   "aplica": "evento",
+   "detalle": "Para vender alcohol fuera de un local con patente, el municipio puede dar un permiso para ese día y ese lugar. El plazo para pedirlo cambia en cada comuna: consúltalo con tiempo. Aquí se avisa un mes antes.",
+   "autoridad": "Municipio",
+   "condiciones": {
+    "alcohol": true,
+    "tipo": "evento"
+   },
+   "unidad": "corridos",
+   "cuando": "antes",
+   "multa": "",
+   "enlace": "",
+   "dias": 30
+  },
+  {
+   "clave": "menores_18",
+   "area": "publico",
+   "titulo": "No dejar entrar a menores de 18",
+   "aplica": "local",
+   "detalle": "Donde se vende alcohol para bailar o consumir en el lugar no pueden entrar menores de 18. Hay que pedir la cédula. Conviene tener el aviso a la vista en la puerta y en la barra.",
+   "autoridad": "Carabineros y municipio",
+   "condiciones": {
+    "alcohol": true
+   },
+   "unidad": "corridos",
+   "cuando": "antes",
+   "multa": "De 3 a 10 UTM, y el doble para quien es dueño o administra. Confírmalo en la ley 19.925",
+   "enlace": "https://www.bcn.cl/leychile/navegar?idNorma=220208"
+  },
+  {
+   "clave": "devolucion_entradas",
+   "area": "publico",
+   "titulo": "Devolver la entrada si el evento se suspende o cambia",
+   "aplica": "local",
+   "detalle": "Si el evento se cancela, cambia de fecha o cambia algo importante, quien compró puede pedir la devolución completa, incluido el cargo por servicio.",
+   "autoridad": "SERNAC",
+   "condiciones": {},
+   "unidad": "corridos",
+   "cuando": "antes",
+   "multa": "",
+   "enlace": "https://www.sernac.cl/"
+  },
+  {
+   "clave": "datos_personales",
+   "area": "publico",
+   "titulo": "Proteger los datos de los clientes",
+   "aplica": "local",
+   "detalle": "La nueva ley de datos personales empieza a regir el 15 de octubre de 2027. Pide informar para qué se usan los datos, responder a quien quiera verlos o borrarlos, cuidar más los datos sensibles y avisar a la Agencia si hay una filtración.",
+   "autoridad": "Agencia de Protección de Datos Personales",
+   "condiciones": {},
+   "unidad": "corridos",
+   "cuando": "antes",
+   "multa": "Hasta 5.000, 10.000 o 20.000 UTM según la gravedad",
+   "enlace": "",
+   "desde": "2027-10-15"
+  },
+  {
+   "clave": "musica_local",
+   "area": "permisos",
+   "titulo": "Licencia para poner música en el local",
+   "aplica": "local",
+   "detalle": "El local necesita licencia por la música que suena, en vivo o envasada. Tarifas y formularios en el sitio de la SCD.",
+   "autoridad": "SCD",
+   "condiciones": {
+    "tipo": "local"
+   },
+   "unidad": "corridos",
+   "cuando": "antes",
+   "multa": "",
+   "enlace": "https://scd.cl/sitio/licencias/"
+  },
+  {
+   "clave": "musica_evento",
+   "area": "permisos",
+   "titulo": "Autorización de música para el evento",
+   "aplica": "evento",
+   "detalle": "Quien produce un evento con entrada pide autorización por la música de ese evento. El cobro suele ser un porcentaje de la venta de entradas: confírmalo con la SCD. Aquí se avisa dos semanas antes.",
+   "autoridad": "SCD",
+   "condiciones": {
+    "entrada_pagada": true
+   },
+   "unidad": "corridos",
+   "cuando": "antes",
+   "multa": "",
+   "enlace": "https://scd.cl/sitio/licencias/",
+   "dias": 15
+  },
+  {
+   "clave": "contrato_trabajo",
+   "area": "personal",
+   "titulo": "Escriturar el contrato de trabajo",
+   "aplica": "persona",
+   "detalle": "El contrato se escribe y firma dentro de 15 días desde que la persona empieza. Son 5 días si es por obra o servicio, o si dura menos de 30 días.",
+   "autoridad": "Dirección del Trabajo",
+   "condiciones": {
+    "trato": [
+     "contrato"
+    ]
+   },
+   "unidad": "corridos",
+   "cuando": "despues",
+   "multa": "",
+   "enlace": "https://www.dt.gob.cl/",
+   "dias": 15
+  },
+  {
+   "clave": "jornada",
+   "area": "personal",
+   "titulo": "Jornada máxima de 42 horas a la semana",
+   "aplica": "local",
+   "detalle": "Rige desde el 26 de abril de 2026. Baja a 40 horas en 2028. Lleva registro de entrada y salida.",
+   "autoridad": "Dirección del Trabajo",
+   "condiciones": {},
+   "unidad": "corridos",
+   "cuando": "antes",
+   "multa": "",
+   "enlace": "https://www.dt.gob.cl/"
+  },
+  {
+   "clave": "contrato_artista",
+   "area": "artistas",
+   "titulo": "Contrato escrito con cada artista",
+   "aplica": "artista",
+   "detalle": "En espectáculos, un contrato de menos de 30 días se escribe dentro de 3 días, y si dura menos de 3 días, al empezar. Tenerlo firmado antes de la presentación evita el problema.",
+   "autoridad": "Dirección del Trabajo",
+   "condiciones": {},
+   "unidad": "corridos",
+   "cuando": "antes",
+   "multa": "",
+   "enlace": "https://www.dt.gob.cl/",
+   "dias": 3
+  },
+  {
+   "clave": "artista_extranjero_impuesto",
+   "area": "artistas",
+   "titulo": "Retener y pagar el impuesto del artista extranjero",
+   "aplica": "artista",
+   "detalle": "A un artista sin domicilio en Chile se le retiene 20% del total, y se declara y paga antes de que salga del país. Es el único impuesto que paga por esa presentación.",
+   "autoridad": "Servicio de Impuestos Internos",
+   "condiciones": {
+    "artista_extranjero": true
+   },
+   "unidad": "corridos",
+   "cuando": "antes",
+   "multa": "",
+   "enlace": "https://www.sii.cl/",
+   "dias": 0
+  },
+  {
+   "clave": "artista_extranjero_permiso",
+   "area": "artistas",
+   "titulo": "Permiso para que el artista extranjero trabaje",
+   "aplica": "artista",
+   "detalle": "Revisa con Migraciones qué permiso necesita para presentarse y cobrar. Aquí se avisa un mes antes; confirma el plazo.",
+   "autoridad": "Servicio Nacional de Migraciones",
+   "condiciones": {
+    "artista_extranjero": true
+   },
+   "unidad": "corridos",
+   "cuando": "antes",
+   "multa": "",
+   "enlace": "https://serviciomigraciones.cl/",
+   "dias": 30
+  },
+  {
+   "clave": "iva_mensual",
+   "area": "impuestos",
+   "titulo": "Declarar y pagar el IVA y las retenciones del mes",
+   "aplica": "mes",
+   "detalle": "En el formulario 29. El día 12 es el plazo general y se extiende al 20 para quien declara y paga por internet con factura electrónica. Confírmalo con tu contador.",
+   "autoridad": "Servicio de Impuestos Internos",
+   "condiciones": {
+    "dia": 12
+   },
+   "unidad": "corridos",
+   "cuando": "antes",
+   "multa": "",
+   "enlace": "https://www.sii.cl/"
+  }
+ ],
+ "tasas": [
+  {
+   "clave": "retencion_honorarios",
+   "nombre": "Retención de boletas de honorarios",
+   "sobre": "honorarios",
+   "pct": 15.25,
+   "desde": "2026-01-01",
+   "hasta": "2026-12-31",
+   "enlace": "https://www.sii.cl/"
+  },
+  {
+   "clave": "retencion_honorarios",
+   "nombre": "Retención de boletas de honorarios",
+   "sobre": "honorarios",
+   "pct": 16,
+   "desde": "2027-01-01",
+   "hasta": "2027-12-31",
+   "enlace": "https://www.sii.cl/"
+  },
+  {
+   "clave": "retencion_honorarios",
+   "nombre": "Retención de boletas de honorarios",
+   "sobre": "honorarios",
+   "pct": 17,
+   "desde": "2028-01-01",
+   "enlace": "https://www.sii.cl/"
+  },
+  {
+   "clave": "iva",
+   "nombre": "IVA",
+   "sobre": "venta",
+   "pct": 19,
+   "enlace": "https://www.sii.cl/"
+  },
+  {
+   "clave": "artista_extranjero",
+   "nombre": "Impuesto de artistas sin domicilio en Chile",
+   "sobre": "artista_extranjero",
+   "pct": 20,
+   "enlace": "https://www.sii.cl/"
+  }
+ ],
+ "feriados": [
+  {
+   "fecha": "2027-01-01",
+   "nombre": "Año Nuevo"
+  },
+  {
+   "fecha": "2027-03-26",
+   "nombre": "Viernes Santo"
+  },
+  {
+   "fecha": "2027-03-27",
+   "nombre": "Sábado Santo"
+  },
+  {
+   "fecha": "2027-05-01",
+   "nombre": "Día del Trabajo"
+  },
+  {
+   "fecha": "2027-05-21",
+   "nombre": "Glorias Navales"
+  },
+  {
+   "fecha": "2027-06-21",
+   "nombre": "Pueblos Indígenas"
+  },
+  {
+   "fecha": "2027-06-28",
+   "nombre": "San Pedro y San Pablo"
+  },
+  {
+   "fecha": "2027-07-16",
+   "nombre": "Virgen del Carmen"
+  },
+  {
+   "fecha": "2027-08-15",
+   "nombre": "Asunción de la Virgen"
+  },
+  {
+   "fecha": "2027-09-17",
+   "nombre": "Feriado de Fiestas Patrias"
+  },
+  {
+   "fecha": "2027-09-18",
+   "nombre": "Independencia"
+  },
+  {
+   "fecha": "2027-09-19",
+   "nombre": "Glorias del Ejército"
+  },
+  {
+   "fecha": "2027-10-11",
+   "nombre": "Encuentro de Dos Mundos"
+  },
+  {
+   "fecha": "2027-10-31",
+   "nombre": "Iglesias Evangélicas"
+  },
+  {
+   "fecha": "2027-11-01",
+   "nombre": "Todos los Santos"
+  },
+  {
+   "fecha": "2027-12-08",
+   "nombre": "Inmaculada Concepción"
+  },
+  {
+   "fecha": "2027-12-25",
+   "nombre": "Navidad"
+  }
+ ]
+}
