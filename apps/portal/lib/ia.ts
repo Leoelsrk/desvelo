@@ -41,7 +41,7 @@ export const FORMA_PLAN = {
 export const ahi = (t: string | Date) => enLocal(t).replace('T', ' ');
 /** Los datos del evento abierto, sin nada de los clientes. */
 export function datosPlan(d: Fila) {
-  const c = cuentas(d.plan, d.tarjetas), p = d.plan;
+  const c = cuentas(d.plan, d.tarjetas, d.comprometido), p = d.plan;
   return { evento: { id: corto(d.noche.id), nombre: d.noche.nombre, tipo: MODELOS[p.tipo as keyof typeof MODELOS]?.nombre ?? 'Copia de otro evento', abre: ahi(d.noche.abre), cierra: ahi(d.noche.cierra), dias_que_quedan: entre(iso(new Date()), iso(d.noche.abre)), publicado_en_la_app: d.noche.publicada, terminado: d.noche.cerrada },
     medidas_del_evento: Object.keys(p.medidas ?? {}).length ? p.medidas : 'sin calcular', supuestos: { personas: p.personas, precio: p.precio, gasto: p.gasto, mesas: p.mesas, auspicio: p.auspicio }, cuentas: { entra: c.entra, sale: c.costos, queda: c.entra - c.costos, personas_para_no_perder: c.minimo }, gasto_por_persona_en_noches_anteriores: d.gasto_habitual, lo_que_paso_de_verdad: d.real,
     avisos: revisar(d, clp).map((x) => x.t), papeles_pendientes: d.papeles,

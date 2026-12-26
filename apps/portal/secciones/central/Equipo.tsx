@@ -3,7 +3,7 @@ import { Error_ } from '@/componentes/ui';
 import { Fila, rpc, useDatos } from '@/lib/supabase';
 import { fue } from './comun';
 
-export const Historia = ({ l }: { l: Fila[] }) => (l.length ? <ul className="renglones">{l.map((x, i) => <li key={i}><span className="crece">{x.que}</span><span className="suave">{x.quien ?? 'Automático'}, {fue(x.en)}</span></li>)}</ul> : <p className="suave">Todavía no hay cambios.</p>);
+export const Historia = ({ l }: { l: Fila[] }) => (l.length ? <ul className="renglones">{l.map((x, i) => <li key={i}><span className="crece">{x.cliente && !x.que.includes(x.cliente) && <b>{x.cliente}: </b>}{x.que}</span><span className="suave">{x.quien ?? 'Automático'}, {fue(x.en)}</span></li>)}</ul> : <p className="suave">Todavía no hay cambios.</p>);
 /** Quién trabaja en la central y qué se ha hecho. Todo cambio queda anotado. */
 export default function Equipo() {
   const { datos: d, error } = useDatos(() => rpc<Fila>('central_historia'), []); if (!d) return <Error_ t={error} />;

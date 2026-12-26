@@ -21,7 +21,7 @@ export function resultado(d: Fila) {
 export function enSimple(d: Fila, bloques: string[]): string[] {
   const r = resultado(d), l: string[] = [], de = (k: string) => bloques.includes(k), n = d.noches?.length ?? 0;
   if (d.noches && (de('cuenta') || de('noches'))) {
-    if (!n) l.push('No hubo eventos en este periodo.'); else l.push(`Hubo ${cuantas(n, 'evento', 'eventos')} con ${cuantas(r.personas, 'persona', 'personas')} y ventas por ${clp(r.entra)}.`);
+    if (!n) { if (!d.por_venir?.eventos) l.push('No hubo eventos en este periodo.'); } else l.push(`Hubo ${cuantas(n, 'evento', 'eventos')} con ${cuantas(r.personas, 'persona', 'personas')} y ventas por ${clp(r.entra)}.`);
     if (n && d.antes?.noches && d.antes.total) { const p = Math.round(100 * (r.entra / d.antes.total - 1)); l.push(p ? `Se vendió ${Math.abs(p)}% ${p > 0 ? 'más' : 'menos'} que en el periodo anterior, que tuvo ${cuantas(d.antes.noches, 'evento', 'eventos')}.` : 'Se vendió lo mismo que en el periodo anterior.'); }
     if (n > 1) { const m = [...d.noches].sort((a: Fila, b: Fila) => b.total - a.total)[0]; l.push(`La mejor fue ${m.nombre}, el ${fecha(m.abre)}, con ${clp(m.total)}.`); }
     if (r.personas) l.push(`Cada persona dejó ${clp(Math.round(r.entra / r.personas))} en promedio.`);
@@ -31,6 +31,7 @@ export function enSimple(d: Fila, bloques: string[]): string[] {
   if (de('personal') && d.personal?.faltas) l.push(`Hubo ${cuantas(d.personal.faltas, 'falta', 'faltas')} de ${miles(d.personal.turnos + d.personal.faltas)} turnos.`);
   if (de('inventario') && d.bajo_minimo?.length) l.push(`${cuantas(d.bajo_minimo.length, 'insumo está', 'insumos están')} bajo el mínimo.`);
   if (de('permisos') && d.permisos) { const m = d.permisos.filter((x: Fila) => x.estado !== 'al día').length; l.push(m ? `${cuantas(m, 'permiso necesita', 'permisos necesitan')} atención.` : 'Todos los permisos anotados están al día.'); }
+  if (d.por_venir?.eventos && (de('cuenta') || de('noches') || de('gastos'))) { const v = d.por_venir, partes = ([['turnos', v.personal], ['artistas', v.artistas], ['pedidos', v.proveedores]] as [string, number][]).filter((x) => x[1]), t = partes.reduce((s, x) => s + x[1], 0); l.push(`${v.eventos === 1 ? '1 evento de estas fechas todavía no ocurre' : `${miles(v.eventos)} eventos de estas fechas todavía no ocurren`}, así que no ${v.eventos === 1 ? 'suma' : 'suman'} ventas.${t ? ` Ya hay ${clp(t)} comprometidos: ${partes.map(([n, m]) => `${n} ${clp(m)}`).join(', ')}.` : ''}`); }
   return l;
 }
 export type Tabla = { titulo: string; cabezas: string[]; filas: string[][]; total?: string[]; nota?: string; vacio?: string };

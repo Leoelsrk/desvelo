@@ -2,7 +2,7 @@
 import { clp, fecha } from 'comun';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
-import { Ctx, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
+import { Ctx, enNumero, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
 import { bajar } from '@/lib/bajar';
 import { leerInvitados } from '@/lib/lista';
 import { azar } from '@/lib/codigo';
@@ -59,7 +59,7 @@ export default function Codigos({ local }: Ctx) {
         <label>{tipo === 'cortesia' ? 'Para quién o por qué' : tipo === 'enlace' ? 'Nombre de quien lo comparte' : 'Nombre del descuento'}<input name="nombre" required maxLength={60} placeholder={tipo === 'cortesia' ? 'Cumpleaños de Fran' : tipo === 'enlace' ? 'Cata, relaciones públicas' : 'Amigos del local'} /></label>
         {tipo === 'descuento' && <><label>Se aplica en<select value={aplica} onChange={(e) => setAplica(e.target.value)}><option value="entrada">La entrada</option><option value="barra">Toda la barra</option><option value="barra_sin_alcohol">La barra, solo sin alcohol</option></select></label><label>Descuento (%)<input name="pct" type="number" min={1} max={99} defaultValue={20} required /></label></>}
         <label>Evento<select name="noche" required={nocheObligada} key={String(nocheObligada)}>{!nocheObligada && <option value="">Todos los eventos</option>}{noches.datos?.map((x: Fila) => <option key={x.id} value={x.id}>{x.nombre}, {fecha(x.abre)}</option>)}</select></label>
-        {tipo !== 'enlace' && <label>Para cuántas personas<input name="cupo" type="number" min={1} max={5000} defaultValue={tipo === 'cortesia' ? 10 : 100} required /></label>}
+        {tipo !== 'enlace' && <label>Para cuántas personas<input name="cupo" {...enNumero(tipo === 'cortesia' ? 10 : 100)} min={1} max={5000} required /></label>}
         {tipo !== 'cortesia' && <label>Código (opcional)<input name="codigo" maxLength={20} placeholder="AMIGOS20" autoCapitalize="characters" /></label>}
         <button className="b p" disabled={a.ocupado}>Crear</button>
         <p className="suave ancho">{tipo === 'cortesia' ? 'El código se genera solo, para que nadie lo adivine. Cada persona lo usa una vez y recepción igual revisa su documento.' : tipo === 'enlace' ? 'Verás cuántas entradas se compraron con ese enlace y cuánta gente entró de verdad.' : aplica === 'entrada' ? 'Cada persona lo usa en una sola entrada.' : 'Cada persona lo canjea una vez y le sirve toda esa noche. Si además hay una promoción, se aplica el descuento mayor.'}</p></form>}

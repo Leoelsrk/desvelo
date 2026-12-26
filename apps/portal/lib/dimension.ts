@@ -1,7 +1,7 @@
 // Calcula lo que necesita un evento según la gente y el lugar. Son cuentas fijas: la inteligencia artificial solo entrega los datos de partida.
 // Cada cantidad dice de dónde sale. "norma" viene de una ley o guía pública; "practica" es una cuenta habitual del rubro que conviene revisar con quien lo va a hacer.
 import { cifra } from 'comun';
-import { MODELOS, type Zona } from './plan';
+import { horario, MODELOS, moverHoras, type Zona } from './plan';
 
 export const LUGARES = { local: 'En un local que ya funciona', cerrado: 'En un recinto cerrado que se arma', abierto: 'Al aire libre' } as const;
 export const MUSICAS = { fondo: 'Música de fondo', dj: 'DJ', banda: 'Banda en vivo', show: 'Artista grande, con pantallas' } as const;
@@ -93,12 +93,14 @@ export function haciaPlan(d: Dimension, tarjetas: { id: string; titulo: string; 
   return { nuevas, cambian };
 }
 /** Un plan nuevo: lo calculado, más las tareas del modelo que no dependen de la cantidad de gente. */
-export function armarPlan(tipo: keyof typeof MODELOS, d: Dimension, para: (dias: number) => string, costos: Record<string, number> = {}) {
+export function armarPlan(tipo: keyof typeof MODELOS, d: Dimension, para: (dias: number) => string, costos: Record<string, number> = {}, noche?: { abre: string | Date; cierra: string | Date }) {
   const { nuevas } = haciaPlan(d, [], para, costos), estan = new Set(nuevas.map((x) => x.titulo.toLowerCase())), modelo = MODELOS[tipo];
-  return { tarjetas: [...modelo.tarjetas.filter(([z, t]) => !['personal', 'proveedores'].includes(z) && !estan.has(t.toLowerCase())).map(([zona, titulo, detalle, dias]) => ({ zona, titulo, detalle, para: para(dias), cantidad: 1, costo: 0 })), ...nuevas], horas: modelo.horas.map(([hora, que]) => ({ hora, que })) };
+  return { tarjetas: [...modelo.tarjetas.filter(([z, t]) => !['personal', 'proveedores'].includes(z) && !estan.has(t.toLowerCase())).map(([zona, titulo, detalle, dias]) => ({ zona, titulo, detalle, para: para(dias), cantidad: 1, costo: 0 })), ...nuevas], horas: moverHoras(modelo.horas.map(([hora, que]) => ({ hora, que })), modelo, noche ? horario(noche) : modelo) };
 }
 /** Lo que se le paga en promedio a cada puesto, según las fichas del personal. */
 export function costosDe(personas: { cargo?: string; valor?: number }[]) { const s: Record<string, number[]> = {}; for (const x of personas) if (x.cargo && x.valor) (s[x.cargo.toLowerCase()] ??= []).push(x.valor); return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, Math.round(v.reduce((a, b) => a + b, 0) / v.length)])); }
 /** Lo justo para conversar: lo que cabe en una propuesta del asistente. */
 export type Calculo = Pick<Dimension, 'grupos' | 'cifras' | 'avisos' | 'supuestos' | 'plano'> & { m: Medidas };
+/** El puesto que corresponde a una tarjeta de personal, para pedir esa gente. */
+export const cargoDe = (titulo: string) => { const t = titulo.trim().toLowerCase(), x = partidas(dimensionar({ personas: 5000, lugar: 'abierto', musica: 'show', comida: true })).find((y) => y.nombre.toLowerCase() === t); return x?.cargo ?? titulo.trim(); };
 export const tipoDe = (m: Medidas): keyof typeof MODELOS => (m.lugar === 'local' ? 'club' : m.barra === 'abierta' && m.personas <= 500 ? 'privado' : 'festival');

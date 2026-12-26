@@ -1,7 +1,7 @@
 'use client';
 import { fecha, hora } from 'comun';
 import { useState } from 'react';
-import { Ctx, Error_, leer, useAccion } from '@/componentes/ui';
+import { Ctx, enCantidad, enNumero, Error_, leer, useAccion } from '@/componentes/ui';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
 const n = (v: number, u: string) => `${Number(v).toLocaleString('es-CL', { maximumFractionDigits: 1 })} ${u === 'unidad' ? 'unid.' : u}`;
@@ -23,12 +23,12 @@ export default function Inventario({ local, rol, permisos, lugares }: Ctx) {
       <h3>{mov.nombre}</h3>
       <label>Motivo<select name="motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)}><option value="compra">Compra (suma)</option><option value="merma">Merma (resta)</option><option value="ajuste">Ajuste por conteo (+ o −)</option>{!!otros.length && <option value="traspaso">Llevar a otro local</option>}</select></label>
       {motivo === 'traspaso' && <label>¿A cuál?<select name="destino">{otros.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}</select></label>}
-      <label>Cantidad en {mov.unidad}<input name="cantidad" type="number" step="any" required autoFocus /></label>
+      <label>Cantidad en {mov.unidad}<input name="cantidad" {...enCantidad()} required autoFocus /></label>
       {motivo !== 'traspaso' && <label>{motivo === 'compra' ? 'Nota (opcional)' : 'Qué pasó'}<input name="nota" maxLength={120} minLength={motivo === 'compra' ? undefined : 3} required={motivo !== 'compra'} placeholder={motivo === 'merma' ? 'Se quebró una botella' : motivo === 'ajuste' ? 'Conteo del lunes' : ''} /></label>}
       <div className="fila"><button className="b p" disabled={a.ocupado}>Guardar</button><button type="button" className="b" onClick={() => setMov(null)}>Cancelar</button></div>
     </form>}
     {admin && <form className="caja form" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, f = leer(form); a.correr(async () => { await ok(sb.from('insumos').insert({ local_id: local, nombre: f.nombre, unidad: f.unidad, minimo: Number(f.minimo) }).select()); form.reset(); await recargar(); return 'Insumo creado. Registra una compra para cargar su stock.'; }); }}>
-      <label>Nuevo insumo<input name="nombre" required maxLength={60} /></label><label>Unidad<select name="unidad"><option>ml</option><option>g</option><option>unidad</option></select></label><label>Stock mínimo<input name="minimo" type="number" min={0} defaultValue={0} required /></label><button className="b" disabled={a.ocupado}>Agregar insumo</button>
+      <label>Nuevo insumo<input name="nombre" required maxLength={60} /></label><label>Unidad<select name="unidad"><option>ml</option><option>g</option><option>unidad</option></select></label><label>Stock mínimo<input name="minimo" {...enNumero(0)} min={0} required /></label><button className="b" disabled={a.ocupado}>Agregar insumo</button>
     </form>}
     {!!movs.datos?.length && <div className="caja tabla"><h3>Últimos movimientos</h3><table><thead><tr><th>Cuándo</th><th>Insumo</th><th>Motivo</th><th className="num">Cantidad</th><th>Quién</th></tr></thead><tbody>{movs.datos.map((m) => <tr key={m.id}><td>{fecha(m.creado)} {hora(m.creado)}</td><td>{m.nombre}</td><td>{MOTIVO[m.motivo] ?? m.motivo}{m.nota && <p className="suave">{m.nota}</p>}</td><td className="num">{m.delta > 0 ? '+' : ''}{n(m.delta, m.unidad)}</td><td>{m.quien ?? 'Automático'}</td></tr>)}</tbody></table></div>}
     <p className="suave">El stock se descuenta solo al entregar cada pedido, según la receta del producto en Carta.</p></>;

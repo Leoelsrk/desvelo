@@ -1,6 +1,6 @@
 'use client';
 import { clp, fecha, simbolo } from 'comun';
-import { Ctx, enPlata, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
+import { Ctx, enNumero, enPlata, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
 const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : null);
@@ -34,7 +34,7 @@ export default function Resultados({ local }: Ctx) {
       <form className="form" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, f = leer(form); a.correr(async () => {
         await ok(sb.from('noches_base').insert({ local_id: local, nombre: f.nombre, fecha: f.fecha, asistentes: Number(f.asistentes), ventas_barra: Number(f.ventas) }).select()); form.reset(); await recargar(); return 'Noche agregada a la comparación.'; }); }}>
         <label>Noche<input name="nombre" required maxLength={80} placeholder="Viernes 12, sin la app" /></label><label>Fecha<input name="fecha" type="date" required /></label>
-        <label>Personas que entraron<input name="asistentes" type="number" min={1} required /></label><label>Venta total de barra ({simbolo()})<input name="ventas" {...enPlata()} min={0} required /></label><button className="b" disabled={a.ocupado}>Agregar noche</button></form>
+        <label>Personas que entraron<input name="asistentes" {...enNumero()} min={1} required /></label><label>Venta total de barra ({simbolo()})<input name="ventas" {...enPlata()} min={0} required /></label><button className="b" disabled={a.ocupado}>Agregar noche</button></form>
       {base.map((b) => <div key={b.id} className="fila entre"><span>{b.nombre}, {b.fecha.split('-').reverse().join('-')}, {b.asistentes} personas, {clp(Math.round(b.ventas_barra / b.asistentes))} por persona</span>
         <button className="b chico" disabled={a.ocupado} onClick={() => a.correr(async () => { await ok(sb.from('noches_base').delete().eq('id', b.id).select()); await recargar(); })}>Quitar</button></div>)}
     </div></>;

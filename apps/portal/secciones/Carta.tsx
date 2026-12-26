@@ -2,7 +2,7 @@
 import { CATEGORIAS, clp, simbolo } from 'comun';
 import { useState } from 'react';
 import { CampoFoto, Mini } from '@/componentes/CampoFoto';
-import { Ctx, enPlata, Error_, leer, useAccion } from '@/componentes/ui';
+import { Ctx, enCantidad, enPlata, Error_, leer, useAccion } from '@/componentes/ui';
 import { borrarImagen, subirImagen } from '@/lib/imagenes';
 import { leerCarta } from '@/lib/lista';
 import { Fila, ok, sb, useDatos } from '@/lib/supabase';
@@ -52,7 +52,7 @@ export default function Carta({ local }: Ctx) {
       {p.id && <><h3>Receta por unidad</h3>
         {(p.recetas ?? []).map((r: Fila) => <div key={r.insumo_id} className="fila entre" style={{ maxWidth: 420 }}><span>{r.insumos.nombre}: {r.cantidad} {r.insumos.unidad}</span><button className="b chico" onClick={() => a.correr(async () => { await ok(sb.from('recetas').delete().eq('producto_id', p.id).eq('insumo_id', r.insumo_id).select()); recargar(); })}>Quitar</button></div>)}
         <form className="form" style={{ maxWidth: 560 }} onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, f = leer(form); a.correr(async () => { await ok(sb.from('recetas').upsert({ producto_id: p.id, insumo_id: f.insumo, cantidad: Number(f.cantidad) }).select()); form.reset(); recargar(); }); }}>
-          <label>Insumo<select name="insumo" required>{ins.datos?.map((i) => <option key={i.id} value={i.id}>{i.nombre} ({i.unidad})</option>)}</select></label><label>Cantidad<input name="cantidad" type="number" step="any" min={0.01} required /></label><button className="b" disabled={a.ocupado}>Agregar a la receta</button></form></>}
+          <label>Insumo<select name="insumo" required>{ins.datos?.map((i) => <option key={i.id} value={i.id}>{i.nombre} ({i.unidad})</option>)}</select></label><label>Cantidad<input name="cantidad" {...enCantidad()} min="0,01" required /></label><button className="b" disabled={a.ocupado}>Agregar a la receta</button></form></>}
     </div>}
     <div className="opciones" role="group" aria-label="Categoría">{['Todo', ...CATEGORIAS].map((c) => <button key={c} aria-pressed={ver === c} onClick={() => setVer(c)}>{c}</button>)}</div>
     <div className="caja tabla"><table><thead><tr><th>Producto</th><th>Categoría</th><th className="num">Precio</th><th>Receta</th><th>Estado</th><th /></tr></thead><tbody>

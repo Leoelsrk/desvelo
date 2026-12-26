@@ -13,5 +13,7 @@ export async function POST(req: Request) {
   const r = await sb.from('equipo').insert(locales.map((l) => ({ local_id: l.id, user_id: data.user.id, nombre: nombre.trim().slice(0, 60), rol: 'admin' })));
   if (r.error) { await sb.auth.admin.deleteUser(data.user.id); return mal('No se pudo agregar a la administración.', 500); }
   await sb.from('central_registro').insert({ que: `Creó el acceso de administración de ${nombre.trim().slice(0, 60)}`, cliente });
+  const { count } = await sb.from('equipo').select('id', { count: 'exact', head: true }).in('local_id', locales.map((l) => l.id)).eq('rol', 'admin').neq('user_id', data.user.id); // en una cuenta nueva no hay a quién avisar
+  if (count) await sb.from('avisos_plataforma').insert({ tipo: 'importante', titulo: 'Desvelo agregó a una persona a tu administración', texto: `${nombre.trim().slice(0, 60)} (${c}) ahora puede administrar tus locales. Si no lo pidieron ustedes, quítale el acceso en Equipo y permisos y escríbenos.`, clientes: [cliente] });
   return Response.json({ enlace: await enlaceInscripcion(req, c) });
 }
