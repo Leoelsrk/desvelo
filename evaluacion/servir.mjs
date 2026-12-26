@@ -1,9 +1,13 @@
 // Deja abiertas las demos para que varios evaluadores las usen a la vez, cada uno en su propia sesión.
 //   node demo/construir.mjs --evaluar && node evaluacion/servir.mjs
-import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { join } from 'node:path';
+import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import { mkdirSync, writeFileSync } from 'node:fs'; import { createRequire } from 'node:module'; import { join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright'), dist = join(import.meta.dirname, 'dist'), PUERTO = 4599, tipo = { html: 'text/html', js: 'text/javascript', wasm: 'application/wasm', woff2: 'font/woff2' };
 const TAM = { celular: [390, 800], pequeno: [340, 620], tablet: [1024, 768], pc: [1366, 850] }, S = {};
 const b = await chromium.launch();
+/** El asistente necesita un Claude. Aquí lo hace otra persona o agente: cada pregunta queda en un archivo y espera su respuesta. */
+const COLA = []; let turno = 0;
+const preguntar = (sesion, mensajes) => new Promise((si, no) => { const d = join(dist, 'ia'); mkdirSync(d, { recursive: true }); const id = String(++turno), archivo = join(d, `${id}.txt`); writeFileSync(archivo, mensajes.map((m) => `### ${m.role === 'user' ? 'PERSONA' : 'ASISTENTE'}\n${m.content}`).join('\n\n')); const x = { id, sesion, archivo, dada: false, si, no }; COLA.push(x); setTimeout(() => { if (COLA.includes(x)) { COLA.splice(COLA.indexOf(x), 1); no(new Error('nadie respondió')); } }, 8 * 60e3); });
+const PUENTE = () => { window.claude = { use: async (q) => (q === 'sample' ? { json: async (m) => JSON.parse(await window.iaPide(JSON.stringify(m))) } : null) }; };
 /** Lo que se ve en pantalla: texto y controles, con un número para tocarlos. Entra también al recuadro del portal. */
 const mirar = () => {
   const out = []; let n = 0; const raices = [document]; for (const r of raices) for (const e of r.querySelectorAll('*')) if (e.shadowRoot) raices.push(e.shadowRoot);
@@ -15,7 +19,7 @@ const mirar = () => {
   return out.join('\n');
 };
 const acc = {
-  async abrir(s, k, [cual, tam = cual === 'app' ? 'celular' : 'pc']) { await S[k]?.c.close(); const [width, height] = TAM[tam], c = await b.newContext({ viewport: { width, height }, locale: 'es-CL', timezoneId: 'America/Santiago', acceptDownloads: true }), p = await c.newPage(); s = S[k] = { c, p, toques: 0, t0: Date.now(), err: [] }; p.setDefaultTimeout(8000); p.on('pageerror', (e) => s.err.push(String(e))); p.on('console', (m) => m.type() === 'error' && s.err.push(m.text())); await p.goto(`http://127.0.0.1:${PUERTO}/${cual}/`); await p.locator('body[data-listo]').waitFor({ timeout: 90000 }); await p.waitForTimeout(500); s.t0 = Date.now(); return acc.ver(s, k); },
+  async abrir(s, k, [cual, tam = cual === 'app' ? 'celular' : 'pc']) { await S[k]?.c.close(); const [width, height] = TAM[tam], c = await b.newContext({ viewport: { width, height }, locale: 'es-CL', timezoneId: 'America/Santiago', acceptDownloads: true }), p = await c.newPage(); await p.exposeFunction('iaPide', (m) => preguntar(k, JSON.parse(m))); await p.addInitScript(PUENTE); s = S[k] = { c, p, toques: 0, t0: Date.now(), err: [] }; p.setDefaultTimeout(8000); p.on('pageerror', (e) => s.err.push(String(e))); p.on('console', (m) => m.type() === 'error' && s.err.push(m.text())); await p.goto(`http://127.0.0.1:${PUERTO}/${cual}/`); await p.locator('body[data-listo]').waitFor({ timeout: 90000 }); await p.waitForTimeout(500); s.t0 = Date.now(); return acc.ver(s, k); },
   async ver(s) { return s.p.evaluate(mirar); },
   async foto(s, k) { const d = join(dist, 'capturas'); mkdirSync(d, { recursive: true }); const f = join(d, `${k}-${s.n = (s.n ?? 0) + 1}.png`); await s.p.screenshot({ path: f }); return f; },
   async tocar(s, k, [que, cual = '1']) { let l = s.p.locator(`[data-ev="${que}"]`); if (!/^\d+$/.test(que)) { const z = s.p.locator('[data-ev]'), ns = await z.evaluateAll((es) => es.map((e) => (e.getAttribute('aria-label') || e.labels?.[0]?.textContent || e.innerText || '').replace(/\s+/g, ' ').trim().toLowerCase())), q = que.toLowerCase(), igual = ns.flatMap((n, i) => n === q ? [i] : []), parte = ns.flatMap((n, i) => n.includes(q) ? [i] : []), i = (igual.length ? igual : parte)[+cual - 1]; if (i === undefined) throw new Error(`No veo «${que}» en pantalla. Mira con ver o usa bajar.`); l = z.nth(i); } await l.click(); s.toques++; await s.p.waitForTimeout(600); return acc.ver(s); },
@@ -25,10 +29,13 @@ const acc = {
   async cuenta(s) { return `${s.toques} toques, ${Math.round((Date.now() - s.t0) / 1000)} segundos desde que se abrió. Errores internos: ${s.err.length ? [...new Set(s.err)].slice(0, 8).join(' | ') : 'ninguno'}`; },
   // Para seguridad y privacidad: llama a la base como lo haría alguien con su sesión. lab.root ve todo, lab.llamar(uid, función, datos) y lab.como(uid, sql) aplican los permisos reales.
   async lab(s, k, [codigo]) { return JSON.stringify(await s.p.evaluate(async (c) => { try { return await new (Object.getPrototypeOf(async () => {}).constructor)('lab', c)(window.lab); } catch (e) { return { rechazado: String(e.message ?? e) }; } }, codigo), null, 1); },
+  // Para quien hace de asistente: `siguiente` espera hasta 100 segundos la próxima pregunta y `responder` entrega el archivo con el JSON.
+  async siguiente() { for (let i = 0; i < 100; i++) { const x = COLA.find((y) => !y.dada); if (x) { x.dada = true; return `Pregunta ${x.id}, de ${x.sesion}. Léela completa en ${x.archivo}`; } await new Promise((r) => setTimeout(r, 1000)); } return 'Nadie ha preguntado todavía.'; },
+  async responder(s, k, [id, archivo]) { const x = COLA.find((y) => y.id === id); if (!x) throw new Error('Esa pregunta ya no espera respuesta.'); const t = await readFile(archivo, 'utf8'); JSON.parse(t); COLA.splice(COLA.indexOf(x), 1); x.si(t); return 'Entregada.'; },
   async cerrar(s, k) { await s.c.close(); delete S[k]; return 'cerrada'; },
 };
 setTimeout(() => process.exit(0), 170 * 60e3); // se apaga solo a la casi tres horas
 createServer(async (q, r) => {
-  if (q.method === 'POST') { let t = ''; for await (const x of q) t += x; const { sesion, accion, datos } = JSON.parse(t); let sale; try { if (!acc[accion]) throw new Error(`Acciones: ${Object.keys(acc).join(', ')}`); if (accion !== 'abrir' && !S[sesion]) throw new Error('Primero abre: abrir app|local|central'); sale = await acc[accion](S[sesion], sesion, datos); } catch (e) { sale = '✗ ' + String(e.message).slice(0, 700); } r.end(String(sale)); return; }
+  if (q.method === 'POST') { let t = ''; for await (const x of q) t += x; const { sesion, accion, datos } = JSON.parse(t); let sale; try { if (!acc[accion]) throw new Error(`Acciones: ${Object.keys(acc).join(', ')}`); if (!['abrir', 'siguiente', 'responder'].includes(accion) && !S[sesion]) throw new Error('Primero abre: abrir app|local|central'); sale = await acc[accion](S[sesion], sesion, datos); } catch (e) { sale = '✗ ' + String(e.message).slice(0, 700); } r.end(String(sale)); return; }
   let u = q.url.split('?')[0]; if (u.endsWith('/')) u += 'index.html'; try { const x = await readFile(join(dist, u)); r.writeHead(200, { 'content-type': tipo[u.split('.').pop()] ?? 'application/octet-stream' }); r.end(x); } catch { r.writeHead(404); r.end(); }
 }).listen(PUERTO, '127.0.0.1', () => console.log('Listo'));

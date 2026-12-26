@@ -28,7 +28,9 @@ Solo para los evaluadores a los que se les indique, `lab '<código JavaScript co
 
 El código 123456, el pago simulado, la cámara y la huella dibujadas, las claves ya escritas, las personas que responden solas, los botones para cambiar de puesto o de equipo, la carga inicial y que todo se borre al recargar. La app, el portal y la central corren en bases separadas, así que lo que haces en uno no aparece en los otros.
 
-El asistente de IA aquí responde con reglas locales y no con Claude, porque no hay internet: entiende pedidos frecuentes escritos de forma simple y lo demás lo rechaza. No evalúes su inteligencia. Sí evalúa dónde está, qué propone, cómo se confirma y se deshace, y qué pasa cuando no entiende. El micrófono no funciona en este ambiente.
+El asistente de IA aquí lo responde otro agente que hace de Claude: recibe exactamente las instrucciones y los datos que recibiría el modelo real, y contesta en uno o dos minutos. Después de enviar una pregunta usa `esperar 30` hasta que aparezca la respuesta. Evalúa qué entiende, qué propone, cómo se confirma y se deshace, y qué pasa cuando no puede. La demora no cuenta. El micrófono no funciona en este ambiente.
+
+Quien hace de Claude usa `node evaluacion/usar.mjs ia siguiente`, lee el archivo completo y entrega su respuesta con `node evaluacion/usar.mjs ia responder <número> <archivo.json>`. Responde solo con lo que dice ese archivo, sin mirar el código ni la pantalla.
 
 ## Reglas
 

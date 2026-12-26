@@ -27,7 +27,7 @@ async function llenar() {
   const s = await crear({ nombre: 'Bar Subterráneo', contacto: 'Iván Lagos', correo: 'ivan@subterraneo.test', estado: 'activo', mensualidad: 90000, local: 'Bar Subterráneo', aforo: 150, territorio_id: comuna });
   await root(`update clientes set creado = now() - interval '5 months' where id = $1`, [s.cliente]); await cobros(s.cliente, 90000, [[3, 'pagado'], [2, 'pendiente'], [1, 'pendiente']]); await c('central_estado', { p_cliente: s.cliente, p_estado: 'suspendido', p_mensaje: 'Hay dos mensualidades sin pagar.' });
   await c('central_avisar', { p: { tipo: 'novedad', titulo: 'Ya puedes reservar mesas con abono', texto: 'Actívalo en Mesas y reservas. Tus clientes eligen la mesa desde la app.', solo_admin: true } });
-  await c('central_revisar_cobros'); // la cobranza parte al día: el botón no cambia nada recién abierta la demo
+  await c('central_revisar_cobros', {}); // la cobranza parte al día: el botón no cambia nada recién abierta la demo
 }
 
 const VISTAS: [string, string, string][] = [['central', 'Tu central', 'Solo la ves tú: clientes, cobros, módulos y las reglas de cada país.'], ['cliente', 'Lo que ve Club Demo', 'El portal de un cliente. Apaga un módulo o suspende la cuenta, y mira aquí qué cambia.']];

@@ -95,7 +95,7 @@ export function haciaPlan(d: Dimension, tarjetas: { id: string; titulo: string; 
 /** Un plan nuevo: lo calculado, más las tareas del modelo que no dependen de la cantidad de gente. */
 export function armarPlan(tipo: keyof typeof MODELOS, d: Dimension, para: (dias: number) => string, costos: Record<string, number> = {}, noche?: { abre: string | Date; cierra: string | Date }) {
   const { nuevas } = haciaPlan(d, [], para, costos), estan = new Set(nuevas.map((x) => x.titulo.toLowerCase())), modelo = MODELOS[tipo];
-  return { tarjetas: [...modelo.tarjetas.filter(([z, t]) => !['personal', 'proveedores'].includes(z) && !estan.has(t.toLowerCase())).map(([zona, titulo, detalle, dias]) => ({ zona, titulo, detalle, para: para(dias), cantidad: 1, costo: 0 })), ...nuevas], horas: moverHoras(modelo.horas.map(([hora, que]) => ({ hora, que })), modelo, noche ? horario(noche) : modelo) };
+  return { tarjetas: [...modelo.tarjetas.filter(([z, t]) => !['personal', 'proveedores'].includes(z) && !estan.has(t.toLowerCase())).map(([zona, titulo, detalle, dias]) => ({ zona, titulo, detalle, para: para(dias), cantidad: 1, costo: 0 })), ...nuevas], horas: moverHoras(modelo.horas.map(([hora, que]) => ({ hora, que })), modelo, noche?.cierra ? horario(noche) : modelo) };
 }
 /** Lo que se le paga en promedio a cada puesto, según las fichas del personal. */
 export function costosDe(personas: { cargo?: string; valor?: number }[]) { const s: Record<string, number[]> = {}; for (const x of personas) if (x.cargo && x.valor) (s[x.cargo.toLowerCase()] ??= []).push(x.valor); return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, Math.round(v.reduce((a, b) => a + b, 0) / v.length)])); }
