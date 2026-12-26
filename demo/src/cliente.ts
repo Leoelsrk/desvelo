@@ -108,6 +108,7 @@ export async function servidor(ruta: string, o?: RequestInit) {
     if ((await root('select 1 from auth.users where email = $1', [correo])).length) return resp({ error: 'Ese correo ya tiene una cuenta en Desvelo.' }, 400); const [u] = await root('insert into auth.users (email) values ($1) returning id', [correo]);
     for (const l of locales) await root(`insert into equipo (local_id, user_id, nombre, rol) values ($1, $2, $3, 'admin')`, [l.id, u.id, c.nombre.trim()]); return resp({ enlace: `https://desvelo.example/inscripcion#${crypto.randomUUID()}` });
   }
+  if (ruta === '/api/correo/leer') { const c = JSON.parse(String(o!.body)), [r] = await root(`select recibir_documento($1, $2) as r`, [c.ruta.split('/')[0], { origen: 'subido', archivo: c.ruta, nombre_archivo: c.nombre, huella: crypto.randomUUID(), detalle: 'En esta demostración los archivos que subes no se leen' }]); cambio(); return resp(r.r); }
   const admin = (await root(`select local_id from equipo where user_id::text = $1 and rol = 'admin' and activo`, [uid])).map((x) => x.local_id);
   if (!admin.length) return resp({ error: 'Tu rol no permite hacer esto.' }, 403);
   if (ruta === '/api/ia/llave') return resp({ error: 'En la demo no se conectan cuentas de verdad. No escribas aquí tu llave.' }, 400);

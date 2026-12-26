@@ -62,7 +62,7 @@ async function llenar(noche: string) {
   for (let i = 0; i < 3; i++) await pedido(true);
   const agua = await uno(`select id from productos where nombre = 'Mojito'`); await llamar(cajera, 'venta_manual', { p_local: local, p_items: JSON.stringify([{ producto_id: agua.id, cantidad: 2 }]), p_medio: 'efectivo', p_clave: crypto.randomUUID(), p_a_barra: true });
   const barra = await equipo('barra'), cola = await root(`select id from pedidos where estado = 'pagado' order by codigo`); for (const i of [0, 0, 1, 1, 2]) await llamar(barra, 'barra_avanzar', { p_pedido: cola[i].id });
-  await leyes(local); await planear(local, noche, prox.id); await operar(local, noche, prox.id); await alDia(local, 5); await otros(local);
+  await leyes(local); await planear(local, noche, prox.id); await operar(local, noche, prox.id); await alDia(local, 5); await correos(local, noche); await otros(local);
 }
 /** Otro local de la misma dueña, abierto a la misma hora, y un evento especial por venir en otro lugar. */
 async function otros(local: string) {
@@ -100,6 +100,19 @@ async function operar(local: string, noche: string, prox: string) {
   const art = Object.fromEntries((await root('select id, nombre from artistas where local_id = $1', [local])).map((x) => [x.nombre, x.id]));
   await doc('Contrato de Marcos Leiva', 'contrato', 'listo', mas(hoy, 140), { persona: gente['Marcos Leiva'] }); await doc('Contrato de Ignacia Torres', 'contrato', 'listo', mas(hoy, 11), { persona: gente['Ignacia Torres'] }); await doc('Contrato de Paula Vera', 'contrato', 'tramite', null, { persona: gente['Paula Vera'] });
   await doc('Liquidación de noviembre', 'liquidacion', 'listo', mas(hoy, -20), { persona: gente['Marcos Leiva'], monto: 540000, pagado: mas(hoy, -21) }); await doc('Boleta de noviembre', 'boleta', 'listo', mas(hoy, -2), { persona: gente['Kevin Muñoz'], monto: 160000, retencion: 24400, folio: '41' }); await doc('Contrato de DJ Marea', 'contrato', 'listo', null, { artista: art['DJ Marea'], noche });
+}
+/** Lo que llegó al correo del local: dos calzan y se registran solas, y el resto espera con su motivo. */
+async function correos(local: string, noche: string) {
+  const hoy = iso(new Date()), dj = await uno(`select a.nombre, a.correo, s.monto from presentaciones s join artistas a on a.id = s.artista_id where s.noche_id = $1 and s.estado = 'confirmado' and coalesce(a.pais, 'CL') = 'CL' order by s.monto desc limit 1`, [noche]);
+  if (dj) await root(`update artistas set correo = 'hola@djdelanoche.test' where local_id = $1 and nombre = $2`, [local, dj.nombre]);
+  const pct = Number((await uno(`select privado.tasas_de($1) as t`, [local])).t.find((x: { sobre: string }) => x.sobre === 'honorarios')?.pct ?? 0), llega = async (min: number, x: Record<string, unknown>, renglones: string[]) => {
+    const ruta = `${local}/${crypto.randomUUID()}.jpg`; archivos.set(ruta, URL.createObjectURL(await hoja(`${x.tipo === 'boleta' ? 'Boleta de honorarios' : 'Factura'} ${x.folio ?? ''}`, renglones))); await root(`insert into storage.objects (bucket_id, name) values ('papeles', $1)`, [ruta]);
+    const r = await uno(`select recibir_documento($1, $2) as r`, [local, { verificado: true, lectura: 'ia', moneda: 'CLP', fecha: mas(hoy, -1), huella: ruta.slice(-40), archivo: ruta, nombre_archivo: 'documento.jpg', ...x }]); await root(`update recibidos set creado = now() - make_interval(mins => $2) where id = $1`, [r.r.id, min]); };
+  await llega(190, { tipo: 'factura', folio: '20418', emisor: 'Distribuidora del Sur SpA', de: 'pedidos@licores.test', monto: 486000, vence: mas(hoy, 20), detalle: 'Pisco y ron', lectura: 'xml' }, ['Distribuidora del Sur SpA', '18 pisco, 10 ron', 'Total $486.000']);
+  if (dj) await llega(140, { tipo: 'boleta', folio: '87', emisor: dj.nombre, de: 'hola@djdelanoche.test', monto: dj.monto, retencion: Math.round((dj.monto * pct) / 100), detalle: 'Presentación en vivo' }, [dj.nombre, 'Presentación en vivo', `Total $${Number(dj.monto).toLocaleString('es-CL')}`]);
+  await llega(95, { tipo: 'factura', folio: '3391', emisor: 'Frutas La Vega', de: 'pedidos@frutas.test', monto: 78000, vence: mas(hoy, 6), detalle: 'Limón de pica, 8 kilos' }, ['Frutas La Vega', '8 kilos de limón', 'Total $78.000']);
+  await llega(60, { tipo: 'factura', folio: '20431', emisor: 'Distribuidora del Sur', de: 'cobranza@distribuidora-sur.test', monto: 1250000, vence: hoy, verificado: false, cambia_banco: true, detalle: 'Pago urgente, nuestra cuenta de banco cambió' }, ['Distribuidora del Sur', 'Pago urgente', 'Nueva cuenta de banco', 'Total $1.250.000']);
+  await llega(18, { tipo: 'factura', folio: '905', emisor: 'Sonido Austral Ltda', de: 'ventas@sonidoaustral.test', monto: 210000, vence: mas(hoy, 25), detalle: 'Arriendo de dos parlantes' }, ['Sonido Austral Ltda', 'Arriendo de dos parlantes', 'Total $210.000']);
 }
 /** Papeles del local y el plan de dos eventos: el de hoy, para comparar con lo que pasó, y el próximo, a medio armar. */
 async function planear(local: string, noche: string, prox: string) {

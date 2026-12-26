@@ -49,3 +49,5 @@ export function leer(form: HTMLFormElement) {
   return d as Record<string, string>;
 }
 export const paraInput = (iso: string | Date) => enLocal(iso);
+/** Un PDF, o el XML de una factura. El enlace dura un minuto: se pide al tocar y se abre con un segundo toque, porque Safari bloquea lo que se abre solo. */
+export function AbrirArchivo({ ruta }: { ruta: string }) { const [u, setU] = useState(''), xml = ruta.endsWith('.xml'); return u ? <a className="b chico p" href={u} target="_blank" rel="noreferrer" {...(xml && { download: 'factura.xml' })} onClick={() => setTimeout(() => setU(''), 500)}>Abrir ahora</a> : <button type="button" className="b chico" onClick={async () => setU(await urlFoto(ruta, 'papeles') ?? '')}>{xml ? 'Preparar XML' : 'Preparar PDF'}</button>; }

@@ -36,6 +36,7 @@ import Mesas from '@/secciones/Mesas';
 import Noches from '@/secciones/Noches';
 import Normas from '@/secciones/Normas';
 import Papeles from '@/secciones/Papeles';
+import Recibidos from '@/secciones/Recibidos';
 import Pendientes from '@/secciones/Pendientes';
 import Personal from '@/secciones/Personal';
 import Planificar from '@/secciones/Planificar';
@@ -51,10 +52,10 @@ import Ventanilla from '@/secciones/Ventanilla';
 
 const VISTAS: Record<string, React.ComponentType<Ctx>> = {
   lugares: Lugares, resumen: Resumen, puerta: Puerta, barra: Barra, cobrar: Cobrar, ventanilla: Ventanilla, venta: VentaManual, disponible: Disponibilidad, seguridad: Seguridad, moderacion: Moderacion, caja: Caja, resultados: Resultados, informes: Informes, reembolsos: Reembolsos,
-  mesas: Mesas, noches: Noches, planificar: Planificar, papeles: Papeles, normas: Normas, cuenta: Cuenta, pendientes: Pendientes, personal: Personal, proveedores: Proveedores, artistas: Artistas, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
+  mesas: Mesas, noches: Noches, planificar: Planificar, papeles: Papeles, recibidos: Recibidos, normas: Normas, cuenta: Cuenta, pendientes: Pendientes, personal: Personal, proveedores: Proveedores, artistas: Artistas, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
 };
 const DE_PUESTO = ['puerta', 'barra', 'cobrar', 'ventanilla', 'venta', 'disponible', 'seguridad', 'inventario', 'mi-acceso'];
-const CORTOS: Record<string, string> = { codigos: 'Cortesías', planificar: 'Planificar', papeles: 'Documentos', normas: 'Permisos', pendientes: 'Revisar', personal: 'Personal', proveedores: 'Pedidos', artistas: 'Artistas', mesas: 'Mesas', 'mi-acceso': 'Turnos', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Seguridad', caja: 'Caja', cobrar: 'Cobrar', ventanilla: 'Entradas', venta: 'Vender' };
+const CORTOS: Record<string, string> = { codigos: 'Cortesías', planificar: 'Planificar', papeles: 'Documentos', recibidos: 'Boletas', normas: 'Permisos', pendientes: 'Revisar', personal: 'Personal', proveedores: 'Pedidos', artistas: 'Artistas', mesas: 'Mesas', 'mi-acceso': 'Turnos', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Seguridad', caja: 'Caja', cobrar: 'Cobrar', ventanilla: 'Entradas', venta: 'Vender' };
 const EN_PUESTO: Record<string, string> = { barra: 'Pedidos', cobrar: 'Cobrar', ventanilla: 'Entradas', 'mi-acceso': 'Mis turnos' };
 
 function Reloj() {

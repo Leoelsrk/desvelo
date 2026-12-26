@@ -70,6 +70,17 @@ El asistente del planificador necesita una llave propia de la API de Claude:
 
 La cuenta de Anthropic debe permitir retención de datos por 30 días. Cuesta alrededor de US$ 0,10 a 0,20 por pregunta, según el largo; es una estimación, así que revisa el gasto real la primera semana.
 
+### Boletas y facturas por correo (opcional)
+
+Cada local tiene una dirección propia, por ejemplo `boletas+a1b2c3d4e5f6@correo.tudominio.cl`. Para que funcione:
+
+1. En https://dash.cloudflare.com agrega un dominio o subdominio solo para esto y activa **Email Routing**.
+2. En **Email Workers** crea uno con el contenido de `scripts/correo-worker.js`. Dale la variable `PORTAL` con la dirección del portal y el secreto `CORREO_SECRETO`, una clave larga inventada por ti.
+3. En las reglas de Email Routing, activa las direcciones con `+` (subaddressing) y manda todo lo que llegue a ese Worker.
+4. En Vercel, en el proyecto del **portal**, agrega `CORREO_SECRETO` con el mismo valor y `NEXT_PUBLIC_CORREO_DOMINIO` con el dominio (`correo.tudominio.cl`). Vuelve a desplegar.
+
+Las facturas electrónicas en XML se leen sin costo. Los PDF y las fotos usan la llave del asistente y cuentan contra su tope mensual. Sin llave, llegan igual y los datos se completan a mano. Si el servicio de correo no es Cloudflare, `CORREO_SERVIDOR` lleva el nombre con que firma la cabecera `Authentication-Results`; sin esa comprobación, nada se registra solo.
+
 ### Huella y rostro
 
 En Supabase → **Authentication → Passkeys**, activa las passkeys y escribe el dominio del portal (`local.tudominio.cl`) y su dirección completa (`https://local.tudominio.cl`). Hazlo con el dominio definitivo: si después cambia, todas las huellas dejan de servir y hay que activarlas de nuevo. En **Authentication → URL Configuration** agrega `https://local.tudominio.cl/inscripcion`. Es una función nueva de Supabase, todavía en etapa beta; la clave siempre queda como alternativa.

@@ -29,3 +29,9 @@ export async function subirPapel(local: string, archivo: File) {
   const b = esPdf ? archivo : await achicar(archivo, 2000), ruta = `${local}/${crypto.randomUUID()}.${esPdf ? 'pdf' : 'jpg'}`, r = await sb.storage.from('papeles').upload(ruta, b, { contentType: esPdf ? 'application/pdf' : 'image/jpeg' });
   if (r.error) throw new Error('No se pudo subir el archivo. Intenta otra vez.'); return ruta;
 }
+/** Una boleta o factura para leer: PDF, foto o el XML de la factura electrónica. */
+export async function subirParaLeer(local: string, archivo: File) {
+  if (!/\.xml$/i.test(archivo.name) && !/\/xml$/.test(archivo.type)) return subirPapel(local, archivo);
+  if (archivo.size > 2_000_000) throw new Error('Ese XML es demasiado grande.'); const ruta = `${local}/${crypto.randomUUID()}.xml`, r = await sb.storage.from('papeles').upload(ruta, new Blob([archivo], { type: 'application/xml' }), { contentType: 'application/xml' });
+  if (r.error) throw new Error('No se pudo subir el archivo. Intenta otra vez.'); return ruta;
+}

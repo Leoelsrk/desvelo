@@ -18,6 +18,7 @@ async function correr() {
     if (d.error) throw d.error;
     borradas += fotos.length;
   }
+  const { data: viejos } = await sb.rpc('tarea_recibidos_por_borrar'); if (viejos?.length) await sb.storage.from('papeles').remove(viejos as string[]);
   return Response.json({ cerradas: cierre.data, borradas });
 }
 
