@@ -26,7 +26,7 @@ Una plataforma para discotecas, clubes y productoras de eventos. Tiene tres part
 | `demo/dist/local` | Lo que usa el equipo del local: administración (computador, tablet o teléfono), puerta (tablet o teléfono) y barra (tablet). La noche ya viene llena y avanza sola |
 | `demo/dist/central` | Lo que ve quien vende la plataforma: clientes, cobros, países y avisos |
 
-No necesitan servidor ni cuentas, no comparten datos entre sí y todo se borra al recargar. Siempre es la 1:15 de la madrugada. El asistente responde con reglas locales; si la página se abre como artefacto de Claude, puede usar el Claude de quien la mira. Con Playwright disponible, `node demo/probar.mjs` las recorre completas.
+No necesitan servidor ni cuentas, no comparten datos entre sí y todo se borra al recargar. Siempre es la 1:15 de la madrugada. El asistente responde solo si la página se abre como artefacto de Claude, con el Claude de quien la mira. En `evaluacion` lo contesta otra persona o agente, con las mismas instrucciones y datos que recibiría el modelo. Con Playwright disponible, `node demo/probar.mjs` las recorre completas.
 
 ## Ponerlo en marcha
 
