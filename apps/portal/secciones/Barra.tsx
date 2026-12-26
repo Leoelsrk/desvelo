@@ -40,7 +40,6 @@ export default function Barra({ local }: Ctx) {
       <div className="opciones" role="group" aria-label="Estación">{[{ id: '', nombre: 'Todas' }, ...(est.datos ?? [])].map((x) => <button key={x.id} aria-pressed={estacion === x.id} onClick={() => setEstacion(x.id)}>{x.nombre}</button>)}</div>
       <button className="b p grande" onClick={() => setCamara(!camara)}><Icono n="qr" />{camara ? 'Cerrar lector' : 'Escanear y entregar'}</button>
     </div>
-    <div className="pegado">{a.aviso}</div>
     {(d?.bajo_minimo ?? []).length > 0 && <p className="aviso ojo">Queda poco: {d!.bajo_minimo.join(', ')}</p>}
     {camara && <div className="caja lector-barra"><div><h2>Entregar pedido</h2><p className="suave">El escaneo confirma a la persona, entrega, suma sus likes y descuenta el inventario.</p></div><Escaner activo texto="Apunta al QR de retiro."
       onCodigo={(qr) => a.correr(async () => { const r = await rpc('barra_entregar', { p_qr: qr }); recargar(); return `Entrega a ${r.cliente ?? 'la persona'}: ${lista(r.items)}. Pedido #${r.codigo}, sumó ${r.likes} likes.`; })} /></div>}
@@ -66,5 +65,6 @@ export default function Barra({ local }: Ctx) {
       {ver && <>{d.pausados.map((x: Fila) => <div key={x.entrada_id} className="fila entre"><span><b>{x.nombre}</b><p className="suave">Alcohol en pausa{x.desde ? ` hace ${hace(x.desde)}` : ''}{x.por ? `, lo pidió ${x.por}` : ''}</p></span><button className="b chico" disabled={a.ocupado} onClick={() => a.correr(async () => { await rpc('barra_alcohol', { p_entrada: x.entrada_id, p_pausar: false }); await recargar(); return `${x.nombre} puede volver a pedir alcohol.`; })}>Quitar la pausa</button></div>)}
         {d.entregados.map((x: Fila) => <div key={x.id} className="fila entre"><span><b>#{x.codigo}, {x.cliente}</b><p className="suave">{x.items}. Entregado hace {hace(x.entregado_en)}, {COMO[x.como]}</p></span><button className="b chico" disabled={a.ocupado} onClick={() => a.correr(async () => { await rpc('barra_deshacer', { p_pedido: x.id }); await recargar(); return `El pedido #${x.codigo} volvió a «Listos». Su inventario y sus likes quedaron como antes.`; })}>No se entregó</button></div>)}
         {d.entregados.length > 0 && <p className="suave">Una entrega se puede corregir durante 10 minutos.</p>}</>}</section>}
+    <div className="pegado" onClick={() => a.setAviso(null)}>{a.aviso}</div>
   </>;
 }

@@ -37,7 +37,7 @@ export default function Puerta({ local }: Ctx) {
   const salen = useToques(async (n) => { await rpc('puerta_salidas', { p_local: local, p_cantidad: n }); await recargar(); }, falla);
   const vuelven = useToques(async (n) => { await rpc('puerta_salidas', { p_local: local, p_cantidad: n, p_vuelve: true }); await recargar(); }, falla);
   // En el teléfono la persona queda más abajo que la cámara: se la trae a la vista.
-  const cara = useRef<HTMLDivElement>(null); useEffect(() => { if (e) cara.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [e]);
+  const cara = useRef<HTMLDivElement>(null); useEffect(() => { if (e) cara.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [e]);
   const paso = (vuelve: boolean) => a.correr(async () => { const n = await rpc<number>('puerta_paso', { p_vuelve: vuelve, ...(e!.boleto_id ? { p_boleto: e!.boleto_id } : { p_entrada: e!.entrada_id }) }); const quien = e!.nombre ?? 'La persona'; cerrar(); return vuelve ? `${quien} volvió a entrar. Hay ${n} personas adentro.` : `${quien} salió. Puede volver con el mismo código. Hay ${n} personas adentro.`; });
   const cerrar = () => { setE(null); setRechazo(false); recargar(); };
   const hay = d ? Math.max(0, d.adentro + entran.n + vuelven.n - salen.n) : 0, calza = e && (e.boleto_id || e.nacimiento <= e.nacido_hasta), lleno = d?.aforo ? Math.min(100, (100 * hay) / d.aforo) : 0, sobre: number | null = lleno >= 90 ? hay - d!.aforo : null, pese = !!e?.rechazo;
@@ -45,7 +45,6 @@ export default function Puerta({ local }: Ctx) {
   return <>
     <Error_ t={error} />
     {d && !d.noche && <p className="aviso mal">No hay una noche abierta en este momento. Administración la crea en Eventos.</p>}
-    <div className="pegado">{a.aviso}</div>
     <div className="porteria">
       {d?.noche && <section className="caja estado" aria-label="Aforo"><div className="fila entre"><p className="cifra">{hay} <span>adentro, de {d.aforo}</span></p><p className="suave">{d.fuera > 0 ? `${d.fuera} ${d.fuera === 1 ? 'salió' : 'salieron'}, ` : ''}{d.por_llegar} con entrada por llegar</p></div>
         <div className={`aforo ${lleno >= 95 ? 'lleno' : ''}`}><div style={{ width: `${lleno}%` }} /></div>{sobre !== null && <p className={`aviso ${sobre > 0 ? 'mal' : 'ojo'}`}>{sobre > 0 ? `Van ${sobre} sobre el aforo de ${d.aforo}. Puedes seguir registrando.` : sobre === 0 ? `Se completó el aforo de ${d.aforo}. Puedes seguir registrando.` : `Quedan ${-sobre} para completar el aforo.`}</p>}</section>}
@@ -81,5 +80,6 @@ export default function Puerta({ local }: Ctx) {
         {!!porLlegar.length && <section className="caja pila"><h3>Mesas reservadas</h3>{porLlegar.map((r) => <div key={r.id} className="fila entre"><span><b>{r.nombre}</b><p className="suave">{r.mesa}, {r.sector}, {r.personas} personas</p></span>{r.estado === 'llego' ? <span className="eti ok">Llegó</span> : <button className="b chico" disabled={a.ocupado} onClick={() => a.correr(async () => { await rpc('marcar_reserva', { p_reserva: r.id, p_estado: 'llego' }); mesas.recargar(); return `${r.nombre}: mesa ${r.mesa}, ${r.sector}.`; })}>Llegó</button>}</div>)}</section>}
         <p className="suave">Si alguien sale y quiere volver, escanea su entrada al salir. Al confirmar un ingreso se activa el modo noche con los likes de ingreso. No se guarda foto de la {doc()}.</p></div>
     </div>
+    <div className="pegado" onClick={() => !a.fallo && a.setAviso(null)}>{a.aviso}</div>
   </>;
 }
