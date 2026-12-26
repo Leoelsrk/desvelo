@@ -1,5 +1,6 @@
 // Lleva a la base lo que propuso el asistente y la persona aceptó, con los permisos de esa persona. Cada paso sabe cómo deshacerse.
 import type { Borrador, Propuesta } from './ia';
+import { azar } from './codigo';
 import { correoPedido, mensajeTurno } from './operacion';
 import { type Fila, ok, rpc, sb } from './supabase';
 
@@ -12,9 +13,26 @@ async function proveedor(local: string, p: Fila): Promise<[string, Paso]> {
   if (p.proveedor_id) return [p.proveedor_id, async () => {}];
   const id = crypto.randomUUID(); await ok(sb.from('proveedores').insert({ id, local_id: local, nombre: p.proveedor }).select()); return [id, () => ok(sb.from('proveedores').update({ activo: false }).eq('id', id).select())];
 }
+/** Las gestiones: crea o cambia lo que la persona aceptó y sabe dejarlo como estaba. */
+async function gestionar(p: Propuesta, local: string): Promise<Hecho> {
+  const { accion, datos: d, antes, tabla, ir } = p.pon!, crear = async (t: string, a: string, x: Fila, quitar?: (id: string) => Promise<unknown>, id: string = crypto.randomUUID()): Promise<Hecho> => { await ok(sb.from(t).insert({ id, local_id: local, ...x }).select()); return { ir: a, deshacer: () => (quitar ? quitar(id) : ok(sb.from(t).delete().eq('id', id).select())) }; };
+  if (tabla) { const pon = (x: Fila) => ok(sb.from(tabla).update(x).eq('id', p.id).select()).then((r) => { if (!(r as Fila[]).length) throw new Error('Ese dato ya no está o tu permiso no alcanza para cambiarlo.'); }); await pon(d); return { ir, deshacer: () => pon(antes) }; }
+  switch (accion) {
+    case 'evento_nuevo': return crear('noches', 'noches', d, async (id) => { if (d.publicada) await ok(sb.from('noches').update({ publicada: false }).eq('id', id).select()); await rpc('descartar_noche', { p_noche: id }); }, p.pon!.id).catch((e) => { throw /exclu|cruza|overlap|conflicting/i.test(String(e?.message)) ? new Error(`${d.nombre} se cruza con otro evento.`) : e; });
+    case 'producto_nuevo': return crear('productos', 'carta', d);
+    case 'insumo_nuevo': return crear('insumos', 'inventario', d, (id) => rpc('quitar_insumo', { p_insumo: id }));
+    case 'codigo_nuevo': return crear('codigos', 'codigos', { ...d, codigo: azar() }, (id) => ok(sb.from('codigos').update({ activo: false }).eq('id', id).select()));
+    case 'promo_nueva': return crear('promociones', 'promos', { likes_bono: 0, ...d });
+    case 'artista_nuevo': return crear('artistas', 'artistas', d, (id) => ok(sb.from('artistas').update({ activo: false }).eq('id', id).select()), p.pon!.id);
+    case 'presentacion_nueva': return crear('presentaciones', 'artistas', d);
+    case 'mesa_reservar': { const r = await rpc<string>('reservar_en_local', { p_noche: d.evento, p_mesa: p.id, p_nombre: d.nombre, p_telefono: d.telefono, p_personas: d.personas, p_motivo: d.motivo, p_nota: d.nota }); return { ir: 'mesas', deshacer: () => rpc('cancelar_reserva', { p_reserva: r, p_devolver: true }) }; }
+    case 'ley_marcar': await rpc('cumplir', { p_local: local, ...d }); return { ir: 'normas', deshacer: () => rpc('cumplir', { p_local: local, ...d, p_estado: antes, p_nota: '', p_vence: null }) };
+  }
+  throw new Error('Esa gestión se hace desde su pantalla.');
+}
 /** Aplica una propuesta que no es del planificador. */
 export async function aplicarUna(p: Propuesta, local: string, nombre: string): Promise<Hecho> {
-  const d = p.pon!;
+  const d = p.pon!; if (p.en === 'gestion') return gestionar(p, local);
   if (p.en === 'pedido') { const [id, quitar] = await proveedor(local, d); let c: string; try { c = await rpc<string>('guardar_compra', { p_local: local, p_datos: { ...d, proveedor_id: id } }); } catch (e) { await quitar(); throw e; }
     const f = await contacto(['proveedores', id]); return { ir: 'proveedores', deshacer: async () => { await rpc('marcar_compra', { p_compra: c, p_estado: 'anulada' }); await quitar(); }, mensajes: [{ nombre: d.proveedor, a: ['proveedores', id], ...correoPedido({ ...d, contacto: f.contacto }, nombre), listo: () => rpc('marcar_compra', { p_compra: c, p_estado: 'enviada' }) }] }; }
   if (p.en === 'llegada') {

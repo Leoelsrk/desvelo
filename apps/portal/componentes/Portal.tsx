@@ -3,6 +3,7 @@ import { formatoDe, hora, usar } from 'comun';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AvisosCuenta, Suspendida } from '@/componentes/Cuenta';
 import { Alertas, LlamarSeguridad, useAlertas } from '@/componentes/Alertas';
+import { Semaforo, useCumplimiento } from '@/componentes/Cumplimiento';
 import { Icono, Marca } from '@/componentes/iconos';
 import Ingreso from '@/componentes/Ingreso';
 import { Ctx } from '@/componentes/ui';
@@ -92,7 +93,7 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   usar(formatoDe(c?.locales)); // moneda, hora y palabras del lugar que se mira
   // Un aviso de ayuda se ve desde cualquier puesto y cualquier sección.
   const local = c?.local_id ?? '', deNoche = !!c && (DE_PIE.includes(c.rol) || c.permisos.some((p: string) => DE_PIE.includes(p))), alertas = useAlertas(local, deNoche), avisos = alertas.datos?.avisos ?? [], ayudas = avisos.filter((x) => !x.va).length;
-  const turno = useTurno(), cu = useDatos(async () => (local ? rpc<Fila>('mi_cuenta', { p_local: local }) : null), [local], 180000), cuenta = cu.datos, marca = marcaDe(cuenta), tinte = colorDe(marca.color), oscura = colorDe(marca.color, true);
+  const turno = useTurno(), cu = useDatos(async () => (local ? rpc<Fila>('mi_cuenta', { p_local: local }) : null), [local], 180000), cuenta = cu.datos, marca = marcaDe(cuenta), ley = useCumplimiento(c && !puesto ? local : '', c?.rol ?? '', c?.permisos ?? []), tinte = colorDe(marca.color), oscura = colorDe(marca.color, true);
 
   const { motivo, limpiar } = useBloqueo(!!yo && !!c && c.rol !== 'totem' && !(real!.rol === 'admin' && sec === 'espejo') && turno?.local !== local, c?.locales?.bloqueo_min ?? 10, ejemplo ? () => {} : () => { location.hash = ''; });
 
@@ -130,7 +131,7 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
       {elegirLocal}<nav aria-label="Secciones">{grupos.map(([t, s]) => <div key={t} className="grupo">{t !== 'Todos' && <p>{t}</p>}{s.map(boton)}{t === 'Local' && c.rol === 'admin' && hay('espejo') && <button onClick={() => ir('espejo')}><Icono n="espejo" /><span>Abrir espejo</span></button>}</div>)}</nav>
       <div className="pie"><div><b>{c.nombre}</b><span>{c.locales?.nombre}</span></div><button onClick={salir}>Salir</button></div>
     </aside>
-    <main><div className="cab"><h1>{actual[1]}</h1><span className="suave">{actual[0] === 'lugares' ? 'Solo lo ve administración' : `${c.locales?.nombre}, ${ROLES[c.rol][0].toLowerCase()}`}</span>{conIa && !ia && <button className="b p abre-ia" onClick={() => setIa(true)}><Icono n="chispa" s={18} />Asistente</button>}</div>{deCuenta}{ayuda}{vista}
+    <main><div className="cab"><h1>{actual[1]}</h1><span className="suave">{actual[0] === 'lugares' ? 'Solo lo ve administración' : `${c.locales?.nombre}, ${ROLES[c.rol][0].toLowerCase()}`}</span>{actual[0] !== 'lugares' && mias.some((s) => s[0] === 'normas') && <Semaforo d={ley} ver={() => ir('normas')} aqui={actual[0] === 'normas'} />}{conIa && !ia && <button className="b p abre-ia" onClick={() => setIa(true)}><Icono n="chispa" s={18} />Asistente</button>}</div>{deCuenta}{ayuda}{vista}
       {conIa && <Asistente key={c.local_id} local={c.local_id} nombre={c.locales?.nombre} rol={c.rol} permisos={c.permisos} abierto={ia} cerrar={() => setIa(false)} plan={plan} ir={(k) => { ir(k); if (matchMedia('(max-width:1000px)').matches) setIa(false); scrollTo({ top: 0 }); }} />}</main>
     <nav className="inferior" aria-label="Accesos rápidos">{(mias.length <= 4 ? mias : mias.filter((s) => ['resumen', 'puerta', 'barra', 'caja'].includes(s[0]))).map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{CORTOS[s[0]] ?? s[1]}</button>)}<button aria-expanded={menu} onClick={() => setMenu(true)}><Icono n="menu" />Más{ayudas > 0 && <i className="punto">{ayudas}</i>}</button></nav>
   </div>;

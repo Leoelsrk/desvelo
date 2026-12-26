@@ -2,16 +2,17 @@
 // La IA nunca escribe en la base. Lo que no calza con los datos del local se descarta aquí, y lo demás lo aplica una persona.
 import { clp, fecha, formato, palabra, usar } from 'comun';
 import { corto, datosPlan, ahi, entero, fechaOk, forma, FORMA_PLAN, horaOk, num, REGLAS_PLAN, texto, txt, validarPlan, type Propuesta, type Respuesta } from './ia';
+import { FORMA_GESTION, REGLAS_GESTION, resumirGestion, validarGestion } from './gestion';
 import { BLOQUES, PARA, rango } from './informes';
 import { CARGOS, MEDIDAS, MEDIOS, renglon, TRATOS } from './operacion';
 import { corta, iso } from './plan';
 import type { Fila } from './supabase';
 
-const SECCIONES: Record<string, string> = { pendientes: 'Por revisar', personal: 'Personal y turnos', proveedores: 'Proveedores y pedidos', artistas: 'Artistas', papeles: 'Documentos', recibidos: 'Boletas y facturas', normas: 'Permisos y leyes', inventario: 'Inventario', noches: 'Eventos', accesos: 'Solicitudes y miembros', planificar: 'Planificador', informes: 'Informes', caja: 'Caja de la noche', resultados: 'Resultados', carta: 'Carta y recetas', mesas: 'Mesas y reservas', codigos: 'Cortesías y códigos', instagram: 'Instagram', equipo: 'Equipo y permisos', conexiones: 'Conexiones', registro: 'Registro de cambios', reembolsos: 'Reembolsos' };
+const SECCIONES: Record<string, string> = { pendientes: 'Por revisar', personal: 'Personal y turnos', proveedores: 'Proveedores y pedidos', artistas: 'Artistas', papeles: 'Documentos', recibidos: 'Boletas y facturas', normas: 'Permisos y leyes', inventario: 'Inventario', noches: 'Eventos', accesos: 'Solicitudes y miembros', planificar: 'Planificador', informes: 'Informes', caja: 'Caja de la noche', resultados: 'Resultados', carta: 'Carta y recetas', mesas: 'Mesas y reservas', codigos: 'Cortesías y códigos', instagram: 'Instagram', promos: 'Promociones', disponible: 'Disponibilidad', local: 'Datos del local', equipo: 'Equipo y permisos', conexiones: 'Conexiones', registro: 'Registro de cambios', reembolsos: 'Reembolsos' };
 export const nombreSeccion = (s: string) => SECCIONES[s];
 const TIPOS = ['permiso', 'contrato', 'liquidacion', 'boleta', 'factura', 'otro'] as const, numero = { type: 'number' }, lista = (items: Fila) => ({ type: 'array', items });
 
-const REGLAS = `Eres el asistente de Desvelo, una plataforma para administrar clubes nocturnos, discotecas y eventos. Trabajas para la persona que administra el local: le ordenas el día, le escribes los pedidos y mensajes, le registras lo que llegó y le preparas informes. Muchas veces te habla por voz y apurada: entiende el sentido aunque el dictado venga con errores.
+const REGLAS = `Eres el asistente de Desvelo, una plataforma para administrar clubes nocturnos, discotecas y eventos. Trabajas para la persona que administra el local: le ordenas el día, le escribes los pedidos y mensajes, le registras lo que llegó, le armas los eventos, la carta y las reservas, y le preparas informes. Muchas veces te habla por voz y apurada: entiende el sentido aunque el dictado venga con errores.
 
 Cómo responder
 - "respuesta" va en español de Chile, simple y directo, en texto corrido, sin Markdown ni asteriscos, en menos de 90 palabras salvo que pidan más. Las listas van con una línea por punto que parte con guion.
@@ -20,7 +21,7 @@ Cómo responder
 - Los datos traen solo lo que esta persona puede ver. Si algo no está, di que no lo ves con sus permisos o que no está anotado.
 - "leyes" trae lo que exige el país, la región y el municipio de este local, ya revisado, con a quién le toca y hasta cuándo. Úsalo para responder sobre permisos, plazos e impuestos y manda a la sección normas. Si algo no está ahí, di que no lo tienes cargado: no respondas leyes de memoria.
 - En permisos, impuestos, contratos, sueldos y leyes, di que se confirme con la autoridad o con quien lleva la contabilidad.
-- No puedes pagar, firmar, contratar, despedir, publicar ni enviar mensajes. Los dejas escritos para que la persona los mande desde su correo o WhatsApp.
+- No puedes pagar, firmar, contratar, despedir ni enviar mensajes. Los mensajes los dejas escritos para que la persona los mande desde su correo o WhatsApp.
 - Los mensajes y comentarios del Instagram del local se contestan en la sección instagram, donde ya hay respuestas preparadas. Tú no los ves aquí.
 - No ves fotos, mensajes, coincidencias ni denuncias de los clientes. Si preguntan por eso, dilo.
 
@@ -39,7 +40,9 @@ Cómo proponer
 - "informes": cuando piden un informe. Las tablas y los totales los pone el sistema con las cifras de esas fechas: tú escribes el título, eliges las partes y escribes un comentario corto que explique qué pasó y qué conviene hacer, en palabras simples para quien lo va a leer. Usa solo cifras que estén en los datos y no hagas sumas nuevas. "para" suele ser: ${PARA.map(([n, b]) => `${n} (${b.join(', ')})`).join('; ')}. Partes: ${BLOQUES.map(([k, n]) => `${k} (${n.toLowerCase()})`).join(', ')}. "desde" y "hasta" van como AAAA-MM-DD.
 - "abrir": la pantalla que conviene mirar, o "". Opciones: ${Object.keys(SECCIONES).join(', ')}.
 
-Vigilar documentos
+${REGLAS_GESTION}
+
+Vigilar documentos y permisos
 - "por_revisar" es lo que el sistema encontró: lo que vence, falta, se debe o no llegó. Nivel 1 es urgente. Si preguntan qué hay que hacer, parte por ahí y ofrece resolverlo.
 - Los documentos de tipo "boleta" son de quien trabaja por su cuenta y pueden traer retención: se paga el monto menos la retención.
 
@@ -51,16 +54,17 @@ const FORMA = { respuesta: texto,
   turnos: lista(forma({ evento: texto, puesto: texto, cantidad: entero, entra: texto, sale: texto, valor: entero, personas: lista(texto) })), personas: lista(forma({ nombre: texto, puesto: texto, trato: { type: 'string', enum: Object.keys(TRATOS) }, valor: entero, telefono: texto, correo: texto })),
   documentos: lista(forma({ tipo: { type: 'string', enum: [...TIPOS] }, nombre: texto, de: texto, estado: { type: 'string', enum: ['falta', 'tramite', 'listo'] }, vence: texto, monto: entero, retencion: entero, folio: texto, nota: texto })),
   pagos: lista(forma({ de: texto, monto: entero, medio: { type: 'string', enum: [...MEDIOS] }, nota: texto })), conteos: lista(forma({ insumo: texto, queda: numero, medida: texto })), mensajes: lista(forma({ para: texto, asunto: texto, texto })),
-  informes: lista(forma({ titulo: texto, para: texto, desde: texto, hasta: texto, partes: lista({ type: 'string', enum: BLOQUES.map((b) => b[0]) }), comentario: texto })), abrir: { type: 'string', enum: ['', ...Object.keys(SECCIONES)] } };
+  informes: lista(forma({ titulo: texto, para: texto, desde: texto, hasta: texto, partes: lista({ type: 'string', enum: BLOQUES.map((b) => b[0]) }), comentario: texto })), ...FORMA_GESTION, abrir: { type: 'string', enum: ['', ...Object.keys(SECCIONES)] } };
 
 const CON_ID = ['eventos', 'personas', 'turnos', 'proveedores', 'pedidos', 'insumos', 'artistas', 'presentaciones'];
 /** Los id completos gastan texto y se copian mal: a la IA van ocho letras. */
 const acortar = (d: Fila) => Object.fromEntries(Object.entries(d).filter(([k]) => k !== 'plan').map(([k, v]) => [k, CON_ID.includes(k) && Array.isArray(v) ? v.map((x) => ({ ...x, id: corto(x.id), ...(x.evento && { evento: corto(x.evento) }), ...(x.abre && { abre: ahi(x.abre), cierra: ahi(x.cierra) }), ...(x.items && { items: x.items.map(({ id: _, ...i }: Fila) => ({ ...i, insumo: i.insumo ? corto(i.insumo) : '' })) }) })) : v]));
+const sinInternos = ({ puede_gestionar, ...d }: Fila): Fila => ({ ...d, puede: { ...d.puede, ...puede_gestionar }, ...resumirGestion(d) });
 /** Deja lista la moneda y la hora del lugar. En el servidor se llama justo antes de cada parte que no espera, porque lo comparten varias preguntas. */
 const situar = (d: Fila) => usar(d.moneda ? { moneda: d.moneda, dec: d.decimales, zona: d.zona, edad: d.edad_entrada, palabras: d.palabras, idioma: d.idioma } : null);
 const lugar = () => { const f = formato(); return `\n\nEl lugar\n- Los montos van en ${f.moneda}${f.dec ? `, siempre en su unidad más chica y sin decimales: ${10 ** f.dec} es ${clp(10 ** f.dec)}, y 1250 es ${clp(1250)}. En "respuesta" y en los mensajes escríbelos como los lee la gente` : ', en números enteros'}.\n- Las horas son las de ahí (${f.zona}). Ahí la boleta de quien trabaja por su cuenta se llama "${palabra('honorarios')}" y la retención, "${palabra('retencion')}".`; };
 /** Lo que se manda a la IA para responder sobre este local. */
-export const preparar = (d: Fila) => (situar(d), { reglas: (d.plan ? `${REGLAS}\n\n${REGLAS_PLAN}` : REGLAS) + lugar(), forma: forma(d.plan ? { ...FORMA, ...FORMA_PLAN } : FORMA), datos: JSON.stringify({ hoy: iso(new Date()), ...acortar(d), ...(d.plan && { plan: datosPlan(d.plan) }) }) });
+export const preparar = (d: Fila) => (situar(d), { reglas: (d.plan ? `${REGLAS}\n\n${REGLAS_PLAN}` : REGLAS) + lugar(), forma: forma(d.plan ? { ...FORMA, ...FORMA_PLAN } : FORMA), datos: JSON.stringify({ hoy: iso(new Date()), ...acortar(sinInternos(d)), ...(d.plan && { plan: datosPlan(d.plan) }) }) });
 
 const decimal = (v: unknown, max = 1e5) => { const n = typeof v === 'string' ? Number(v.replace(',', '.')) : v; return typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= max ? Math.round(n * 1000) / 1000 : undefined; };
 const igual = (a: string, b: string) => a.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '') === b.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
@@ -80,6 +84,8 @@ export function validar(o: Fila | null | undefined, d: Fila): Omit<Respuesta, 'u
   const prov = (v: unknown) => { const p = hallar('proveedores', v), nombre = p?.nombre ?? txt(v, 80); return nombre && !(!p && /^[0-9a-f]{8}$/.test(nombre)) ? { proveedor_id: p?.id ?? null, proveedor: nombre, dias: p?.dias_pago ?? 0 } : null; };
   const nuevo = (p: Fila) => (p.proveedor_id ? undefined : `${p.proveedor} no está entre tus proveedores. Al aplicar se agrega, y después le pones su correo.`), sueltos = (i: Fila[]) => { const s = i.filter((x) => !x.insumo_id).map((x) => x.nombre); return s.length ? `${s.join(', ')}: no ${s.length === 1 ? 'está' : 'están'} en el inventario, así que no se ${s.length === 1 ? 'suma' : 'suman'} al stock.` : undefined; };
 
+  // Primero lo que se crea: un evento o un artista nuevo ya sirve para las propuestas que siguen.
+  const ges = validarGestion(cada('gestiones', true, 60), d); l.push(...ges.propuestas); omitidas += ges.omitidas;
   for (const x of cada('pedidos', !!puede.proveedores)) { const p = prov(x.proveedor), i = cosas(x.items), e = evento(x.evento), para = fechaOk(x.para); if (!p || !i.length) { no(); continue; }
     l.push({ que: `Pedido a ${p.proveedor}`, mas: [i.map(renglon).join(', '), para && para >= hoy && `para el ${corta(para)}`, e && `para ${e.nombre}`].filter(Boolean).join('. '), en: 'pedido', pon: { ...p, noche_id: e?.id ?? null, para: para && para >= hoy ? para : null, nota: txt(x.nota, 400), total: 0, items: i }, ojo: nuevo(p) }); }
   for (const x of cada('llegadas', !!puede.proveedores)) { const c = hallar('pedidos', x.pedido), total = num(x.total, 0, 2e9) || 0, i = cosas(x.items);
@@ -102,7 +108,8 @@ export function validar(o: Fila | null | undefined, d: Fila): Omit<Respuesta, 'u
     l.push({ que: `Informe: ${titulo}`, mas: [rango({ desde, hasta }), txt(x.para, 60) && `para ${txt(x.para, 60).toLowerCase()}`, BLOQUES.filter((b) => partes.includes(b[0])).map((b) => b[1]).join(', ')].filter(Boolean).map((y) => mayus(String(y))).join('. '), en: 'informe', pon: { titulo, para: txt(x.para, 60), desde, hasta, bloques: partes, texto: limpio(x.comentario).slice(0, 8000) } }); }
   for (const x of cada('mensajes')) { const t = limpio(x.texto).slice(0, 4000), h = (['personas', 'proveedores', 'artistas'] as const).map((k) => [k, hallar(k, x.para)] as const).find((y) => y[1]); if (!t) { no(); continue; } mensajes.push({ nombre: h?.[1]!.nombre ?? (/^[0-9a-f]{8}$/.test(txt(x.para, 60)) ? '' : txt(x.para, 60)), ...(h && { a: [h[0], h[1]!.id] as [string, string] }), asunto: txt(x.asunto, 120) || `Mensaje de ${d.local}`, texto: t }); }
   if (d.plan) { const p = validarPlan(o, d.plan); l.push(...p.propuestas); omitidas += p.omitidas; }
+  const creados = l.filter((x) => x.pon?.accion === 'evento_nuevo' || x.pon?.accion === 'artista_nuevo'); for (const c of creados) for (const x of l) if (x !== c && JSON.stringify(x.pon ?? '').includes(c.pon!.id)) (x.necesita ??= []).push([c.pon!.id, c.pon!.datos.nombre]);
   const abrir = typeof o?.abrir === 'string' && o.abrir in SECCIONES ? o.abrir : '';
-  return { texto: limpio(o?.respuesta).slice(0, 8000) || (l.length || mensajes.length ? 'Esto es lo que te dejé listo.' : ''), propuestas: l.slice(0, 40), mensajes, abrir, omitidas: omitidas + Math.max(0, l.length - 40) };
+  return { texto: limpio(o?.respuesta).slice(0, 8000) || (l.length || mensajes.length ? 'Esto es lo que te dejé listo.' : ''), propuestas: l.slice(0, 60), mensajes, abrir, omitidas: omitidas + Math.max(0, l.length - 60) };
 }
 const limpio = (t: unknown) => (typeof t === 'string' ? t : '').replace(/\*\*/g, '').replace(/^#+ /gm, '').trim();

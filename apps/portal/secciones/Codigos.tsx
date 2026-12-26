@@ -5,10 +5,11 @@ import { useEffect, useState } from 'react';
 import { Ctx, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
 import { bajar } from '@/lib/bajar';
 import { leerInvitados } from '@/lib/lista';
+import { azar } from '@/lib/codigo';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
 export const APP = (process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/+$/, ''), enlaceDe = (codigo: string) => `${APP}/c/${codigo}`;
-export const azar = () => { const l = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; return Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => l[b % l.length]).join(''); };
+export { azar };
 const limpio = (t: string) => t.normalize('NFD').replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 20);
 type Tipo = 'cortesia' | 'descuento' | 'enlace';
 const TIPOS: Record<Tipo, [string, string]> = {
