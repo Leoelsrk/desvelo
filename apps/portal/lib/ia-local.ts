@@ -110,6 +110,6 @@ export function validar(o: Fila | null | undefined, d: Fila): Omit<Respuesta, 'u
   if (d.plan) { const p = validarPlan(o, d.plan); l.push(...p.propuestas); omitidas += p.omitidas; }
   const creados = l.filter((x) => x.pon?.accion === 'evento_nuevo' || x.pon?.accion === 'artista_nuevo'); for (const c of creados) for (const x of l) if (x !== c && JSON.stringify(x.pon ?? '').includes(c.pon!.id)) (x.necesita ??= []).push([c.pon!.id, c.pon!.datos.nombre]);
   const abrir = typeof o?.abrir === 'string' && o.abrir in SECCIONES ? o.abrir : '';
-  return { texto: limpio(o?.respuesta).slice(0, 8000) || (l.length || mensajes.length ? 'Esto es lo que te dejé listo.' : ''), propuestas: l.slice(0, 60), mensajes, abrir, omitidas: omitidas + Math.max(0, l.length - 60) };
+  return { texto: limpio(o?.respuesta).slice(0, 8000) || (l.length || mensajes.length ? 'Esto es lo que te dejé listo.' : ''), propuestas: l.slice(0, 60), mensajes, abrir, ...(ges.calculos.length && { calculos: ges.calculos }), omitidas: omitidas + Math.max(0, l.length - 60) };
 }
 const limpio = (t: unknown) => (typeof t === 'string' ? t : '').replace(/\*\*/g, '').replace(/^#+ /gm, '').trim();

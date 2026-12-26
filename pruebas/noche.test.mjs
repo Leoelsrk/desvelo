@@ -683,7 +683,8 @@ test('planificador: un plan por evento, permisos, plata real que cuadra con la c
   // Con el permiso marcado planifica, pero no ve las ventas. Sin él, nada.
   await sesion('plan', false); const { id: fila } = await uno(`insert into equipo (local_id, user_id, nombre, rol, permisos) values ($1,$2,'Plan','oficina','{planificar}') returning id`, [id.local, id.plan]);
   const suyo = await rpc(S.plan, 'plan_noche', { p_noche: id.noche }); assert.equal(suyo.real, null); assert.equal(suyo.gasto_habitual, null);
-  assert.equal((await S.plan.from('plan_tarjetas').update({ estado: 2 }).eq('id', a.id).select()).data[0].estado, 2); assert.equal((await S.plan.from('planes').update({ personas: 150 }).eq('noche_id', id.noche).select()).data[0].personas, 150);
+  assert.equal((await S.plan.from('plan_tarjetas').update({ estado: 2 }).eq('id', a.id).select()).data[0].estado, 2); assert.deepEqual((({ personas, medidas }) => [personas, medidas])((await S.plan.from('planes').update({ personas: 150, medidas: { lugar: 'local' } }).eq('noche_id', id.noche).select()).data[0]), [150, { lugar: 'local' }]);
+  await falla(rpc(S.admin, 'quitar_plan', { p_noche: id.noche }), /trabajo hecho/); await falla(rpc(S.ajeno, 'quitar_plan', { p_noche: id.noche }), /rol/);
   const base = { noche_id: id.noche, local_id: id.local, titulo: 'X', para: '2030-01-01' }; assert.equal((await S.plan.from('plan_tarjetas').insert({ ...base, zona: 'publico' }).select()).error, null); assert.ok((await S.plan.from('plan_tarjetas').insert({ ...base, zona: 'otra' })).error);
   assert.ok((await S.ajeno.from('plan_tarjetas').insert({ ...base, local_id: id.otro, zona: 'publico' })).error, 'no cuelga tarjetas del evento de otro local');
   assert.equal((await S.plan.from('papeles').select('*')).data.length, 0); assert.ok((await S.plan.from('planes').insert({ noche_id: id.noche, local_id: id.local, tipo: 'club' })).error);

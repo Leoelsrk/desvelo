@@ -2,14 +2,16 @@
 // Va todo en una sola lista de gestiones para que el esquema que se manda a la IA siga siendo chico. Cada una se revisa aquí contra los datos del local.
 import { CATEGORIAS, clp, desdeLocal, fecha, hora } from 'comun';
 import { ahi, corto, fechaOk, forma, horaOk, num, texto, txt, type Propuesta } from './ia';
+import { BARRAS, costosDe, dimensionar, LUGARES, MUSICAS, PREGUNTAS, PUBLICOS, type Calculo, type Medidas } from './dimension';
 import { corta, iso } from './plan';
 import type { Fila } from './supabase';
 
 const TIPOS_CODIGO = { cortesia: 'Cortesía', descuento: 'Descuento', enlace: 'Enlace de venta' } as const, APLICA = { entrada: 'la entrada', barra: 'la barra', barra_sin_alcohol: 'la barra sin alcohol' } as const;
 const TIPOS_PROMO = { promocion: 'Promoción', especial: 'Especial de la casa', descuento: 'Descuento' } as const, MOTIVOS = ['Salida con amistades', 'Cumpleaños', 'Celebración', 'Empresa', 'Otro'];
 const LEY = { listo: 'listo', tramite: 'en trámite', no_aplica: 'no nos toca', falta: 'pendiente otra vez' } as const, SHOW = { conversando: 'conversando', confirmado: 'confirmado', cancelado: 'cancelado' } as const;
-const ACCIONES = ['evento_nuevo', 'evento_cambiar', 'producto_nuevo', 'producto_cambiar', 'insumo_nuevo', 'insumo_cambiar', 'codigo_nuevo', 'codigo_cambiar', 'promo_nueva', 'promo_cambiar', 'mesa_reservar', 'artista_nuevo', 'presentacion_nueva', 'presentacion_cambiar', 'ley_marcar'] as const;
+const ACCIONES = ['evento_nuevo', 'evento_cambiar', 'producto_nuevo', 'producto_cambiar', 'insumo_nuevo', 'insumo_cambiar', 'codigo_nuevo', 'codigo_cambiar', 'promo_nueva', 'promo_cambiar', 'mesa_reservar', 'artista_nuevo', 'presentacion_nueva', 'presentacion_cambiar', 'ley_marcar', 'dimensionar'] as const;
 
+const lee = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `${k}: ${v.toLowerCase()}`).join(', ');
 export const REGLAS_GESTION = `Gestionar el resto del local
 - Todo lo de esta parte va en "gestiones": "accion", "id" de lo que se cambia (o "" si es nuevo) y "datos", una lista de campo y valor, siempre como texto. En los cambios manda solo los campos que cambian. Sí o no se escribe "si" o "no". Las fechas con hora van "AAAA-MM-DD HH:MM", en la hora del local.
 - evento_nuevo: nombre, abre, cierra, precio, descripcion, publicado. Si no dicen otra cosa, queda como borrador, sin publicar. evento_cambiar (id del evento): los mismos campos.
@@ -20,6 +22,7 @@ export const REGLAS_GESTION = `Gestionar el resto del local
 - mesa_reservar (id de la mesa): evento, nombre, telefono, personas, motivo, nota. No propongas una mesa que ya esté reservada en ese evento, ni para más gente de la que cabe.
 - artista_nuevo: nombre, genero, contacto, telefono, correo, valor, pide. presentacion_nueva (id del artista, o su nombre si va en la misma respuesta): evento, hora, termina, llega, monto. presentacion_cambiar (id de la presentación): estado (${Object.keys(SHOW).join(', ')}), hora, termina, llega, monto.
 - ley_marcar (id de la exigencia en "leyes"): estado (${Object.keys(LEY).join(', ')}), nota, vence. Solo si la persona dice que ya lo hizo, lo está tramitando o no le corresponde.
+- dimensionar: calcular todo lo que necesita un evento según la gente. Campos: evento (su id, o su nombre exacto si lo creas en la misma respuesta), personas, horas, lugar (${lee(LUGARES)}), musica (${lee(MUSICAS)}), barra (${lee(BARRAS)}), publico (${lee(PUBLICOS)}), mujeres (porcentaje), comida, corriente (si el lugar tiene electricidad que alcance), extranjero (artista de otro país). El sistema hace la cuenta de escenario, sonido, luces, electricidad, barra, insumos, baños, guardias, personal y papeles, y la muestra completa: tú no calcules esas cantidades ni las escribas en "respuesta". Solo personas es obligatorio. Si falta algo que cambia mucho el resultado, pregunta hasta tres cosas juntas antes de calcular: ${PREGUNTAS.map((x) => x[1]).join(' ')} Si la persona quiere avanzar igual, calcula y di qué supusiste. Si solo consulta o todavía no hay fecha, deja "evento" vacío: se muestra la cuenta sin guardar nada. Si pide armar el evento, crea el evento y dimensiona en la misma respuesta. No repitas esas cosas en "agregar".
 - Un evento nuevo se puede usar en la misma respuesta: pon su nombre exacto donde piden "evento", también en "turnos" y "pedidos".
 - Cancelar un evento, cerrar la noche, devolver plata, borrar gente del equipo y cambiar permisos se hacen en su pantalla, porque no se pueden deshacer. Lleva a la persona ahí con "abrir".`;
 export const FORMA_GESTION = { gestiones: { type: 'array', items: forma({ accion: { type: 'string', enum: [...ACCIONES] }, id: texto, datos: { type: 'array', items: forma({ campo: texto, valor: texto }) } }) } };
@@ -31,8 +34,8 @@ const momento = (v: unknown) => { const [d, h] = String(v ?? '').trim().replace(
 const cuando = (a: string, b: string) => `El ${fecha(a)}, de ${hora(a)} a ${hora(b)}`, sinTelefono = (v: unknown) => txt(v, 20).replace(/\D/g, '');
 
 /** Revisa las gestiones. Devuelve también los eventos y artistas que se crean, para que otras propuestas puedan usarlos antes de que existan. */
-export function validarGestion(lista: Fila[], d: Fila): { propuestas: Propuesta[]; omitidas: number } {
-  const l: Propuesta[] = [], p = d.puede_gestionar ?? {}, puede = d.puede ?? {}, hoy = iso(new Date()); let omitidas = 0;
+export function validarGestion(lista: Fila[], d: Fila): { propuestas: Propuesta[]; omitidas: number; calculos: Calculo[] } {
+  const l: Propuesta[] = [], calculos: Calculo[] = [], p = d.puede_gestionar ?? {}, puede = d.puede ?? {}, hoy = iso(new Date()); let omitidas = 0;
   const hallar = (k: string, v: unknown, campo = 'nombre'): Fila | undefined => { const c = txt(v, 80); return c.length < 3 ? undefined : (d[k] ?? []).find((x: Fila) => (/^[0-9a-f]{8}/.test(c) && x.id.startsWith(c)) || (x[campo] && plano(x[campo]) === plano(c))); };
   const evento = (v: unknown) => { const e = hallar('eventos', v); return e && !e.cerrada ? e : undefined; };
   /** Arma los campos que cambian, con lo que había antes. Un valor que no sirve anula toda la gestión. */
@@ -73,11 +76,15 @@ export function validarGestion(lista: Fila[], d: Fila): { propuestas: Propuesta[
       case 'presentacion_cambiar': { const x = hallar('presentaciones', g.id, 'artista'); if (!x || !puede.artistas) return false; const c = cambios(f, x, [['estado', 'estado', estado(SHOW), (v) => `Queda como ${SHOW[v as keyof typeof SHOW]}`], ['hora', 'hora', horaOk, (v) => `Empieza: ${v}`], ['termina', 'termina', horaOk, (v) => `Termina: ${v}`], ['llega', 'llega', horaOk, (v) => `Llega: ${v}`], ['monto', 'monto', plata(1e9), (v) => `Monto: ${clp(v)}`]]); return !!c && mete(`Cambiar la presentación de ${x.artista}`, [c.dicho], { tabla: 'presentaciones', datos: c.pon, antes: c.antes, ir: 'artistas' }, { id: x.id }); }
       case 'ley_marcar': { const x = (d.leyes?.se_exige ?? []).find((y: Fila) => txt(g.id, 60).length >= 8 && y.id.startsWith(txt(g.id, 60))), e = plano(txt(f.estado, 20)) as keyof typeof LEY, vence = f.vence ? fechaOk(f.vence) : null; if (!x || !(e in LEY) || x.estado === e || x.estado === 'aviso' || vence === undefined || (vence && vence < hoy)) return false;
         return mete(`Marcar ${x.que}: ${LEY[e]}`, [x.para && `para ${x.para}`, vence && `vence el ${corta(vence)}`, txt(f.nota, 400)], { datos: { p_regla: x.regla, p_ref: x.ref, p_periodo: x.periodo, p_estado: e, p_nota: txt(f.nota, 400), p_vence: vence }, antes: x.estado === 'renovar' ? 'listo' : x.estado }, { ojo: e === 'listo' ? 'Desvelo solo lo anota. Guarda el papel que lo respalda en Documentos.' : undefined }); }
+      case 'dimensionar': { const e = f.evento || g.id ? evento(f.evento || g.id) : undefined, personas = num(String(f.personas ?? '').replace(/\./g, ''), 1, 200000); if (!personas || ((f.evento || g.id) && !e) || (e && !p.planificar)) return false;
+        const m = { ...f, personas, horas: f.horas ?? (e ? Math.round((+new Date(e.cierra) - +new Date(e.abre)) / 36e5) : undefined), comida: bool(f.comida), corriente: bool(f.corriente), extranjero: bool(f.extranjero) } as Partial<Record<keyof Medidas, unknown>>, c = dimensionar(m);
+        if (!e) return calculos.length < 3 && !!calculos.push(c);
+        return mete(`Preparar ${e.nombre} para ${c.m.personas.toLocaleString('es-CL')} personas`, [`${c.grupos.reduce((s, x) => s + x[1].length, 0)} cosas calculadas para el planificador`, LUGARES[c.m.lugar], MUSICAS[c.m.musica]], { datos: { evento: e.id, abre: e.abre, medidas: c.m, costos: costosDe(d.personas ?? []) } }, { calculo: c, ojo: e.con_plan ? 'Ya tiene un plan: se agrega lo que falta y se corrigen cantidades. Lo que está listo no cambia.' : undefined }); }
       default: return false;
     } };
     if (!va()) omitidas++;
   }
-  return { propuestas: l, omitidas };
+  return { propuestas: l, omitidas, calculos };
 }
 
 /** Lo que ve la IA de cada lista: identificadores cortos y horas del lugar. */

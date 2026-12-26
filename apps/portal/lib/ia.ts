@@ -2,15 +2,16 @@
 // La IA nunca escribe: de aquí salen propuestas revisadas, y una persona las aplica con sus propios permisos.
 import { cifra, clp, enLocal } from 'comun';
 import { corta, cuentas, entre, ESTADOS, iso, MODELOS, revisar, ZONAS } from './plan';
+import type { Calculo } from './dimension';
 import type { Fila } from './supabase';
 
 export type Turno = { de: 'yo' | 'ia' | 'nota'; t: string };
 /** `pon` son los datos nuevos. Con `id` cambia algo que existe; sin `id` lo crea. */
 export type DelPlan = 'tarjetas' | 'horas' | 'plan';
-export type Propuesta = { que: string; mas: string; en: DelPlan | 'pedido' | 'llegada' | 'turnos' | 'persona' | 'documento' | 'pago' | 'conteo' | 'informe' | 'gestion' | `c_${'pago' | 'anular' | 'cobro' | 'estado' | 'ficha' | 'aviso' | 'cliente' | 'lugar'}`; id?: string; pon?: Fila; quita?: true; ojo?: string; necesita?: [id: string, nombre: string][] };
+export type Propuesta = { que: string; mas: string; en: DelPlan | 'pedido' | 'llegada' | 'turnos' | 'persona' | 'documento' | 'pago' | 'conteo' | 'informe' | 'gestion' | `c_${'pago' | 'anular' | 'cobro' | 'estado' | 'ficha' | 'aviso' | 'cliente' | 'lugar'}`; id?: string; pon?: Fila; quita?: true; ojo?: string; necesita?: [id: string, nombre: string][]; calculo?: Calculo };
 /** Mensaje escrito para mandar por correo o WhatsApp. `a` dice de dónde sacar el contacto, que la IA no ve. */
 export type Borrador = { nombre: string; a?: [tabla: string, id: string]; asunto: string; texto: string };
-export type Respuesta = { texto: string; propuestas: Propuesta[]; mensajes: Borrador[]; abrir: string; omitidas: number; usadas: number; tope: number; propia?: boolean };
+export type Respuesta = { texto: string; propuestas: Propuesta[]; mensajes: Borrador[]; abrir: string; omitidas: number; usadas: number; tope: number; propia?: boolean; calculos?: Calculo[] };
 export const LARGO = 2000;
 
 const SUPUESTOS = { personas: ['Personas que se esperan', 2e5], precio: ['Precio de la entrada', 5e6], gasto: ['Gasto por persona en la barra', 5e6], mesas: ['Mesas reservadas', 1e9], auspicio: ['Auspicios', 1e9] } as const;
@@ -41,7 +42,7 @@ export const ahi = (t: string | Date) => enLocal(t).replace('T', ' ');
 export function datosPlan(d: Fila) {
   const c = cuentas(d.plan, d.tarjetas), p = d.plan;
   return { evento: { id: corto(d.noche.id), nombre: d.noche.nombre, tipo: MODELOS[p.tipo as keyof typeof MODELOS]?.nombre ?? 'Copia de otro evento', abre: ahi(d.noche.abre), cierra: ahi(d.noche.cierra), dias_que_quedan: entre(iso(new Date()), iso(d.noche.abre)), publicado_en_la_app: d.noche.publicada, terminado: d.noche.cerrada },
-    supuestos: { personas: p.personas, precio: p.precio, gasto: p.gasto, mesas: p.mesas, auspicio: p.auspicio }, cuentas: { entra: c.entra, sale: c.costos, queda: c.entra - c.costos, personas_para_no_perder: c.minimo }, gasto_por_persona_en_noches_anteriores: d.gasto_habitual, lo_que_paso_de_verdad: d.real,
+    medidas_del_evento: Object.keys(p.medidas ?? {}).length ? p.medidas : 'sin calcular', supuestos: { personas: p.personas, precio: p.precio, gasto: p.gasto, mesas: p.mesas, auspicio: p.auspicio }, cuentas: { entra: c.entra, sale: c.costos, queda: c.entra - c.costos, personas_para_no_perder: c.minimo }, gasto_por_persona_en_noches_anteriores: d.gasto_habitual, lo_que_paso_de_verdad: d.real,
     avisos: revisar(d, clp).map((x) => x.t), papeles_pendientes: d.papeles,
     tareas: d.tarjetas.map((t: Fila) => ({ id: corto(t.id), zona: t.zona, titulo: t.titulo, detalle: t.detalle, a_cargo: t.a_cargo, para: t.para, estado: t.estado, cantidad: t.cantidad, costo: t.costo, ultimo_cambio: iso(t.cambiada) })),
     minuto_a_minuto: d.horas.map((h: Fila) => ({ id: corto(h.id), hora: h.hora, que: h.que, a_cargo: h.a_cargo, hecho: h.hecho })), equipo: d.equipo };
