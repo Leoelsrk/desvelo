@@ -37,6 +37,7 @@ async function llenar(noche: string) {
   for (const [k, n] of [['INSTAVIERNES', 58], ['CATARRPP', 24], ['CUMPLEFRAN', 9]] as const) await root(`insert into codigo_usos (codigo_id, user_id, entrada_id, creado) select c.id, e.user_id, e.id, e.creado from codigos c, lateral (select * from entradas x where x.noche_id = $1 and not exists (select 1 from codigo_usos s where s.entrada_id = x.id) order by random() limit $3) e where c.codigo = $2`, [noche, k, n]);
   await root(`update entradas e set tipo = 'Cortesía' from codigo_usos s join codigos c on c.id = s.codigo_id where s.entrada_id = e.id and c.tipo = 'cortesia'`); await root(`delete from pagos p using entradas e where p.entrada_id = e.id and e.tipo = 'Cortesía'`);
   await root(`insert into codigo_usos (codigo_id, user_id) select c.id, x.user_id from codigos c, lateral (select user_id from entradas where noche_id = $1 order by random() limit 31) x where c.codigo in ('INSTAVIERNES', 'AGUA50') on conflict do nothing`, [noche]);
+  const [ig] = await root(`insert into auth.users (email, clave) values ('ignacia@clubdemo.test', 'desvelo-demo-2026') returning id`); await root(`insert into equipo (local_id, user_id, nombre, rol, permisos, noches) select local_id, $1, 'Ignacia Soto', 'oficina', '{eventos,planificar,mesas,cortesias,numeros,equipo,recepcion}', array[id] from noches where nombre = 'Noche de cumbia' limit 1`, [ig.id]);
   const jefe = await equipo('admin'), prox = await uno(`select id from noches where nombre = 'Noche de cumbia'`), mesa = async (n: string) => (await uno('select id from mesas where nombre = $1', [n])).id;
   for (const [cual, m, p_nombre, p_personas, p_motivo, p_abono, p_medio, llego, p_nota] of [[noche, 'VIP 1', 'Carolina Soto', 10, 'Cumpleaños', 80000, 'transferencia', 1, 'Traen torta'], [noche, 'VIP 2', 'Ignacio Fuentes', 8, 'Empresa', 80000, 'tarjeta', 1, ''], [noche, 'Terraza 1', 'Daniela Pérez', 5, 'Salida con amistades', 30000, 'transferencia', 1, ''], [noche, 'Terraza 2', 'Matías Araya', 6, 'Cumpleaños', 0, null, 0, 'Llegan a las 00:30'], [noche, 'Alta 2', 'Valentina Rojas', 4, 'Salida con amistades', 0, null, 0, ''], [prox.id, 'VIP 1', 'Javiera Muñoz', 9, 'Celebración', 80000, 'transferencia', 0, ''], [prox.id, 'Terraza 3', 'Pablo Reyes', 6, 'Salida con amistades', 30000, 'transferencia', 0, '']] as any[]) {
     const r = await llamar(jefe, 'reservar_en_local', { p_noche: cual, p_mesa: await mesa(m), p_nombre, p_telefono: `5690000${1000 + Math.floor(Math.random() * 8999)}`, p_personas, p_motivo, p_nota, p_abono, p_medio }); if (llego) await llamar(jefe, 'marcar_reserva', { p_reserva: r, p_estado: 'llego' });
@@ -102,7 +103,7 @@ async function otros(local: string) {
   const hoy = await noches(t, 'Sunset electrónico', 0, 6000, 74, false); await root(`insert into conteo_puerta (noche_id, delta, creado) select $1, 1, now() - random() * interval '90 minutes' from generate_series(1, 87)`, [hoy]);
   for (const [d, k] of [[-7, 190], [-14, 164], [-21, 205], [-35, 148], [-42, 171], [-49, 122]]) await noches(t, 'Sunset', d, 6000, k, true);
   const carta = await root('select id from productos where local_id = $1 order by nombre', [t]); for (let i = 0; i < 26; i++) await llamar(jefe, 'venta_manual', { p_local: t, p_items: JSON.stringify([{ producto_id: carta[i * 5 % carta.length].id, cantidad: 2 + i % 4 }]), p_medio: i % 3 ? 'tarjeta' : 'efectivo', p_clave: crypto.randomUUID(), p_a_barra: false });
-  await noches(f, 'Fiesta en la playa', 18, 15000, 0, false); await root('update insumos set stock = minimo * 3 where local_id = $1', [t]);
+  await noches(f, 'Fiesta en la playa', 18, 15000, 0, false); await llamar(jefe, 'sumar_al_local', { p_equipo: (await uno('select id from equipo where local_id = $1 and user_id = $2', [local, await equipo('caja')])).id, p_local: t, p_rol: 'caja', p_permisos: [] }); await root('update insumos set stock = minimo * 3 where local_id = $1', [t]);
 }
 /** Un papel dibujado, que dice a la vista que es de ejemplo. */
 function hoja(titulo: string, lineas: string[]) {
@@ -190,11 +191,12 @@ const PUESTOS: [string, string, string, Equipo[]][] = [
   ['seguridad', 'Seguridad', 'Cada guardia recibe los avisos de ayuda en su teléfono, con sonido, y avisa que va.', ['telefono', 'tablet']],
   ['caja', 'Caja', 'Vende entradas en ventanilla y cobra los pedidos que se pagan en el local.', ['tablet', 'computador', 'telefono']],
   ['barra', 'Barra', 'Recibe pedidos pagados y los entrega con el código.', ['tablet']],
+  ['evento', 'Un evento', 'Está a cargo de un solo evento: lo arma, lo vende y suma a su gente. No ve los demás.', ['computador', 'telefono']],
   ['oficina', 'Redes', 'Una persona con permisos a medida: eventos, cortesías e Instagram.', ['computador', 'telefono']],
 ];
 const MEDIDAS: Record<Equipo, [number, number]> = { computador: [1360, 850], tablet: [1112, 800], telefono: [390, 800] }, NOMBRE = { computador: 'Computador', tablet: 'Tablet', telefono: 'Teléfono' };
 
-const CORREOS: Record<string, string> = { admin: 'admin', recepcion: 'recepcion', barra: 'barra', caja: 'caja', seguridad: 'seguridad', oficina: 'redes' };
+const CORREOS: Record<string, string> = { admin: 'admin', recepcion: 'recepcion', barra: 'barra', caja: 'caja', seguridad: 'seguridad', oficina: 'redes', evento: 'ignacia' };
 let mostrar: (p: string) => void = () => {};
 /** Cada puesto pide su propio ingreso la primera vez que se abre. */
 function Pantalla({ ids }: { ids: Record<string, string> }) {
@@ -224,7 +226,7 @@ function Mando() {
 
 arrancar().then(async (noche) => {
   $('avance').textContent = 'Llenando la noche de gente'; await llenar(noche);
-  const ids = Object.fromEntries(await Promise.all(PUESTOS.map(async ([k]) => [k, await equipo(k)])));
+  const ids = Object.fromEntries(await Promise.all(PUESTOS.map(async ([k]) => [k, k === 'evento' ? (await uno('select user_id from equipo where noches is not null limit 1')).user_id : await equipo(k)])));
   for (const [k, u] of Object.entries(ids)) if (k !== 'oficina') { huellas.set(u, [{ id: crypto.randomUUID(), friendly_name: 'Teléfono de ejemplo', created_at: new Date(Date.now() - 6 * 864e5).toISOString() }]); await root(`update auth.users set last_sign_in_at = now() - interval '40 minutes' where id = $1`, [u]); }
   const s = $('local').attachShadow({ mode: 'open' }); s.innerHTML = '<style></style><div class="cuerpo"></div>'; s.querySelector('style')!.textContent = estilos + ':host{container-type:inline-size;contain:layout paint}.cuerpo{height:var(--alto);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#7A69A6 #1B1429}';
   createRoot(s.querySelector('.cuerpo')!).render(<Pantalla ids={ids} />); createRoot($('mando')).render(<Mando />);

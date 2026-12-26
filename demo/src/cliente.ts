@@ -110,17 +110,16 @@ export async function servidor(ruta: string, o?: RequestInit) {
   }
   if (ruta === '/api/correo/leer') { const c = JSON.parse(String(o!.body)), [r] = await root(`select recibir_documento($1, $2) as r`, [c.ruta.split('/')[0], { origen: 'subido', archivo: c.ruta, nombre_archivo: c.nombre, huella: crypto.randomUUID(), detalle: 'En esta demostración los archivos que subes no se leen' }]); cambio(); return resp(r.r); }
   const admin = (await root(`select local_id from equipo where user_id::text = $1 and rol = 'admin' and activo`, [uid])).map((x) => x.local_id);
-  if (!admin.length) return resp({ error: 'Tu rol no permite hacer esto.' }, 403);
+  if (!admin.length && !ruta.startsWith('/api/equipo')) return resp({ error: 'Tu rol no permite hacer esto.' }, 403);
   if (ruta === '/api/ia/llave') return resp({ error: 'En la demo no se conectan cuentas de verdad. No escribas aquí tu llave.' }, 400);
   if (ruta.startsWith('/api/equipo')) {
     const enlace = () => `https://desvelo.example/inscripcion#${crypto.randomUUID()}`;
-    if (!o?.method || o.method === 'GET') return resp(Object.fromEntries((await root(`select e.id, u.id as user_id, u.email, u.last_sign_in_at from equipo e join auth.users u on u.id = e.user_id where e.local_id = $1`, [admin.find((x) => ruta.endsWith(x)) ?? null])).map((x) => [x.id, { correo: x.email, ultimo: x.last_sign_in_at, huellas: huellas.get(x.user_id)?.length ?? 0 }])));
+    if (!o?.method || o.method === 'GET') return resp(Object.fromEntries((await root(`select e.id, u.id as user_id, u.email, u.last_sign_in_at from equipo e join auth.users u on u.id = e.user_id where e.id in (select id from public.equipo_que_maneja($1, $2))`, [uid, ruta.split('local=')[1]])).map((x) => [x.id, { correo: x.email, ultimo: x.last_sign_in_at, huellas: huellas.get(x.user_id)?.length ?? 0 }])));
     const c = JSON.parse(String(o.body));
-    if (o.method === 'PATCH') { const [m] = await root('select user_id from equipo where id = $1 and local_id::text = any($2)', [c.equipo_id, admin]); if (!m) return resp({ error: 'Tu rol no permite hacer esto.' }, 403); if ((await root('select 1 from equipo where user_id = $1 and titular', [m.user_id])).length) return resp({ error: 'Es titular de la cuenta. Solo esa persona puede cambiar su clave, en Mi acceso.' }, 403); huellas.delete(m.user_id); await root('update auth.users set clave = null, last_sign_in_at = null where id = $1', [m.user_id]); return resp({ enlace: enlace() }); }
-    if (!admin.includes(c.local_id)) return resp({ error: 'Tu rol no permite hacer esto.' }, 403);
+    if (o.method === 'PATCH') { const [{ v }] = await root('select public.puede_reiniciar($1, $2) as v', [uid, c.equipo_id]); if (v.error) return resp({ error: v.error }, 403); const m = { user_id: v.user }; huellas.delete(m.user_id); await root('update auth.users set clave = null, last_sign_in_at = null where id = $1', [m.user_id]); return resp({ enlace: enlace() }); }
     const correo = c.correo.trim().toLowerCase(); if ((await root('select 1 from auth.users where email = $1', [correo])).length) return resp({ error: 'Ese correo ya tiene una cuenta.' }, 400);
     const [u] = await root('insert into auth.users (email) values ($1) returning id', [correo]);
-    const [m] = await root('insert into equipo (local_id, user_id, nombre, rol, permisos) values ($1, $2, $3, $4, $5) returning id', [c.local_id, u.id, c.nombre.trim(), c.rol, c.permisos ?? []]); return resp({ id: m.id, enlace: enlace() });
+    try { const [m] = await root('select public.inscribir_persona($1, $2, $3, $4, $5, $6, $7, $8) as id', [uid, c.local_id, u.id, c.nombre, c.rol, c.permisos ?? [], c.noches ?? null, c.hasta ?? null]); return resp({ id: m.id, enlace: enlace() }); } catch (e) { await root('delete from auth.users where id = $1', [u.id]); return resp({ error: (e as Error).message }, 403); }
   }
   await root('select public.tarea_cerrar_vencidas()'); const fotos = await root('select id, ruta from public.tarea_fotos_por_borrar()');
   for (const f of fotos) { const u = archivos.get(f.ruta); if (u) URL.revokeObjectURL(u); archivos.delete(f.ruta); await root('delete from storage.objects where name = $1', [f.ruta]); await root('delete from fotos where id = $1', [f.id]); }

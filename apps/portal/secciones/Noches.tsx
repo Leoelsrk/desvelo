@@ -14,7 +14,7 @@ const mas = (f: string) => { const [dia, h] = enLocal(f).split('T'); let n = 7, 
 
 const ACCESOS: Record<string, string> = { abierto: 'Abierto: cualquiera compra su entrada', solicitud: 'Con solicitud: se ve en la app y tú apruebas a cada persona', invitacion: 'Solo con invitación: no aparece en la app' };
 
-export default function Noches({ local, rol, permisos, modulos, ir }: Ctx) {
+export default function Noches({ local, rol, permisos, porEvento, modulos, ir }: Ctx) {
   const ley = useCumplimiento(local, rol, permisos), verLey = rol === 'admin' || permisos.some((p) => ['papeles', 'personal', 'proveedores', 'artistas', 'planificar'].includes(p));
   const { datos, error, recargar } = useDatos(() => ok(sb.from('noches').select('*').eq('local_id', local).order('abre', { ascending: false }).limit(60)), [local], 20000);
   const pre = useDatos(() => rpc<Fila>('preventa', { p_local: local }), [local], 20000), jefe = rol === 'admin';
@@ -58,7 +58,7 @@ export default function Noches({ local, rol, permisos, modulos, ir }: Ctx) {
       {cierre === n.id && <p className="aviso mal">Al cerrar se apagan los perfiles, vencen los likes, se borran las fotos del espejo y los pedidos sin retirar pasan a reembolso. No se puede deshacer.</p>}</div></article>; };
   const proximos = datos?.filter((n) => !cerrada(n)).reverse(), pasados = datos?.filter(cerrada);
 
-  return <><Error_ t={error} />{!sel && <div><button className="b p" onClick={() => abrir({ ...sug, publicada: true })}>Crear evento</button></div>}{a.aviso}
+  return <><Error_ t={error} />{!sel && !porEvento && <div><button className="b p" onClick={() => abrir({ ...sug, publicada: true })}>Crear evento</button></div>}{a.aviso}
     {sel && <div className="caja pila" key={sel.id ?? sel.abre}><h3>{sel.id ? `Editar ${sel.nombre}` : 'Evento nuevo'}</h3>
       <CampoFoto forma="alta" titulo="Afiche o foto del evento" ayuda="El mismo que usas en Instagram sirve. Sin imagen, la app dibuja uno." actual={sinFoto ? null : sel.imagen} archivo={foto} onArchivo={setFoto} onQuitar={() => setSinFoto(true)} />
       <form className="form" onSubmit={(e) => { e.preventDefault(); guardar(leer(e.currentTarget)); }}>

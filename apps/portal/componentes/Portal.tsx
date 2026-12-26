@@ -1,5 +1,5 @@
 'use client';
-import { formatoDe, hora, usar } from 'comun';
+import { fecha, formatoDe, hora, usar } from 'comun';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AvisosCuenta, Suspendida } from '@/componentes/Cuenta';
 import { Alertas, LlamarSeguridad, useAlertas } from '@/componentes/Alertas';
@@ -11,7 +11,7 @@ import { ponerTurno, useTurno } from '@/lib/alarma';
 import { useBloqueo } from '@/lib/bloqueo';
 import { colorDe, marcaDe } from '@/lib/marca';
 import { gruposDe, ROLES, Seccion } from '@/lib/permisos';
-import { Fila, mensaje, rpc, sb, useDatos } from '@/lib/supabase';
+import { Fila, mensaje, ok, rpc, sb, useDatos } from '@/lib/supabase';
 import Acceso from '@/secciones/Acceso';
 import Asistente, { PlanAbierto } from '@/secciones/Asistente';
 import Artistas from '@/secciones/Artistas';
@@ -82,17 +82,20 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   useEffect(() => { const { data } = sb.auth.onAuthStateChange((_e, s) => setYo(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); }, []);
   useEffect(() => { const f = () => { setSec(location.hash.slice(1).split('/')[0]); setMenu(false); }; f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const cargar = useCallback(async (id: string) => {
-    const { data, error: e } = await sb.from('equipo').select('local_id, rol, permisos, nombre, locales(nombre, bloqueo_min, tipo, archivado, moneda, decimales, idioma, zona_horaria, edad_entrada, edad_alcohol, palabras)').eq('user_id', id).eq('activo', true);
+    const { data, error: e } = await sb.from('equipo').select('local_id, rol, permisos, noches, hasta, nombre, locales(nombre, bloqueo_min, tipo, archivado, moneda, decimales, idioma, zona_horaria, edad_entrada, edad_alcohol, palabras)').eq('user_id', id).eq('activo', true);
     if (e) return setError(mensaje(e));
-    const vivos = (data as Fila[]).filter((x) => !x.locales?.archivado); // si archivó todo, administración igual puede entrar a reactivar
-    setCargos((vivos.length ? vivos : (data as Fila[]).filter((x) => x.rol === 'admin')).sort((x, y) => x.locales.tipo.localeCompare(y.locales.tipo) * -1 || x.locales.nombre.localeCompare(y.locales.nombre))); setError('');
+    const mias = (data as Fila[]).filter((x) => !x.hasta || +new Date(x.hasta) > Date.now()), vivos = mias.filter((x) => !x.locales?.archivado); // si archivó todo, administración igual puede entrar a reactivar
+    setCargos((vivos.length ? vivos : mias.filter((x) => x.rol === 'admin')).sort((x, y) => x.locales.tipo.localeCompare(y.locales.tipo) * -1 || x.locales.nombre.localeCompare(y.locales.nombre))); setError('');
   }, []);
   useEffect(() => { setCargos(null); setCual(localStorage.getItem(RECORDAR) ?? ''); if (yo) cargar(yo); }, [yo, cargar]);
   // En la dirección de un puesto se ve solo ese puesto, aunque la cuenta tenga más permisos. Quien no lo tiene, no entra.
-  const real = cargos?.find((x) => x.local_id === cual) ?? cargos?.[0], c: Fila | undefined = real && puesto && (real.rol === 'admin' || real.rol === puesto || real.permisos.includes(puesto)) ? { ...real, rol: puesto, permisos: [] } : real;
+  const real = cargos?.find((x) => x.local_id === cual) ?? cargos?.[0], base: Fila | undefined = real && puesto && (real.rol === 'admin' || real.rol === puesto || real.permisos.includes(puesto)) ? { ...real, rol: puesto, permisos: [] } : real;
+  // Con acceso a solo algunos eventos, los puestos de trabajo se abren 12 horas antes de cada uno y se cierran 6 después. La base hace lo mismo.
+  const suyos = useDatos(async () => (real?.noches ? ((await ok(sb.from('noches').select('nombre, abre, cierra').in('id', real.noches).order('abre'))) as Fila[]) : null), [real?.local_id, real?.noches?.join()], 60000), ahora = Date.now(), cerca = !real?.noches || !!suyos.datos?.some((n) => ahora > +new Date(n.abre) - 12 * 36e5 && ahora < +new Date(n.cierra) + 6 * 36e5);
+  const c: Fila | undefined = base && !cerca && !puesto ? { ...base, rol: 'oficina', permisos: base.permisos.filter((p: string) => !DE_PIE.includes(p)) } : base, proximo = !cerca && real && (DE_PIE.includes(real.rol) || real.permisos.some((p: string) => DE_PIE.includes(p))) ? suyos.datos?.find((n) => +new Date(n.abre) > ahora) : undefined;
   usar(formatoDe(c?.locales)); // moneda, hora y palabras del lugar que se mira
   // Un aviso de ayuda se ve desde cualquier puesto y cualquier sección.
-  const local = c?.local_id ?? '', deNoche = !!c && (DE_PIE.includes(c.rol) || c.permisos.some((p: string) => DE_PIE.includes(p))), alertas = useAlertas(local, deNoche), avisos = alertas.datos?.avisos ?? [], ayudas = avisos.filter((x) => !x.va).length;
+  const local = c?.local_id ?? '', deNoche = !!c && cerca && (DE_PIE.includes(c.rol) || c.permisos.some((p: string) => DE_PIE.includes(p))), alertas = useAlertas(local, deNoche), avisos = alertas.datos?.avisos ?? [], ayudas = avisos.filter((x) => !x.va).length;
   const turno = useTurno(), cu = useDatos(async () => (local ? rpc<Fila>('mi_cuenta', { p_local: local }) : null), [local], 180000), cuenta = cu.datos, marca = marcaDe(cuenta), ley = useCumplimiento(c && !puesto ? local : '', c?.rol ?? '', c?.permisos ?? []), tinte = colorDe(marca.color), oscura = colorDe(marca.color, true);
 
   const { motivo, limpiar } = useBloqueo(!!yo && !!c && c.rol !== 'totem' && !(real!.rol === 'admin' && sec === 'espejo') && turno?.local !== local, c?.locales?.bloqueo_min ?? 10, ejemplo ? () => {} : () => { location.hash = ''; });
@@ -101,7 +104,7 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   if (yo === undefined) return null;
   if (!yo) return <Ingreso puesto={puesto} motivo={motivo} ejemplo={ejemplo} />;
   if (error) return <div className="puesto ingreso"><div className="caja pila"><p>{error}</p><button className="b" onClick={() => cargar(yo)}>Reintentar</button></div></div>;
-  if (!cargos) return null;
+  if (!cargos || (real?.noches && !suyos.datos && !suyos.error)) return null;
   if (!c) return <div className="puesto ingreso"><div className="caja pila"><Marca /><p>Esta cuenta no tiene acceso a ningún local. Pide a administración que te agregue.</p><button className="b" onClick={salir}>Salir</button></div></div>;
   if (puesto && c.rol !== puesto) return <div className="puesto ingreso"><div className="caja pila"><Marca /><h2>Esta pantalla es de {ROLES[puesto][0].toLowerCase()}</h2><p>Tu cuenta es de {ROLES[c.rol][0].toLowerCase()}, así que aquí no puedes ver nada.</p><button className="b p" onClick={salir}>Entrar con otra cuenta</button></div></div>;
   const elegir = (l: string) => { setCual(l); localStorage.setItem(RECORDAR, l); }, elegirLocal = cargos.length > 1 && <select aria-label="Local" value={c.local_id} onChange={(e) => elegir(e.target.value)}>{cargos.map((x) => <option key={x.local_id} value={x.local_id}>{x.locales?.nombre}</option>)}</select>;
@@ -112,13 +115,13 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   if (c.rol === 'admin' && sec === 'espejo' && hay('espejo')) return <Espejo salir={() => { location.hash = 'resumen'; }} />;
 
   const ir = (k: string) => { location.hash = k; setMenu(false); };
-  const grupos = gruposDe(c.rol, c.permisos, modulos);
+  const grupos = gruposDe(c.rol, c.permisos, modulos, !!c.noches);
   const mias = grupos.flatMap((g) => g[1]), actual = mias.find((s) => s[0] === sec) ?? mias.find((s) => s[0] !== 'lugares')!, Vista = VISTAS[actual[0]];
-  const vista = <Vista key={actual[0] === 'lugares' ? 'lugares' : c.local_id + actual[0]} local={c.local_id} rol={c.rol} permisos={c.permisos} modulos={modulos} yo={yo} ir={(k, l) => { if (l) elegir(l); ir(k); scrollTo({ top: 0 }); }} plan={plan} recargarLugares={() => cargar(yo)} lugares={cargos.map((x) => ({ id: x.local_id, nombre: x.locales.nombre, tipo: x.locales.tipo, rol: x.rol, permisos: x.permisos }))} />;
+  const vista = <Vista key={actual[0] === 'lugares' ? 'lugares' : c.local_id + actual[0]} local={c.local_id} rol={c.rol} permisos={c.permisos} porEvento={!!c.noches} modulos={modulos} yo={yo} ir={(k, l) => { if (l) elegir(l); ir(k); scrollTo({ top: 0 }); }} plan={plan} recargarLugares={() => cargar(yo)} lugares={cargos.map((x) => ({ id: x.local_id, nombre: x.locales.nombre, tipo: x.locales.tipo, rol: x.rol, permisos: x.permisos }))} />;
 
   const ayuda = actual[0] === 'seguridad' ? null : <Alertas avisos={avisos} recargar={alertas.recargar} suena ver={mias.some((s) => s[0] === 'seguridad') ? () => ir('seguridad') : undefined} />;
   // Puestos de trabajo: una tarea, botones grandes y fondo oscuro para no encandilar en el local.
-  const conIa = hay('asistente') && (c.rol === 'admin' || c.permisos.includes('asistente')), deCuenta = cuenta && <AvisosCuenta cuenta={cuenta} recargar={cu.recargar} />;
+  const conIa = hay('asistente') && (c.rol === 'admin' || c.permisos.includes('asistente')), deCuenta = <>{proximo && <p className="aviso">Tu puesto en {proximo.nombre} se abre aquí 12 horas antes, el {fecha(+new Date(proximo.abre) - 12 * 36e5)} a las {hora(+new Date(proximo.abre) - 12 * 36e5)}.</p>}{cuenta && <AvisosCuenta cuenta={cuenta} recargar={cu.recargar} />}</>;
   if (!conIa && mias.every((x) => DE_PUESTO.includes(x[0]))) return <div className="puesto" style={oscura}>
     <header className="alto"><Marca corta de={marca} /><div className="quien"><b>{ROLES[c.rol][0]}</b><span className="suave">{c.locales?.nombre}</span></div>
       {mias.length > 1 && <nav aria-label="Secciones">{mias.map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{EN_PUESTO[s[0]] ?? s[1]}</button>)}</nav>}
@@ -131,7 +134,7 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
       {elegirLocal}<nav aria-label="Secciones">{grupos.map(([t, s]) => <div key={t} className="grupo">{t !== 'Todos' && <p>{t}</p>}{s.map(boton)}{t === 'Local' && c.rol === 'admin' && hay('espejo') && <button onClick={() => ir('espejo')}><Icono n="espejo" /><span>Abrir espejo</span></button>}</div>)}</nav>
       <div className="pie"><div><b>{c.nombre}</b><span>{c.locales?.nombre}</span></div><button onClick={salir}>Salir</button></div>
     </aside>
-    <main><div className="cab"><h1>{actual[1]}</h1><span className="suave">{actual[0] === 'lugares' ? 'Solo lo ve administración' : `${c.locales?.nombre}, ${ROLES[c.rol][0].toLowerCase()}`}</span>{actual[0] !== 'lugares' && mias.some((s) => s[0] === 'normas') && <Semaforo d={ley} ver={() => ir('normas')} aqui={actual[0] === 'normas'} />}{conIa && !ia && <button className="b p abre-ia" onClick={() => setIa(true)}><Icono n="chispa" s={18} />Asistente</button>}</div>{deCuenta}{ayuda}{vista}
+    <main><div className="cab"><h1>{actual[1]}</h1><span className="suave">{actual[0] === 'lugares' ? 'Solo lo ve administración' : `${c.locales?.nombre}, ${c.noches ? (c.noches.length === 1 ? 'solo un evento' : `solo ${c.noches.length} eventos`) : ROLES[c.rol][0].toLowerCase()}`}</span>{actual[0] !== 'lugares' && mias.some((s) => s[0] === 'normas') && <Semaforo d={ley} ver={() => ir('normas')} aqui={actual[0] === 'normas'} />}{conIa && !ia && <button className="b p abre-ia" onClick={() => setIa(true)}><Icono n="chispa" s={18} />Asistente</button>}</div>{deCuenta}{ayuda}{vista}
       {conIa && <Asistente key={c.local_id} local={c.local_id} nombre={c.locales?.nombre} rol={c.rol} permisos={c.permisos} abierto={ia} cerrar={() => setIa(false)} plan={plan} ir={(k) => { ir(k); if (matchMedia('(max-width:1000px)').matches) setIa(false); scrollTo({ top: 0 }); }} />}</main>
     <nav className="inferior" aria-label="Accesos rápidos">{(mias.length <= 4 ? mias : mias.filter((s) => ['resumen', 'puerta', 'barra', 'caja'].includes(s[0]))).map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{CORTOS[s[0]] ?? s[1]}</button>)}<button aria-expanded={menu} onClick={() => setMenu(true)}><Icono n="menu" />Más{ayudas > 0 && <i className="punto">{ayudas}</i>}</button></nav>
   </div>;

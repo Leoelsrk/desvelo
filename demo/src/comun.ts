@@ -6,7 +6,7 @@ import { reducidas } from './sustitutos/varios';
 
 export const $ = (id: string) => document.getElementById(id)!;
 export const uno = async (t: string, v?: unknown[]) => (await root(t, v))[0];
-export const equipo = async (rol: string) => (await uno('select user_id from equipo where rol = $1 limit 1', [rol])).user_id as string;
+export const equipo = async (rol: string) => (await uno('select user_id from equipo where rol = $1 and noches is null limit 1', [rol])).user_id as string;
 
 export async function guardarFoto(ruta: string, b: Blob) { archivos.set(ruta, URL.createObjectURL(b)); await root(`insert into storage.objects (bucket_id, name) values ('fotos', $1)`, [ruta]); }
 

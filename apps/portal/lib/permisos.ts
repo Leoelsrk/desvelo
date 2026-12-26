@@ -12,8 +12,11 @@ export const ROLES: Record<string, [string, string]> = {
 /** Lo que administración puede sumar a cualquier persona, además de su rol. */
 export const PERMISOS: [string, [string, string, string][]][] = [
   ['Puestos', [['recepcion', 'Puerta', 'Escanear entradas y ver el aforo'], ['barra', 'Barra', 'Pedidos, venta manual e inventario'], ['caja', 'Caja y ventanilla', 'Vender entradas y cobrar pedidos'], ['seguridad', 'Seguridad', 'Recibir y atender avisos de ayuda']]],
-  ['Mantenedores', [['carta', 'Carta y recetas', 'Productos, precios y fotos'], ['inventario', 'Inventario', 'Compras, mermas y ajustes'], ['eventos', 'Eventos', 'Crear y publicar noches'], ['planificar', 'Planificador', 'Tareas, costos y horarios de cada evento'], ['papeles', 'Papeles del local', 'Patentes, resoluciones y vencimientos'], ['personal', 'Personal', 'Turnos, contratos, liquidaciones y pagos al equipo'], ['proveedores', 'Proveedores', 'Pedidos, recepción, facturas y pagos'], ['artistas', 'Artistas', 'Presentaciones, contratos y pagos'], ['mesas', 'Mesas y reservas', 'Anotar reservas, abonos y precios'], ['cortesias', 'Cortesías y códigos', 'Regalar entradas y crear descuentos'], ['promos', 'Promociones', 'Descuentos por horario y campañas'], ['instagram', 'Instagram', 'Contestar mensajes, medir y publicar'], ['numeros', 'Números', 'Ventas, caja, resultados e informes'], ['asistente', 'Asistente', 'Pedirle cosas a la inteligencia artificial, solo sobre lo que ya puede ver']]],
+  ['Mantenedores', [['carta', 'Carta y recetas', 'Productos, precios y fotos'], ['inventario', 'Inventario', 'Compras, mermas y ajustes'], ['eventos', 'Eventos', 'Crear y publicar noches'], ['planificar', 'Planificador', 'Tareas, costos y horarios de cada evento'], ['papeles', 'Papeles del local', 'Patentes, resoluciones y vencimientos'], ['personal', 'Personal', 'Turnos, contratos, liquidaciones y pagos al equipo'], ['proveedores', 'Proveedores', 'Pedidos, recepción, facturas y pagos'], ['artistas', 'Artistas', 'Presentaciones, contratos y pagos'], ['mesas', 'Mesas y reservas', 'Anotar reservas, abonos y precios'], ['cortesias', 'Cortesías y códigos', 'Regalar entradas y crear descuentos'], ['promos', 'Promociones', 'Descuentos por horario y campañas'], ['instagram', 'Instagram', 'Contestar mensajes, medir y publicar'], ['numeros', 'Números', 'Ventas, caja, resultados e informes'], ['asistente', 'Asistente', 'Pedirle cosas a la inteligencia artificial, solo sobre lo que ya puede ver'], ['equipo', 'Dar accesos', 'Sumar gente y cambiar permisos, nunca más de los que tiene']]],
 ];
+/** Lo que se puede dar para algunos eventos y no para todo el local. La base exige lo mismo. */
+export const POR_EVENTO = ['recepcion', 'barra', 'caja', 'seguridad', 'eventos', 'planificar', 'mesas', 'cortesias', 'numeros', 'equipo'];
+const DE_EVENTO = ['puerta', 'barra', 'cobrar', 'ventanilla', 'venta', 'disponible', 'mesas', 'seguridad', 'caja', 'planificar', 'noches', 'accesos', 'codigos', 'equipo', 'mi-acceso'];
 export const nombrePermiso = (p: string) => PERMISOS.flatMap((g) => g[1]).find((x) => x[0] === p)?.[1] ?? p;
 
 /** Clave, nombre, quién la ve (rol o permiso) e icono. Ocultar es comodidad: la base revisa cada consulta. */
@@ -60,7 +63,7 @@ export const GRUPOS: [string, Seccion[]][] = [
     ['acceso', 'QR de acceso', ['admin'], 'qr'],
   ]],
   ['Local', [
-    ['equipo', 'Equipo y permisos', ['admin'], 'equipo'],
+    ['equipo', 'Equipo y permisos', ['admin', 'equipo'], 'equipo'],
     ['local', 'Datos del local', ['admin'], 'local'],
     ['cuenta', 'Mi cuenta de Desvelo', ['admin'], 'papel'],
     ['registro', 'Registro de cambios', ['admin'], 'lista'],
@@ -77,4 +80,4 @@ export const MODULOS: [string, string, string, string[]][] = [
 ];
 /** Lo mismo que hace la base: una sección se oculta si es de un módulo apagado y no la sostiene otro puesto o módulo. */
 const prendida = (x: Seccion, modulos?: string[]) => { if (!modulos) return true; const suyo = MODULOS.find((m) => m[3].includes(x[0])); if (suyo) return modulos.includes(suyo[0]); const claves = x[2].filter((r) => MODULOS.some((m) => m[0] === r)); return !claves.length || claves.some((r) => modulos.includes(r)) || x[2].some((r) => r !== 'admin' && !claves.includes(r)); };
-export const gruposDe = (rol: string, permisos: string[] = [], modulos?: string[]) => GRUPOS.map(([t, s]) => [t, s.filter((x) => (x[2].includes(rol) || x[2].some((p) => permisos.includes(p))) && prendida(x, modulos))] as [string, Seccion[]]).filter((g) => g[1].length);
+export const gruposDe = (rol: string, permisos: string[] = [], modulos?: string[], porEvento = false) => GRUPOS.map(([t, s]) => [t, s.filter((x) => (x[2].includes(rol) || x[2].some((p) => permisos.includes(p))) && (!porEvento || DE_EVENTO.includes(x[0])) && prendida(x, modulos))] as [string, Seccion[]]).filter((g) => g[1].length);

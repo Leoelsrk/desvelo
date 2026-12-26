@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Resultado } from '@/componentes/Dimension';
+import Inscribir from '@/componentes/Inscribir';
 import { Enviar } from '@/componentes/Operacion';
 import type { Hecho, Paso } from '@/lib/aplicar';
 import { Borrador, LARGO, Propuesta, Respuesta, Turno } from '@/lib/ia';
@@ -38,6 +39,7 @@ function Cambios({ l, o, nota }: { l: Propuesta[]; o: Oficio; nota: (t: string) 
     {error && <p className="aviso mal" role="alert">{error}</p>}
     {!fin ? <div className="fila"><button className="b p chico" disabled={!n || va} onClick={aplicar}>{va ? 'Aplicando...' : n === 1 ? 'Aplicar 1 cambio' : `Aplicar ${n} cambios`}</button><button className="b chico" disabled={va} onClick={() => { setFin('Propuesta descartada'); nota('(La persona descartó la propuesta.)'); }}>Descartar</button></div>
       : volver && <div className="fila">{lugares.map((x) => <button key={x} className="b chico" onClick={() => o.ir(x)}>{o.rotulo(x)}</button>)}<button className="b chico" disabled={va} onClick={deshacer}>Deshacer</button></div>}</div>
+    {volver && hechos.flatMap((h) => (h.codigo ? [h.codigo] : [])).map((c) => <Inscribir key={c.enlace} {...c} />)}
     {volver && hechos.flatMap((h) => h.mensajes ?? []).map((m, i) => <Carta key={i} m={m} o={o} />)}</>;
 }
 

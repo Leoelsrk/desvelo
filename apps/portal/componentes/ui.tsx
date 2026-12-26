@@ -6,7 +6,7 @@ import { mensaje, urlFoto } from '@/lib/supabase';
 export type Lugar = { id: string; nombre: string; tipo: string; rol: string; permisos: string[] };
 /** `lugares`: donde trabaja la persona y que siguen activos. `ir` cambia de sección y, si hace falta, de lugar. */
 import type { PlanAbierto } from '@/secciones/Asistente';
-export type Ctx = { local: string; rol: string; permisos: string[]; modulos?: string[]; yo: string; lugares: Lugar[]; ir: (seccion: string, local?: string) => void; recargarLugares: () => Promise<void>; plan: React.RefObject<PlanAbierto | null> };
+export type Ctx = { local: string; rol: string; permisos: string[]; porEvento?: boolean; modulos?: string[]; yo: string; lugares: Lugar[]; ir: (seccion: string, local?: string) => void; recargarLugares: () => Promise<void>; plan: React.RefObject<PlanAbierto | null> };
 
 /** Ejecuta una acción, evita el doble toque y muestra el resultado. */
 export function useAccion() {

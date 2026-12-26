@@ -59,7 +59,7 @@ const FORMA = { respuesta: texto,
 const CON_ID = ['eventos', 'personas', 'turnos', 'proveedores', 'pedidos', 'insumos', 'artistas', 'presentaciones'];
 /** Los id completos gastan texto y se copian mal: a la IA van ocho letras. */
 const acortar = (d: Fila) => Object.fromEntries(Object.entries(d).filter(([k]) => k !== 'plan').map(([k, v]) => [k, CON_ID.includes(k) && Array.isArray(v) ? v.map((x) => ({ ...x, id: corto(x.id), ...(x.evento && { evento: corto(x.evento) }), ...(x.abre && { abre: ahi(x.abre), cierra: ahi(x.cierra) }), ...(x.items && { items: x.items.map(({ id: _, ...i }: Fila) => ({ ...i, insumo: i.insumo ? corto(i.insumo) : '' })) }) })) : v]));
-const sinInternos = ({ puede_gestionar, ...d }: Fila): Fila => ({ ...d, puede: { ...d.puede, ...puede_gestionar }, ...resumirGestion(d) });
+const sinInternos = ({ puede_gestionar, mis_permisos: _, ...d }: Fila): Fila => ({ ...d, puede: { ...d.puede, ...puede_gestionar }, ...resumirGestion(d) });
 /** Deja lista la moneda y la hora del lugar. En el servidor se llama justo antes de cada parte que no espera, porque lo comparten varias preguntas. */
 const situar = (d: Fila) => usar(d.moneda ? { moneda: d.moneda, dec: d.decimales, zona: d.zona, edad: d.edad_entrada, palabras: d.palabras, idioma: d.idioma } : null);
 const lugar = () => { const f = formato(); return `\n\nEl lugar\n- Los montos van en ${f.moneda}${f.dec ? `, siempre en su unidad más chica y sin decimales: ${10 ** f.dec} es ${clp(10 ** f.dec)}, y 1250 es ${clp(1250)}. En "respuesta" y en los mensajes escríbelos como los lee la gente` : ', en números enteros'}.\n- Las horas son las de ahí (${f.zona}). Ahí la boleta de quien trabaja por su cuenta se llama "${palabra('honorarios')}" y la retención, "${palabra('retencion')}".`; };
