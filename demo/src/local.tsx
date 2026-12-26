@@ -17,12 +17,13 @@ const nueva = (n: number, estado: 'usada' | 'vigente', noche: string) => root(`w
 
 /** Una noche ya andando, para que los tableros tengan de qué hablar. */
 async function llenar(noche: string) {
+  nocheDeHoy = noche;
   await nueva(176, 'usada', noche); await nueva(34, 'vigente', noche);
   const { local } = await uno('select local_id as local from noches where id = $1', [noche]);
   await root(`insert into pagos (local_id, user_id, entrada_id, monto, proveedor, referencia, estado) select $1, user_id, id, 8000, 'simulado', 'demo', 'pagado' from entradas where noche_id = $2`, [local, noche]);
   await root(`insert into conteo_puerta (noche_id, delta, creado) select $1, 1, now() - random() * interval '125 minutes' from generate_series(1, 46)`, [noche]);
   await root(`do $$ declare e record; pd record; p uuid; t timestamptz; c int := 1000; k int; est uuid[];
-    begin select array_agg(id) into est from estaciones;
+    begin select array_agg(id) into est from estaciones where local_id = '${local}';
       for e in select x.user_id, x.ingreso_en, x.noche_id, n.local_id from entradas x join noches n on n.id = x.noche_id, generate_series(1, 3) g where x.estado = 'usada' and random() < 0.75 order by random() loop
         t := e.ingreso_en + interval '4 minutes' + random() * interval '80 minutes'; if t > now() - interval '9 minutes' or t < e.ingreso_en then continue; end if;
         select * into pd from productos where activo order by random() * (case when nombre like 'Schop%' then 0.4 when nombre like 'Mojito%' then 0.55 when nombre like 'Pisco%' then 0.6 else 1 end) limit 1;
@@ -60,7 +61,18 @@ async function llenar(noche: string) {
   for (let i = 0; i < 3; i++) await pedido(true);
   const agua = await uno(`select id from productos where nombre = 'Mojito'`); await llamar(cajera, 'venta_manual', { p_local: local, p_items: JSON.stringify([{ producto_id: agua.id, cantidad: 2 }]), p_medio: 'efectivo', p_clave: crypto.randomUUID(), p_a_barra: true });
   const barra = await equipo('barra'), cola = await root(`select id from pedidos where estado = 'pagado' order by codigo`); for (const i of [0, 0, 1, 1, 2]) await llamar(barra, 'barra_avanzar', { p_pedido: cola[i].id });
-  await planear(local, noche, prox.id);
+  await planear(local, noche, prox.id); await otros(local);
+}
+/** Otro local de la misma dueña, abierto a la misma hora, y un evento especial por venir en otro lugar. */
+async function otros(local: string) {
+  const jefe = await equipo('admin'), crear = (tipo: string, nombre: string, direccion: string, aforo: number) => llamar(jefe, 'crear_local', { p_desde: local, p_datos: JSON.stringify({ tipo, nombre, direccion, aforo }), p_copiar: ['carta'] }) as Promise<string>;
+  const t = await crear('local', 'Terraza Demo', 'Costanera, Concepción', 220), f = await crear('evento', 'Fiesta en la playa', 'Playa de Dichato', 900);
+  const noches = async (l: string, nombre: string, dias: number, precio: number, k: number, cerrada: boolean) => { const { id } = await uno(`insert into noches (local_id, nombre, abre, cierra, precio_entrada, cerrada_en) values ($1, $2, now() - interval '100 minutes' + $3 * interval '1 day', now() + interval '200 minutes' + $3 * interval '1 day', $4, case when $5 then now() + $3 * interval '1 day' end) returning id`, [l, nombre, dias, precio, cerrada]);
+    if (k) await root(`with v as (insert into ventas_entrada (local_id, noche_id, origen, tipo, cantidad, precio, creado) select $1, $2, 'ventanilla', 'General', 2, $4, now() + least($5, 0) * interval '1 day' from generate_series(1, $3 / 2) returning id) insert into pagos (local_id, venta_entrada_id, monto, proveedor, estado, creado) select $1, id, 2 * $4::int, 'tarjeta', 'pagado', now() + least($5, 0) * interval '1 day' from v`, [l, id, k, precio, dias]); return id as string; };
+  const hoy = await noches(t, 'Sunset electrónico', 0, 6000, 74, false); await root(`insert into conteo_puerta (noche_id, delta, creado) select $1, 1, now() - random() * interval '90 minutes' from generate_series(1, 87)`, [hoy]);
+  for (const [d, k] of [[-7, 190], [-14, 164], [-21, 205], [-35, 148], [-42, 171], [-49, 122]]) await noches(t, 'Sunset', d, 6000, k, true);
+  const carta = await root('select id from productos where local_id = $1 order by nombre', [t]); for (let i = 0; i < 26; i++) await llamar(jefe, 'venta_manual', { p_local: t, p_items: JSON.stringify([{ producto_id: carta[i * 5 % carta.length].id, cantidad: 2 + i % 4 }]), p_medio: i % 3 ? 'tarjeta' : 'efectivo', p_clave: crypto.randomUUID(), p_a_barra: false });
+  await noches(f, 'Fiesta en la playa', 18, 15000, 0, false); await root('update insumos set stock = minimo * 3 where local_id = $1', [t]);
 }
 /** Un papel dibujado, que dice a la vista que es de ejemplo. */
 function hoja(titulo: string, lineas: string[]) {
@@ -83,8 +95,9 @@ async function planear(local: string, noche: string, prox: string) {
     if (!dias) { await root('update plan_tarjetas set estado = 2 where noche_id = $1', [id]); await root(`update plan_horas set hecho = true where noche_id = $1 and hora between '20:00' and '23:00'`, [id]); }
     else await root(`update plan_tarjetas set estado = case when titulo in ('Confirmar artistas y horarios','Afiche e historias','Avisos pagados','Abrir la venta') then 2 when titulo in ('Guardias','Barra') then 1 else 0 end where noche_id = $1`, [id]); }
 }
+let nocheDeHoy = '';
 async function pedido(enCaja = false) {
-  const e = await uno(`select user_id from entradas where estado = 'usada' and not alcohol_bloqueado order by random() limit 1`), pd = await root(`select id from productos where activo and not pausado order by random() limit 1 + (random() < 0.4)::int`);
+  const e = await uno(`select user_id from entradas where noche_id = $1 and estado = 'usada' and not alcohol_bloqueado order by random() limit 1`, [nocheDeHoy]), pd = await root(`select id from productos where local_id = (select local_id from noches where id = $1) and activo and not pausado order by random() limit 1 + (random() < 0.4)::int`, [nocheDeHoy]);
   const r = await llamar(e.user_id, 'crear_pedido', { p_items: JSON.stringify(pd.map((x) => ({ producto_id: x.id, cantidad: Math.random() < 0.35 ? 2 : 1 }))) }), { id } = await uno(`select id from pagos where pedido_id = $1`, [r.pedido_id ?? r.pedido ?? r.id]);
   if (enCaja) await llamar(e.user_id, 'pagar_en_caja', { p_pago: id }); else await llamar(e.user_id, 'pagar_simulado', { p_pago: id, p_medio: medio() });
 }

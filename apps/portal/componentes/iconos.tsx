@@ -1,4 +1,5 @@
 const T = {
+  lugares: 'M3 21V9l6-4v16M9 21V11l6-3v13M15 21v-9h6v9M3 21h18M6 12h.01M6 16h.01M12 14h.01M12 17.5h.01M18 15.5h.01',
   lienzo: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z', papel: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h4',
   mesa: 'M3 9h18M5 9c0-2 3-3.5 7-3.5S19 7 19 9M12 9v10M8 19h8',
   enchufe: 'M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4',

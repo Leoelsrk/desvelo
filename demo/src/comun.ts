@@ -39,4 +39,4 @@ export async function arrancar() {
   return noche as string;
 }
 
-export const fallo = (e: unknown) => { console.error(e); $('avance').textContent = 'No se pudo abrir la demo en este navegador. Prueba con una versión reciente de Chrome, Edge o Safari.'; $('barra').hidden = true; };
+export const fallo = (e: unknown) => { console.error(e, (e as any)?.detail ?? ""); $('avance').textContent = 'No se pudo abrir la demo en este navegador. Prueba con una versión reciente de Chrome, Edge o Safari.'; $('barra').hidden = true; };

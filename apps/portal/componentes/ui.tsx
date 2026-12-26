@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { mensaje, urlFoto } from '@/lib/supabase';
 
-export type Ctx = { local: string; rol: string; permisos: string[]; yo: string };
+export type Lugar = { id: string; nombre: string; tipo: string; rol: string; permisos: string[] };
+/** `lugares`: donde trabaja la persona y que siguen activos. `ir` cambia de sección y, si hace falta, de lugar. */
+export type Ctx = { local: string; rol: string; permisos: string[]; yo: string; lugares: Lugar[]; ir: (seccion: string, local?: string) => void; recargarLugares: () => Promise<void> };
 
 /** Ejecuta una acción, evita el doble toque y muestra el resultado. */
 export function useAccion() {

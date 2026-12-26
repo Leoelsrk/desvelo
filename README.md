@@ -78,6 +78,10 @@ En local la biometría funciona solo en `http://localhost:3000`, no en `127.0.0.
 
 **Cortesías y códigos** crea QR y enlaces con tope de usos: entrada gratis, descuento en entrada o barra, o enlace que solo mide. **Instagram** arma la imagen del evento con un enlace que cuenta entradas y ventas; se sube a mano. El Instagram de cada cliente es opcional: solo lo ve el match con quien lo comparte.
 
+## Varios locales y eventos especiales
+
+Una misma cuenta administra todos los lugares de la empresa. **Mis locales** los muestra juntos, con lo que pasa ahora en cada uno, lo vendido y lo que está por atender. Desde ahí se crea otro local, o un evento especial fuera del local, copiando la carta, el equipo o las mesas de uno que ya funciona. Cada lugar tiene su propio inventario, caja y equipo. Archivar guarda todo y se puede deshacer. En Equipo se trae a una persona de otro local y en Inventario se lleva mercadería de uno a otro. La base de datos impide que una persona vea un lugar donde no trabaja.
+
 ## Planificador y papeles
 
 **Planificador** arma cada evento en un lienzo de seis zonas: permisos, artistas, personal, proveedores, difusión y público. Parte de un modelo o de una copia, suma los costos, dice cuánta gente se necesita para no perder y, desde que abre, compara lo esperado con lo que pasó en la caja. **Papeles del local** guarda patentes, resoluciones y fotos de seguridad en un espacio privado y avisa antes de que venzan. Ninguno de los dos impide abrir, vender ni publicar. Los avisos se ven dentro del portal; para que avise el teléfono, cada fecha se puede llevar al calendario.

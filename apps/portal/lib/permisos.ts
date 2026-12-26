@@ -19,6 +19,7 @@ export const nombrePermiso = (p: string) => PERMISOS.flatMap((g) => g[1]).find((
 /** Clave, nombre, quién la ve (rol o permiso) e icono. Ocultar es comodidad: la base revisa cada consulta. */
 export type Seccion = [string, string, string[], NombreIcono];
 export const GRUPOS: [string, Seccion[]][] = [
+  ['Todos', [['lugares', 'Mis locales', ['admin'], 'lugares']]],
   ['Esta noche', [
     ['resumen', 'Resumen de la noche', ['admin'], 'tablero'],
     ['puerta', 'Puerta', ['admin', 'recepcion'], 'puerta'],

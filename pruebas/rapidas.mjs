@@ -2,7 +2,7 @@
 // Sirve para revisar reglas y permisos en segundos. Antes de publicar, corre igual `npm run pruebas` contra Supabase.
 import { build } from 'esbuild';
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
 const raiz = resolve(import.meta.dirname, '..'), sal = join(raiz, 'pruebas/.rapidas.test.mjs');
 const sql = readdirSync(join(raiz, 'supabase/migrations')).sort().map((f) => readFileSync(join(raiz, 'supabase/migrations', f), 'utf8')).join('\n').replace(/^create extension (?!.*btree_gist)[^;]+;$/gm, '');
@@ -26,6 +26,6 @@ await build({ entryPoints: [join(raiz, 'pruebas/noche.test.mjs')], outfile: sal,
   b.onResolve({ filter: /^(@supabase\/supabase-js|pg|virtual:sql)$/ }, (a) => ({ path: a.path, namespace: 'f' }));
   b.onLoad({ filter: /.*/, namespace: 'f' }, (a) => (a.path === 'virtual:sql' ? { contents: sql, loader: 'text' } : { contents: a.path === 'pg' ? pg : falso, loader: 'js', resolveDir: join(raiz, 'pruebas') }));
 } }] });
-const r = spawnSync('node', ['--test', '--test-reporter=spec', sal], { stdio: 'inherit', env: { ...process.env, SUPABASE_URL: 'http://localhost', SUPABASE_PUBLISHABLE_KEY: 'publica', SUPABASE_SECRET_KEY: 'secreta', SUPABASE_DB_URL: '-' } });
-rmSync(sal, { force: true });
-const r2 = spawnSync('node', ['--test', '--test-reporter=spec', join(raiz, 'pruebas/asistente.mjs')], { stdio: 'inherit' }); process.exit(r.status || r2.status || 0);
+const correr = (f, env = {}) => new Promise((si) => spawn('node', ['--test', '--test-reporter=spec', f], { stdio: 'inherit', env: { ...process.env, ...env } }).on('exit', (c) => si(c ?? 1)));
+const r = await Promise.all([correr(sal, { SUPABASE_URL: 'http://localhost', SUPABASE_PUBLISHABLE_KEY: 'publica', SUPABASE_SECRET_KEY: 'secreta', SUPABASE_DB_URL: '-' }), correr(join(raiz, 'pruebas/asistente.mjs'))]);
+rmSync(sal, { force: true }); process.exit(Math.max(...r));

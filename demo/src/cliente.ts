@@ -106,9 +106,9 @@ export async function servidor(ruta: string, o?: RequestInit) {
   if (!admin.length) return resp({ error: 'Tu rol no permite hacer esto.' }, 403);
   if (ruta.startsWith('/api/equipo')) {
     const enlace = () => `https://desvelo.example/inscripcion#${crypto.randomUUID()}`;
-    if (!o?.method || o.method === 'GET') return resp(Object.fromEntries((await root(`select e.id, u.id as user_id, u.email, u.last_sign_in_at from equipo e join auth.users u on u.id = e.user_id where e.local_id = $1`, [admin[0]])).map((x) => [x.id, { correo: x.email, ultimo: x.last_sign_in_at, huellas: huellas.get(x.user_id)?.length ?? 0 }])));
+    if (!o?.method || o.method === 'GET') return resp(Object.fromEntries((await root(`select e.id, u.id as user_id, u.email, u.last_sign_in_at from equipo e join auth.users u on u.id = e.user_id where e.local_id = $1`, [admin.find((x) => ruta.endsWith(x)) ?? null])).map((x) => [x.id, { correo: x.email, ultimo: x.last_sign_in_at, huellas: huellas.get(x.user_id)?.length ?? 0 }])));
     const c = JSON.parse(String(o.body));
-    if (o.method === 'PATCH') { const [m] = await root('select user_id from equipo where id = $1 and local_id = $2', [c.equipo_id, admin[0]]); if (!m) return resp({ error: 'Tu rol no permite hacer esto.' }, 403); huellas.delete(m.user_id); await root('update auth.users set clave = null, last_sign_in_at = null where id = $1', [m.user_id]); return resp({ enlace: enlace() }); }
+    if (o.method === 'PATCH') { const [m] = await root('select user_id from equipo where id = $1 and local_id::text = any($2)', [c.equipo_id, admin]); if (!m) return resp({ error: 'Tu rol no permite hacer esto.' }, 403); huellas.delete(m.user_id); await root('update auth.users set clave = null, last_sign_in_at = null where id = $1', [m.user_id]); return resp({ enlace: enlace() }); }
     if (!admin.includes(c.local_id)) return resp({ error: 'Tu rol no permite hacer esto.' }, 403);
     const correo = c.correo.trim().toLowerCase(); if ((await root('select 1 from auth.users where email = $1', [correo])).length) return resp({ error: 'Ese correo ya tiene una cuenta.' }, 400);
     const [u] = await root('insert into auth.users (email) values ($1) returning id', [correo]);

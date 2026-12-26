@@ -18,8 +18,11 @@ export async function subirImagen(local: string, carpeta: 'carta' | 'eventos', a
   if (r.error) throw new Error('No se pudo subir la imagen. Intenta otra vez.');
   return ruta;
 }
-/** La imagen anterior se borra después de guardar; si falla, solo queda un archivo de más. */
-export const borrarImagen = (ruta?: string | null) => { if (ruta) sb.storage.from('publico').remove([ruta]).catch(() => {}); };
+/** La imagen anterior se borra después de guardar; si falla, solo queda un archivo de más. Otro local puede estar usando la misma, si nació copiando esta carta. */
+export async function borrarImagen(ruta?: string | null) {
+  if (!ruta) return; const usan = await Promise.all((['productos', 'noches'] as const).map((t) => sb.from(t).select('id').eq('imagen', ruta).limit(1)));
+  if (usan.every((x) => !x.error && !x.data.length)) await sb.storage.from('publico').remove([ruta]).catch(() => {});
+}
 /** Papeles del local: foto o PDF, en un espacio privado. */
 export async function subirPapel(local: string, archivo: File) {
   const esPdf = archivo.type === 'application/pdf'; if (esPdf && archivo.size > 10485760) throw new Error('El PDF pesa más de 10 MB. Guárdalo más liviano o súbelo como foto.');

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Icono } from '@/componentes/iconos';
 import { Ctx, Error_, leer, useAccion } from '@/componentes/ui';
 import { gruposDe, nombrePermiso, PERMISOS, ROLES } from '@/lib/permisos';
-import { Fila, ok, sb, useDatos } from '@/lib/supabase';
+import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
 const api = async <T,>(method: string, c?: object, q = ''): Promise<T> => {
   const { data } = await sb.auth.getSession(), r = await fetch(`/api/equipo${q}`, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token}` }, ...(c && { body: JSON.stringify(c) }) });
@@ -23,7 +23,15 @@ function Inscribir({ nombre, enlace, cerrar }: { nombre: string; enlace: string;
       <div className="fila"><button className="b chico" onClick={() => a.correr(async () => { await navigator.clipboard.writeText(enlace); return 'Enlace copiado. Envíalo solo a esa persona.'; })}>Copiar enlace</button><button className="b chico p" onClick={cerrar}>Listo</button></div>{a.aviso}</div></div></div>;
 }
 
-export default function Equipo({ local, yo }: Ctx) {
+/** Alguien que ya trabaja en otro de mis locales: se suma sin crear otra cuenta. */
+function Traer({ local, estan, lugares, listo }: { local: string; estan: string[]; lugares: Ctx['lugares']; listo: (t: string) => void }) {
+  const otros = lugares.filter((l) => l.id !== local && l.rol === 'admin'), { datos } = useDatos(async () => (await Promise.all(otros.map((l) => ok(sb.from('equipo').select('id, user_id, nombre, rol, permisos, activo').eq('local_id', l.id).order('nombre'))))).flatMap((x, i) => (x as Fila[]).map((e) => ({ ...e, en: otros[i].nombre }) as Fila)), [local, otros.length]); const a = useAccion();
+  const gente = datos?.filter((x, i, l) => x.activo && x.rol !== 'totem' && !estan.includes(x.user_id) && l.findIndex((y) => y.user_id === x.user_id && y.activo) === i) ?? []; if (!gente.length) return null;
+  return <form className="caja form" onSubmit={(e) => { e.preventDefault(); const f = leer(e.currentTarget); a.correr(async () => { const g = gente.find((x) => x.id === f.quien)!; await rpc('sumar_al_local', { p_equipo: g.id, p_local: local, p_rol: g.rol, p_permisos: g.permisos }); listo(`${g.nombre} ya puede entrar aquí, con su misma clave o huella. Revisa sus permisos.`); }); }}>
+    <label>Traer a alguien de otro local<select name="quien">{gente.map((x) => <option key={x.id} value={x.id}>{x.nombre}, {ROLES[x.rol][0].toLowerCase()} en {x.en}</option>)}</select></label><button className="b" disabled={a.ocupado}>Sumar a este equipo</button>{a.aviso}</form>;
+}
+
+export default function Equipo({ local, yo, lugares }: Ctx) {
   const { datos, error, recargar } = useDatos(() => ok(sb.from('equipo').select('*').eq('local_id', local).order('nombre')), [local], 15000);
   const estados = useDatos(() => api<Estado>('GET', undefined, `?local=${local}`), [local], 15000);
   const [sel, setSel] = useState<Fila | null>(null); const [rol, setRol] = useState('barra'); const [permisos, setPermisos] = useState<string[]>([]);
@@ -50,6 +58,7 @@ export default function Equipo({ local, yo }: Ctx) {
       <div className="fila"><button className="b p" disabled={a.ocupado}>{sel.id ? 'Guardar permisos' : 'Inscribir y mostrar código'}</button><button type="button" className="b" onClick={() => abrir(null)}>Cancelar</button>
         {sel.id && sel.activo && !mio && (anular ? <><button type="button" className="b rojo" disabled={a.ocupado} onClick={() => a.correr(async () => { const r = await api<{ enlace: string }>('PATCH', { equipo_id: sel.id }); setSel(null); setQr({ nombre: sel.nombre, enlace: r.enlace }); listo(); })}>Confirmar acceso nuevo</button><button type="button" className="b" onClick={() => setAnular(false)}>Volver</button></> : <button type="button" className="b" onClick={() => setAnular(true)}>Dar un acceso nuevo</button>)}</div>
       {anular && <p className="aviso ojo">Su clave, sus huellas y sus rostros dejan de servir. Si tiene el portal abierto, puede seguir ahí hasta una hora: para cortarlo al instante usa Quitar acceso. Úsalo si perdió su teléfono, olvidó su clave o alguien más la conoce.</p>}</form>}
+    {!sel && !qr && datos && lugares.length > 1 && <Traer local={local} lugares={lugares} estan={datos.map((m) => m.user_id)} listo={(t) => { listo(); a.setAviso({ t }); }} />}
     <div className="caja tabla"><table><thead><tr><th>Persona</th><th>Rol y permisos</th><th>Acceso</th><th /></tr></thead><tbody>
       {datos?.map((m) => { const e = estados.datos?.[m.id], [t, c] = estado(m); return <tr key={m.id} style={m.activo ? undefined : { opacity: .6 }}><td><b>{m.nombre}</b><p className="suave">{e?.correo}</p></td>
         <td><b>{ROLES[m.rol][0]}</b>{m.permisos.length > 0 && <p className="suave">{m.rol === 'oficina' ? 've' : 'y además'} {m.permisos.map((p: string) => nombrePermiso(p).toLowerCase()).join(', ')}</p>}</td>

@@ -6,7 +6,7 @@ Necesitas tres cuentas: Supabase (base de datos), Vercel (los dos sitios) y Twil
 
 ## 1. Base de datos
 
-> El proyecto de ensayo `desvelo-ensayo` (código `khnwhngcmzzxrakoqrdl`, São Paulo) ya está creado y con las migraciones 1 a 6 cargadas; faltan de la 7 a la 12 (noche de prueba, tablero, mantenedor y permisos, conexiones, Instagram personal, mesas), que se cargan con el mismo comando del paso de la base. Para usarlo, sigue en el paso 2. Los pasos de abajo sirven para un proyecto nuevo, o para cargar migraciones posteriores.
+> El proyecto de ensayo `desvelo-ensayo` (código `khnwhngcmzzxrakoqrdl`, São Paulo) ya está creado y con las migraciones 1 a 6 cargadas; faltan desde la 7 en adelante (noche de prueba, tablero, mantenedor y permisos, conexiones, Instagram personal, mesas), que se cargan con el mismo comando del paso de la base. Para usarlo, sigue en el paso 2. Los pasos de abajo sirven para un proyecto nuevo, o para cargar migraciones posteriores.
 
 1. En Supabase crea un proyecto nuevo, vacío, en la región **São Paulo**. Guarda la clave de la base.
 2. En tu computador, dentro del repositorio:

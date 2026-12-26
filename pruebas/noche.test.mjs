@@ -666,6 +666,33 @@ test('asistente: solo administración, con tope por mes, sin datos de clientes y
   assert.equal(await cuando(), false, 'moverla no es un cambio'); await S.admin.from('plan_tarjetas').update({ detalle: 'Otro' }).eq('id', f.id); assert.equal(await cuando(), true);
 });
 
+test('varios locales: se crean copiando, corren la misma noche y nada se mezcla', async () => {
+  const datos = { tipo: 'evento', nombre: 'Playa', direccion: 'Dichato', aforo: 900 };
+  for (const x of ['barra', 'recepcion', 'ajeno', 'ana', 'plan']) await falla(rpc(S[x], 'crear_local', { p_desde: id.local, p_datos: datos, p_copiar: [] }), /rol/);
+  const playa = await rpc(S.admin, 'crear_local', { p_desde: id.local, p_datos: datos, p_copiar: ['carta', 'equipo', 'mesas'] }); await falla(rpc(S.admin, 'crear_local', { p_desde: id.local, p_datos: datos, p_copiar: [] }), /ese nombre/);
+  const cuenta = (t, l, w = 'true') => uno(`select count(*)::int as n from ${t} x where local_id = $1 and ${w}`, [l]).then((r) => r.n);
+  assert.equal(await cuenta('productos', playa), await cuenta('productos', id.local, 'activo')); assert.equal(await cuenta('insumos', playa, 'stock <> 0'), 0); assert.equal(await cuenta('mesas', playa), await cuenta('mesas', id.local, 'activa')); assert.equal(await cuenta('equipo', playa), await cuenta('equipo', id.local, `activo and rol <> 'totem'`));
+  const r = async (l) => (await db.query(`select p.nombre, i.nombre as insumo, r.cantidad::float from recetas r join productos p on p.id = r.producto_id join insumos i on i.id = r.insumo_id where p.local_id = $1 and i.local_id = $1 and p.activo order by 1, 2`, [l])).rows; assert.ok((await r(playa)).length); assert.deepEqual(await r(playa), await r(id.local));
+  // La misma noche, en otro lugar: cada puerta cuenta lo suyo.
+  const { data: [n], error } = await S.admin.from('noches').insert({ local_id: playa, nombre: 'Fiesta', abre: new Date(Date.now() - 36e5), cierra: new Date(Date.now() + 36e5), precio_entrada: 5000 }).select(); assert.equal(error, null);
+  const antes = (await rpc(S.recepcion, 'puerta_estado', { p_local: id.local })).adentro; await rpc(S.recepcion, 'puerta_sin_app', { p_local: playa }); assert.equal((await rpc(S.recepcion, 'puerta_estado', { p_local: id.local })).adentro, antes);
+  await rpc(S.admin, 'ventanilla_vender', { p_local: playa, p_noche: n.id, p_cantidad: 2, p_precio: 5000, p_medio: 'efectivo', p_clave: crypto.randomUUID(), p_entran: true, p_tipo: 'General' });
+  const l = await rpc(S.admin, 'mis_locales'), aqui = l.find((x) => x.id === id.local), alla = l.find((x) => x.id === playa); assert.equal(l.length, 2); assert.deepEqual([alla.ahora.adentro, alla.ahora.entradas, alla.ventas, alla.tipo], [3, 10000, 10000, 'evento']);
+  const caja = (await rpc(S.admin, 'caja_noche', { p_noche: id.noche })).medios, neto = (c) => caja.filter((m) => m.concepto === c).reduce((t, m) => t + m.neto, 0); assert.deepEqual([aqui.ahora.entradas, aqui.ahora.mesas], [neto('Entrada'), neto('Mesa')]);
+  for (const x of ['barra', 'plan', 'ana']) assert.deepEqual(await rpc(S[x], 'mis_locales'), []); assert.ok(!(await rpc(S.ajeno, 'mis_locales')).some((x) => [id.local, playa].includes(x.id)), 'otra empresa no los ve');
+  // Traspaso: baja en uno y sube en el otro.
+  const ins = async (l2) => (await uno('select id, stock::float from insumos where local_id = $1 order by nombre limit 1', [l2])), a1 = await ins(id.local); await falla(rpc(S.barra, 'traspasar_insumo', { p_insumo: a1.id, p_local: playa, p_cantidad: 5 }), /rol/); await falla(rpc(S.admin, 'traspasar_insumo', { p_insumo: a1.id, p_local: id.otro, p_cantidad: 5 }), /rol/); await falla(rpc(S.admin, 'traspasar_insumo', { p_insumo: a1.id, p_local: playa, p_cantidad: -5 }), /cuánto/);
+  await rpc(S.admin, 'traspasar_insumo', { p_insumo: a1.id, p_local: playa, p_cantidad: 5 }); assert.deepEqual([(await ins(id.local)).stock, (await ins(playa)).stock], [a1.stock - 5, 5]);
+  // Sumar a alguien que ya trabaja en otro de mis locales, nunca a gente de otra empresa.
+  const e = await uno(`select id from equipo where local_id = $1 and user_id = $2`, [id.local, id.barra]); await db.query('delete from equipo where local_id = $1 and user_id = $2', [playa, id.barra]); await falla(rpc(S.ajeno, 'sumar_al_local', { p_equipo: e.id, p_local: id.otro, p_rol: 'barra', p_permisos: [] }), /rol/); await falla(rpc(S.admin, 'sumar_al_local', { p_equipo: e.id, p_local: id.otro, p_rol: 'barra', p_permisos: [] }), /rol/);
+  await rpc(S.admin, 'sumar_al_local', { p_equipo: e.id, p_local: playa, p_rol: 'barra', p_permisos: [] }); await falla(rpc(S.admin, 'sumar_al_local', { p_equipo: e.id, p_local: playa, p_rol: 'barra', p_permisos: [] }), /ya está/);
+  // Archivar no borra, y no deja un evento abierto colgando.
+  await falla(rpc(S.admin, 'archivar_local', { p_local: playa, p_si: true }), /abierto o por venir/); await rpc(S.admin, 'cerrar_noche', { p_noche: n.id }); await falla(rpc(S.barra, 'archivar_local', { p_local: playa, p_si: true }), /rol/); await rpc(S.admin, 'archivar_local', { p_local: playa, p_si: true }); assert.equal((await rpc(S.admin, 'mis_locales')).find((x) => x.id === playa).ventas, 10000);
+  assert.ok((await S.admin.from('locales').update({ grupo: id.otro }).eq('id', id.local).select()).error, 'nadie cambia de empresa un local');
+  // Las preguntas del asistente se cuentan para toda la empresa.
+  await db.query('insert into ia_usos (local_id) values ($1)', [playa]); await db.query('update locales set ia_tope = 2 where grupo = (select grupo from locales where id = $1)', [id.local]); await falla(rpc(S.admin, 'ia_abrir', { p_noche: id.noche }), /las 2 preguntas/);
+});
+
 test('cierre: se apaga todo, se reembolsa lo pendiente y las fotos quedan por borrar', async () => {
   const ruta = (await uno(`select ruta from fotos where user_id=$1 and tipo='espejo' and retirada_en is null`, [id.ana])).ruta;
   await falla(rpc(S.barra, 'cerrar_noche', { p_noche: id.noche }), /rol/);

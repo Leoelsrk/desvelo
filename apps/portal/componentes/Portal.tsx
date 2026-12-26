@@ -19,6 +19,7 @@ import Espejo from '@/secciones/Espejo';
 import Inventario from '@/secciones/Inventario';
 import Likes from '@/secciones/Likes';
 import Local from '@/secciones/Local';
+import Lugares from '@/secciones/Lugares';
 import Moderacion from '@/secciones/Moderacion';
 import Cobrar from '@/secciones/Cobrar';
 import Codigos from '@/secciones/Codigos';
@@ -38,7 +39,7 @@ import VentaManual from '@/secciones/VentaManual';
 import Ventanilla from '@/secciones/Ventanilla';
 
 const VISTAS: Record<string, React.ComponentType<Ctx>> = {
-  resumen: Resumen, puerta: Puerta, barra: Barra, cobrar: Cobrar, ventanilla: Ventanilla, venta: VentaManual, disponible: Disponibilidad, seguridad: Seguridad, moderacion: Moderacion, caja: Caja, resultados: Resultados, reembolsos: Reembolsos,
+  lugares: Lugares, resumen: Resumen, puerta: Puerta, barra: Barra, cobrar: Cobrar, ventanilla: Ventanilla, venta: VentaManual, disponible: Disponibilidad, seguridad: Seguridad, moderacion: Moderacion, caja: Caja, resultados: Resultados, reembolsos: Reembolsos,
   mesas: Mesas, noches: Noches, planificar: Planificar, papeles: Papeles, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
 };
 const DE_PUESTO = ['puerta', 'barra', 'cobrar', 'ventanilla', 'venta', 'disponible', 'seguridad', 'inventario', 'mi-acceso'];
@@ -52,12 +53,13 @@ function Reloj() {
 }
 
 export type Puesto = 'recepcion' | 'barra' | 'caja' | 'seguridad';
+const RECORDAR = 'desvelo-local'; // el último lugar que se miró en este equipo
 const DE_PIE = ['recepcion', 'barra', 'caja', 'seguridad', 'admin'];
 /** `puesto` fija la pantalla en la puerta, la barra o seguridad, para dejar cada equipo en su propia dirección. `ejemplo` lo usa solo la demo. */
 export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?: { titulo: string; correo: string; clave: string } }) {
   const [yo, setYo] = useState<string | null | undefined>(undefined);
   const [cargos, setCargos] = useState<Fila[] | null>(null);
-  const [cual, setCual] = useState(0);
+  const [cual, setCual] = useState('');
   const [sec, setSec] = useState('');
   const [error, setError] = useState('');
   const [menu, setMenu] = useState(false);
@@ -65,12 +67,14 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   useEffect(() => { const { data } = sb.auth.onAuthStateChange((_e, s) => setYo(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); }, []);
   useEffect(() => { const f = () => { setSec(location.hash.slice(1)); setMenu(false); }; f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const cargar = useCallback(async (id: string) => {
-    const { data, error: e } = await sb.from('equipo').select('local_id, rol, permisos, nombre, locales(nombre, bloqueo_min)').eq('user_id', id).eq('activo', true);
-    if (e) setError(mensaje(e)); else { setCargos(data); setError(''); }
+    const { data, error: e } = await sb.from('equipo').select('local_id, rol, permisos, nombre, locales(nombre, bloqueo_min, tipo, archivado)').eq('user_id', id).eq('activo', true);
+    if (e) return setError(mensaje(e));
+    const vivos = (data as Fila[]).filter((x) => !x.locales?.archivado); // si archivó todo, administración igual puede entrar a reactivar
+    setCargos((vivos.length ? vivos : (data as Fila[]).filter((x) => x.rol === 'admin')).sort((x, y) => x.locales.tipo.localeCompare(y.locales.tipo) * -1 || x.locales.nombre.localeCompare(y.locales.nombre))); setError('');
   }, []);
-  useEffect(() => { setCargos(null); if (yo) cargar(yo); }, [yo, cargar]);
+  useEffect(() => { setCargos(null); setCual(localStorage.getItem(RECORDAR) ?? ''); if (yo) cargar(yo); }, [yo, cargar]);
   // En la dirección de un puesto se ve solo ese puesto, aunque la cuenta tenga más permisos. Quien no lo tiene, no entra.
-  const real = cargos?.[cual], c: Fila | undefined = real && puesto && (real.rol === 'admin' || real.rol === puesto || real.permisos.includes(puesto)) ? { ...real, rol: puesto, permisos: [] } : real;
+  const real = cargos?.find((x) => x.local_id === cual) ?? cargos?.[0], c: Fila | undefined = real && puesto && (real.rol === 'admin' || real.rol === puesto || real.permisos.includes(puesto)) ? { ...real, rol: puesto, permisos: [] } : real;
   // Un aviso de ayuda se ve desde cualquier puesto y cualquier sección.
   const local = c?.local_id ?? '', deNoche = !!c && (DE_PIE.includes(c.rol) || c.permisos.some((p: string) => DE_PIE.includes(p))), alertas = useAlertas(local, deNoche), avisos = alertas.datos?.avisos ?? [], ayudas = avisos.filter((x) => !x.va).length;
   const turno = useTurno();
@@ -87,11 +91,11 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   if (c.rol === 'totem') return <Espejo salir={salir} />;
   if (c.rol === 'admin' && sec === 'espejo') return <Espejo salir={() => { location.hash = 'resumen'; }} />;
 
+  const ir = (k: string) => { location.hash = k; setMenu(false); }, elegir = (l: string) => { setCual(l); localStorage.setItem(RECORDAR, l); };
   const grupos = gruposDe(c.rol, c.permisos);
-  const mias = grupos.flatMap((g) => g[1]), actual = mias.find((s) => s[0] === sec) ?? mias[0], Vista = VISTAS[actual[0]];
-  const vista = <Vista key={c.local_id + actual[0]} local={c.local_id} rol={c.rol} permisos={c.permisos} yo={yo} />;
-  const ir = (k: string) => { location.hash = k; setMenu(false); };
-  const elegirLocal = cargos.length > 1 && <select aria-label="Local" value={cual} onChange={(e) => setCual(Number(e.target.value))}>{cargos.map((x, i) => <option key={i} value={i}>{x.locales?.nombre}</option>)}</select>;
+  const mias = grupos.flatMap((g) => g[1]), actual = mias.find((s) => s[0] === sec) ?? mias.find((s) => s[0] !== 'lugares')!, Vista = VISTAS[actual[0]];
+  const vista = <Vista key={actual[0] === 'lugares' ? 'lugares' : c.local_id + actual[0]} local={c.local_id} rol={c.rol} permisos={c.permisos} yo={yo} ir={(k, l) => { if (l) elegir(l); ir(k); scrollTo({ top: 0 }); }} recargarLugares={() => cargar(yo)} lugares={cargos.map((x) => ({ id: x.local_id, nombre: x.locales.nombre, tipo: x.locales.tipo, rol: x.rol, permisos: x.permisos }))} />;
+  const elegirLocal = cargos.length > 1 && <select aria-label="Local" value={c.local_id} onChange={(e) => elegir(e.target.value)}>{cargos.map((x) => <option key={x.local_id} value={x.local_id}>{x.locales?.nombre}</option>)}</select>;
 
   const ayuda = actual[0] === 'seguridad' ? null : <Alertas avisos={avisos} recargar={alertas.recargar} suena ver={mias.some((s) => s[0] === 'seguridad') ? () => ir('seguridad') : undefined} />;
   // Puestos de trabajo: una tarea, botones grandes y fondo oscuro para no encandilar en el local.
@@ -104,10 +108,10 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   const boton = (s: Seccion) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} /><span>{s[1]}</span>{s[0] === 'seguridad' && ayudas > 0 && <i className="punto" aria-label={`${ayudas} sin atender`}>{ayudas}</i>}</button>;
   return <div className="marco">
     <aside className={`nav ${menu ? 'abierto' : ''}`}><div className="fila entre"><Marca /><button className="solo-movil b chico" onClick={() => setMenu(false)}>Cerrar</button></div>
-      <nav aria-label="Secciones">{grupos.map(([t, s]) => <div key={t} className="grupo"><p>{t}</p>{s.map(boton)}{t === 'Local' && c.rol === 'admin' && <button onClick={() => ir('espejo')}><Icono n="espejo" /><span>Abrir espejo</span></button>}</div>)}</nav>
-      <div className="pie"><div><b>{c.nombre}</b><span>{c.locales?.nombre}</span></div>{elegirLocal}<button onClick={salir}>Salir</button></div>
+      {elegirLocal}<nav aria-label="Secciones">{grupos.map(([t, s]) => <div key={t} className="grupo">{t !== 'Todos' && <p>{t}</p>}{s.map(boton)}{t === 'Local' && c.rol === 'admin' && <button onClick={() => ir('espejo')}><Icono n="espejo" /><span>Abrir espejo</span></button>}</div>)}</nav>
+      <div className="pie"><div><b>{c.nombre}</b><span>{c.locales?.nombre}</span></div><button onClick={salir}>Salir</button></div>
     </aside>
-    <main><div className="cab"><h1>{actual[1]}</h1><span className="suave">{c.locales?.nombre}, {ROLES[c.rol][0].toLowerCase()}</span></div>{ayuda}{vista}</main>
+    <main><div className="cab"><h1>{actual[1]}</h1><span className="suave">{actual[0] === 'lugares' ? 'Solo lo ve administración' : `${c.locales?.nombre}, ${ROLES[c.rol][0].toLowerCase()}`}</span></div>{ayuda}{vista}</main>
     <nav className="inferior" aria-label="Accesos rápidos">{(mias.length <= 4 ? mias : mias.filter((s) => ['resumen', 'puerta', 'barra', 'caja'].includes(s[0]))).map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{CORTOS[s[0]] ?? s[1]}</button>)}<button aria-expanded={menu} onClick={() => setMenu(true)}><Icono n="menu" />Más{ayudas > 0 && <i className="punto">{ayudas}</i>}</button></nav>
   </div>;
 }

@@ -14,7 +14,7 @@ const cada = (f, x) => DEMOS.forEach((d) => writeFileSync(join(sal, d, f), x));
 // Las migraciones se usan tal cual, salvo lo que PostgreSQL en el navegador no trae. Si una de estas piezas cambia, la construcción falla.
 const cambios = [
   [/^create extension [^;]+;$/gm, '', 4],
-  [/exclude using gist \(local_id extensions\.gist_uuid_ops with =, /, 'exclude using gist (', 1], // la demo tiene un solo local
+  [/exclude using gist \(local_id extensions\.gist_uuid_ops with =, /, "exclude using gist (int8range(uuid_hash_extended(local_id, 0), uuid_hash_extended(local_id, 0), '[]') with &&, ", 1], // misma regla sin la extensión, que la demo no carga
 ];
 let sql = readdirSync(join(raiz, 'supabase/migrations')).sort().map((f) => readFileSync(join(raiz, 'supabase/migrations', f), 'utf8')).join('\n');
 for (const [de, a, veces] of cambios) { const n = (sql.match(de) ?? []).length; if (n !== veces) throw new Error(`Se esperaban ${veces} apariciones de ${de} y hay ${n}`); sql = sql.replace(de, a); }
