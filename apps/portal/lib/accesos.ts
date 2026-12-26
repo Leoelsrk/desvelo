@@ -6,7 +6,7 @@ import type { Fila } from './supabase';
 export const TODOS = PERMISOS.flatMap((g) => g[1].map((x) => x[0]));
 /** Combinaciones que se repiten, para no marcar permiso por permiso: nombre, qué es, rol, permisos y si conviene para un solo evento. */
 export const PLANTILLAS: [string, string, string, string[], boolean][] = [
-  ['A cargo de un evento', 'Lo arma y lo vende de principio a fin, con su propia gente', 'oficina', ['eventos', 'planificar', 'mesas', 'cortesias', 'numeros', 'equipo'], true],
+  ['A cargo de un evento', 'Lo arma y lo vende de principio a fin. Si además va a sumar a su propia gente, marca también Dar accesos', 'oficina', ['eventos', 'planificar', 'mesas', 'cortesias', 'numeros'], true],
   ['Mano derecha', 'Lleva el día a día sin ser administrador general', 'oficina', ['eventos', 'planificar', 'carta', 'inventario', 'personal', 'proveedores', 'artistas', 'mesas', 'cortesias', 'papeles', 'asistente', 'equipo'], false],
   ['Contabilidad', 'Ventas, boletas, contratos y pagos', 'oficina', ['numeros', 'papeles', 'personal', 'proveedores', 'artistas'], false],
   ['Relaciones públicas', 'Lista de invitados, mesas e Instagram', 'oficina', ['cortesias', 'mesas', 'instagram'], false],

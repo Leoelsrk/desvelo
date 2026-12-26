@@ -13,7 +13,7 @@ const root = nuevo(SEC);
 const db = new pg.Client(DB);
 const q = async (t, v) => (await db.query(t, v)).rows;
 const uno = async (t, v) => (await q(t, v))[0];
-const rpc = async (c, f, a) => { const { data, error } = await c.rpc(f, a); if (error) throw new Error(error.message); return data; };
+const rpc = async (c, f, a) => { const { data, error } = await c.rpc(f, a); if (error) throw new Error(error.message, { cause: f }); return data; };
 const falla = (p, re) => assert.rejects(p, (e) => { assert.match(e.message, re); return true; });
 const jpg = () => new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
 const run = randomUUID().slice(0, 8);
@@ -71,8 +71,10 @@ before(async () => {
   for (const p of gente) await rpc(S[p], 'guardar_perfil', { p: { nombre: p, nacimiento: '2000-05-05' } });
 });
 after(async () => {
-  await q(`delete from locales where id in ($1,$2)`, [id.local, id.otro]);
+  await q(`delete from locales where grupo in (select grupo from locales where id in ($1,$2)) or id in ($1,$2)`, [id.local, id.otro]);
+  await q(`delete from locales where nombre = 'Sala Uno' and grupo in (select id from clientes where nombre = 'Productora Nueva')`);
   await q(`delete from auth.users where email like $1`, [`%-${run}@prueba.test`]);
+  await q(`delete from clientes c where not exists (select 1 from locales where grupo = c.id) and (nombre ~ '^(Prueba|Mesas|Reservado|Correcciones) [0-9a-f]{8}$' or nombre in ('Otro local', 'Productora Nueva'))`);
   await db.end();
 });
 
@@ -1020,7 +1022,7 @@ test('correcciones: deshacer en puerta y caja, accesos hasta donde dicen y pagos
     const ins = await uno(`insert into insumos (local_id,nombre,unidad,stock) values ($1,'Botella','unidad',1) returning id`, [L]); await q('insert into recetas values ($1,$2,1)', [justo.id, ins.id]);
 
     // Quien tiene a cargo otro evento no atiende el de hoy ni le cambia el horario al suyo.
-    for (const f of [rpc(S.c_ev, 'ventanilla_vender', { p_local: L, p_noche: hoy, p_cantidad: 1, p_precio: 5000, p_medio: 'efectivo', p_clave: randomUUID() }), rpc(S.c_ev, 'puerta_salidas', { p_local: L })]) await falla(f, /rol/);
+    for (const f of [() => rpc(S.c_ev, 'ventanilla_vender', { p_local: L, p_noche: hoy, p_cantidad: 1, p_precio: 5000, p_medio: 'efectivo', p_clave: randomUUID() }), () => rpc(S.c_ev, 'puerta_salidas', { p_local: L })]) await falla(f(), /rol/);
     assert.ok((await S.c_ev.from('noches').update({ cierra: new Date(Date.now() + 9e7).toISOString() }).eq('id', otra).select()).error, 'el horario lo cambia administración'); await bien(S.c_admin.from('noches').update({ cierra: new Date(Date.now() + 15 * 36e5).toISOString() }).eq('id', otra).select());
 
     // Entrar y deshacer: el paso equivocado se corrige y la entrada sirve otra vez.

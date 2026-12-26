@@ -13,11 +13,11 @@ export const origen = (req: Request) => { const h = req.headers, casa = h.get('x
 /** Quien llama, según su propia sesión. */
 export async function quien(req: Request): Promise<string | null> { const token = req.headers.get('authorization')?.replace(/^Bearer /, ''); if (!token) return null; const { data } = await root().auth.getUser(token); return data.user?.id ?? null; }
 
-/** Devuelve los locales donde quien llama es administración, según su propia sesión. */
-export async function localesAdmin(req: Request): Promise<string[]> {
+/** Devuelve los locales donde quien llama es administración, según su propia sesión. Con `sinTermino`, solo si su acceso no vence. */
+export async function localesAdmin(req: Request, sinTermino = false): Promise<string[]> {
   const yo = await quien(req); if (!yo) return [];
-  const { data: filas } = await root().from('equipo').select('local_id, hasta').eq('user_id', yo).eq('rol', 'admin').eq('activo', true);
-  return (filas ?? []).filter((f) => !f.hasta || +new Date(f.hasta) > Date.now()).map((f) => f.local_id);
+  const { data: filas } = await root().from('equipo').select('local_id, hasta, locales(clientes(estado))').eq('user_id', yo).eq('rol', 'admin').eq('activo', true);
+  return ((filas ?? []) as unknown as { local_id: string; hasta: string | null; locales: { clientes: { estado: string } | null } | null }[]).filter((f) => (!f.hasta || (!sinTermino && +new Date(f.hasta) > Date.now())) && !['suspendido', 'cerrado'].includes(f.locales?.clientes?.estado ?? 'cerrado')).map((f) => f.local_id);
 }
 
 /** Quien llama, si es parte de la central de Desvelo. */

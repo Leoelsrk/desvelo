@@ -9,7 +9,7 @@ import { MEDIOS } from './Cobrar';
 /** Para quien no usa la app o se quedó sin batería: anota lo que la barra cobró y entregó. */
 export default function VentaManual({ local, rol }: Ctx) {
   const { datos: d, error, recargar } = useDatos(() => rpc('barra_manual', { p_local: local }), [local], 15000);
-  const [carro, setCarro] = useState<Record<string, number>>({}); const [aBarra, setABarra] = useState(rol === 'caja');
+  const [otro, setOtro] = useState(''); const [carro, setCarro] = useState<Record<string, number>>({}); const [aBarra, setABarra] = useState(rol === 'caja');
   const clave = useRef(crypto.randomUUID()); // si se corta la red y se repite, no cobra dos veces
   const a = useAccion();
   const elegidos: Fila[] = (d?.productos ?? []).filter((p: Fila) => carro[p.id] > 0), total = elegidos.reduce((s, p) => s + p.precio * carro[p.id], 0);
@@ -27,6 +27,6 @@ export default function VentaManual({ local, rol }: Ctx) {
           <div className="medios" role="group" aria-label="Cómo pagó">{MEDIOS.map(([k, t]) => <button key={k} className="b p grande" disabled={a.ocupado} onClick={() => vender(k)}>{t}</button>)}</div></>}
         {a.aviso}
         {!!d?.ventas.length && <><h3>Últimas ventas</h3>{d.ventas.map((v: Fila) => <div key={v.id} className="fila entre"><span>#{v.codigo}, {v.items.map((i: Fila) => `${i.cantidad} ${i.nombre}`).join(', ')}<br /><span className="suave">{clp(v.total)}, {MEDIOS.find((m) => m[0] === v.medio)?.[1].toLowerCase()}</span></span>
-          <ConMotivo texto="Anular" motivos={['Me equivoqué al marcar', 'La persona se arrepintió', 'Pagó de otra forma']} ocupado={a.ocupado} onHacer={(m) => a.correr(async () => { await rpc('anular_venta_manual', { p_pedido: v.id, p_motivo: m }); recargar(); return `Venta #${v.codigo} anulada. Devuelve el dinero a la persona.`; })} /></div>)}</>}
+          {otro === v.id ? <div className="medios" role="group" aria-label="Cómo pagó en realidad">{MEDIOS.filter(([k]) => k !== v.medio).map(([k, t]) => <button key={k} className="b" disabled={a.ocupado} onClick={() => a.correr(async () => { await rpc('corregir_medio', { p_pedido: v.id, p_medio: k }); setOtro(''); recargar(); return `La venta #${v.codigo} quedó pagada con ${t.toLowerCase()}.`; })}>{t}</button>)}</div> : <button className="b chico" onClick={() => setOtro(v.id)}>Pagó de otra forma</button>}<ConMotivo texto="Anular" motivos={['Me equivoqué al marcar', 'La persona se arrepintió']} ocupado={a.ocupado} onHacer={(m) => a.correr(async () => { await rpc('anular_venta_manual', { p_pedido: v.id, p_motivo: m }); recargar(); return `Venta #${v.codigo} anulada. Devuelve el dinero a la persona.`; })} /></div>)}</>}
       </section></div></>;
 }

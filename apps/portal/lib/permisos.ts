@@ -42,7 +42,7 @@ export const GRUPOS: [string, Seccion[]][] = [
     ['reembolsos', 'Reembolsos', ['admin'], 'vuelta'],
   ]],
   ['Operación', [
-    ['pendientes', 'Por revisar', ['admin', 'papeles', 'personal', 'proveedores', 'artistas', 'planificar', 'eventos', 'instagram'], 'lista'],
+    ['pendientes', 'Por resolver', ['admin', 'papeles', 'personal', 'proveedores', 'artistas', 'planificar', 'eventos', 'instagram'], 'lista'],
     ['planificar', 'Planificador', ['admin', 'planificar'], 'lienzo'],
     ['personal', 'Personal y turnos', ['admin', 'personal'], 'turno'],
     ['proveedores', 'Proveedores y pedidos', ['admin', 'proveedores'], 'camion'],

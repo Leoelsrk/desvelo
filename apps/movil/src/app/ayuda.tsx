@@ -17,7 +17,7 @@ const Elegir = ({ gente, sel, onSel, etiqueta }: { gente: Gente[]; sel?: string 
 export default function Ayuda() {
   const { noche: n, perfil, matches, ayuda: s, recargar, verAyuda, avisar } = useDesvelo(); const { ocupado, correr } = useAccion();
   const pr = useLocalSearchParams<{ user?: string; nombre?: string }>();
-  const [zona, setZona] = useState<string | null>(null), [, latir] = useState(0);
+  const [sena, setSena] = useState<string | null>(null), [zona, setZona] = useState<string | null>(null), [, latir] = useState(0);
   const [quien, setQuien] = useState<{ id: string; nombre: string } | null>(pr.user ? { id: pr.user, nombre: pr.nombre ?? 'esta persona' } : null);
   const [motivo, setMotivo] = useState<string | null>(null); const [detalle, setDetalle] = useState(''); const [bloq, setBloq] = useState<{ user_id: string; nombre: string }[]>([]);
   const verBloq = useCallback(() => rpc('mis_bloqueos').then(setBloq).catch(() => {}), []);
@@ -41,15 +41,17 @@ export default function Ayuda() {
         {(sinRespuesta || a.estado === 'abierta') && carabineros}
         <T fuerte>¿Dónde estás?</T><Chips etiqueta="Zona" ops={zonas.map((z) => z.nombre)} sel={a.zona ? [a.zona] : []} onSel={(z) => pedir({ zona: z })} />
         <T fuerte>¿Qué pasa? Solo si quieres contarlo.</T><Chips etiqueta="Qué pasa" ops={MOTIVOS} sel={a.motivo ? [a.motivo] : []} onSel={(m) => pedir({ motivo: m })} />
+        {a.sena && sena === null ? <Fila style={{ justifyContent: 'space-between' }}><T style={{ flex: 1 }}>Te reconocen por: {a.sena}</T><Boton tono="texto" onPress={() => setSena(a.sena)}>Cambiar</Boton></Fila> : <View style={{ gap: 10 }}><Campo etiqueta="¿Cómo te reconocen? No es obligatorio." value={sena ?? ''} onChangeText={setSena} maxLength={120} placeholder="Polera roja, junto a la columna" />{!!sena?.trim() && <Boton tono="linea" disabled={ocupado} onPress={() => correr(async () => { await rpc('ayuda_sena', { p_sena: sena }); await verAyuda(); setSena(null); })}>Enviar a seguridad</Boton>}</View>}
         {a.motivo === MOTIVOS[0] && cerca.length > 0 && <><T fuerte>¿Es alguien de la app? No es obligatorio.</T><Elegir etiqueta="Quién te molesta" gente={cerca} sel={a.sobre} onSel={(g) => pedir({ sobre: g.user_id })} /></>}
         <Boton tono="texto" disabled={ocupado} onPress={() => correr(async () => { await rpc('anular_ayuda'); await verAyuda(); avisar({ texto: 'Le avisamos a seguridad que estás bien.' }); })}>Estoy bien, fue sin querer</Boton></>
       : <>{a && <Caja><T fuerte>Seguridad cerró tu aviso</T><T color={c.suave}>Si todavía necesitas ayuda, pide otra vez. Van de nuevo.</T></Caja>}
         <Boton tono="ayuda" icono="escudo" style={{ minHeight: 76, borderRadius: 38 }} disabled={ocupado} onPress={() => pedir({ zona })}>Pedir ayuda al staff ahora</Boton>
         <T fuerte>¿Dónde estás? No es obligatorio.</T><Chips etiqueta="Zona" ops={zonas.map((z) => z.nombre)} sel={zona ? [zona] : []} onSel={(z) => setZona(zona === z ? null : z)} />
-        <T t="chico" color={c.suave}>Seguridad ve tu nombre, tu zona y tu foto de esta noche para encontrarte. Nadie más se entera de quién pidió ayuda.</T>{carabineros}</>}
+        <T t="chico" color={c.suave}>Seguridad ve tu nombre, tu zona y, si subiste una, tu foto para encontrarte. Nadie más se entera de quién pidió ayuda.</T>{carabineros}</>}
     <Caja style={{ gap: 14 }}><T t="sub">Bloquear o denunciar</T>
-      {!quien ? gente.length ? <><T color={c.suave}>¿A quién?</T><Elegir etiqueta="Persona" gente={gente} onSel={(g) => setQuien({ id: g.user_id, nombre: g.nombre })} /></> : <T color={c.suave}>Aquí aparecen las personas con quienes hiciste match.</T>
-        : <><Fila style={{ gap: 14 }}><Retrato p={gente.find((g) => g.user_id === quien.id) ?? { user_id: quien.id, nombre: quien.nombre }} letra={22} style={{ width: 52, height: 64, borderRadius: 12 }} /><T t="titulo">{quien.nombre}</T></Fila><Boton tono="linea" disabled={ocupado} onPress={() => correr(async () => { await rpc('bloquear', { p_user: quien.id }); await listo(`Bloqueaste a ${quien.nombre}. No se verán más y no recibe aviso.`); })}>Solo bloquear</Boton>
+      {!quien && (gente.length ? <><T color={c.suave}>¿A quién?</T><Elegir etiqueta="Persona" gente={gente} onSel={(g) => setQuien({ id: g.user_id, nombre: g.nombre })} /></> : <T color={c.suave}>Aquí aparecen las personas con quienes hiciste match.</T>)}
+      {!quien && <T t="chico" color={c.suave}>¿No hicieron match? Búscala en Explorar, toca su foto y al final está Bloquear o denunciar. Si no la encuentras, cuéntaselo a seguridad.</T>}
+      {quien && <><Fila style={{ gap: 14 }}><Retrato p={gente.find((g) => g.user_id === quien.id) ?? { user_id: quien.id, nombre: quien.nombre }} letra={22} style={{ width: 52, height: 64, borderRadius: 12 }} /><T t="titulo">{quien.nombre}</T></Fila><Boton tono="linea" disabled={ocupado} onPress={() => correr(async () => { await rpc('bloquear', { p_user: quien.id }); await listo(`Bloqueaste a ${quien.nombre}. No se verán más y no recibe aviso.`); })}>Solo bloquear</Boton>
           <T color={c.suave}>O denuncia. También queda bloqueada, y el local revisa el caso con los últimos mensajes del chat.</T><Chips etiqueta="Motivo" ops={MOTIVOS_DENUNCIA} sel={motivo ? [motivo] : []} onSel={setMotivo} />
           {motivo && <><Campo etiqueta="Cuéntanos más (opcional)" value={detalle} onChangeText={setDetalle} maxLength={500} multiline /><Boton disabled={ocupado} onPress={() => correr(async () => { await rpc('denunciar', { p_user: quien.id, p_motivo: motivo, p_detalle: detalle }); await listo('Denuncia enviada. Administración la revisa.'); })}>{`Denunciar a ${quien.nombre}`}</Boton></>}
           <Boton tono="texto" onPress={() => { setQuien(null); setMotivo(null); }}>Cancelar</Boton></>}</Caja>

@@ -1,4 +1,4 @@
-import { OPCIONES } from 'comun';
+import { clp, OPCIONES } from 'comun';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -7,6 +7,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Perfil as P, useAccion, useDesvelo } from '@/lib/datos';
 import { mascara } from '@/lib/fecha';
 import { guardarTexto } from '@/lib/guardar';
+import { cargarMesas, useMesas } from '@/lib/mesas';
 import { mensaje, rpc, sb } from '@/lib/sb';
 import { Boton, BotonIcono, c, Caja, Campo, Chips, Fila, Foto, Icono, Pantalla, Retrato, Sombra, T } from '@/ui';
 
@@ -30,7 +31,7 @@ function Seccion({ t, resumen, abierta, children }: { t: string; resumen: string
 }
 
 export default function Perfil() {
-  const { perfil, noche, uid, recargar, avisar } = useDesvelo(); const { ocupado, correr } = useAccion();
+  const mesas = useMesas(), { perfil, noche, uid, recargar, avisar } = useDesvelo(); const { ocupado, correr } = useAccion();
   const [txt, setTxt] = useState({ nombre: perfil?.nombre ?? '', ciudad: perfil?.ciudad ?? '', trabajo: perfil?.trabajo ?? '', frase: perfil?.frase ?? '' });
   const [nac, setNac] = useState<string | null>(null);
   const [ig, setIg] = useState(perfil?.instagram ?? '');
@@ -87,6 +88,6 @@ export default function Perfil() {
       {nac === null ? <Boton tono="linea" onPress={() => setNac('')}>Corregir mi fecha de nacimiento</Boton> : <View style={{ gap: 10 }}><Campo etiqueta="Fecha de nacimiento (día-mes-año)" value={nac} keyboardType="number-pad" placeholder="15-03-1998" maxLength={10} onChangeText={(t) => setNac(mascara(t))} /><T t="chico" color={c.suave}>Solo se puede antes de tu primera entrada. Después, la puerta ya la revisó con tu documento.</T>
         <Boton disabled={ocupado || nac.length < 10} onPress={() => correr(async () => { await rpc('corregir_nacimiento', { p_fecha: nac.split('-').reverse().join('-') }); setNac(null); await recargar(); avisar({ texto: 'Fecha corregida.' }); })}>Guardar fecha</Boton><Boton tono="texto" onPress={() => setNac(null)}>Volver</Boton></View>}
       <Boton tono="linea" onPress={() => { sb.auth.signOut({ scope: 'local' }); }}>Cerrar sesión</Boton>
-      {borrar ? <View style={{ gap: 10 }}><T t="sub">¿Eliminar tu cuenta?</T><T color={c.suave}>Se borran tu perfil, fotos, matches y mensajes. Pierdes tu entrada y tus pedidos sin retirar. No se puede deshacer.</T><Boton tono="ayuda" disabled={ocupado} onPress={() => correr(async () => { await rpc('eliminar_cuenta'); await sb.auth.signOut({ scope: 'local' }); })}>Eliminar definitivamente</Boton><Boton tono="texto" onPress={() => setBorrar(false)}>Volver</Boton></View> : <Boton tono="texto" onPress={() => setBorrar(true)}>Eliminar mi cuenta</Boton>}</Seccion>
+      {borrar ? <View style={{ gap: 10 }}><T t="sub">¿Eliminar tu cuenta?</T><T color={c.suave}>Se borran tu perfil, fotos, matches y mensajes. Pierdes tu entrada y tus pedidos sin retirar. No se puede deshacer.</T>{mesas?.reservas.map((r) => <Caja key={r.id} style={{ gap: 4 }}><T fuerte color={c.alerta}>También se cancela tu mesa {r.mesa} en {r.noche}</T><T color={c.claro}>{r.abono > 0 ? (r.devuelve_hasta && Date.now() <= +new Date(r.devuelve_hasta) ? `El local debe devolverte el abono de ${clp(r.abono, r.formato)}. ` : `El abono de ${clp(r.abono, r.formato)} no se devuelve. `) : ''}{r.entradas > r.usadas ? 'Las entradas de tu grupo que nadie ha usado dejan de servir.' : ''}</T></Caja>)}<Boton tono="ayuda" disabled={ocupado} onPress={() => correr(async () => { await rpc('eliminar_cuenta'); await sb.auth.signOut({ scope: 'local' }); avisar({ texto: 'Tu cuenta y tus datos se eliminaron.' }); })}>Eliminar definitivamente</Boton><Boton tono="texto" onPress={() => setBorrar(false)}>Volver</Boton></View> : <Boton tono="texto" onPress={() => { cargarMesas().catch(() => {}); setBorrar(true); }}>Eliminar mi cuenta</Boton>}</Seccion>
   </Pantalla>;
 }

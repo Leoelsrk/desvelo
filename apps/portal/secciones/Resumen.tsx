@@ -15,7 +15,7 @@ export default function Resumen({ local }: Ctx) {
   if (error && !r) return <Error_ t={error} />;
   if (!r) return <div className="tablero"><div className="noche hueco" /><div className="caja hueco" /><div className="caja hueco" /><div className="caja hueco" /></div>;
   const d = r.x; if (!d) return <Vacio>Todavía no hay eventos. Crea el primero en Eventos.</Vacio>;
-  const total = d.ventas_barra + d.ventas_entradas + d.ventas_mesas, lleno = Math.round((100 * d.adentro) / d.aforo), tope = Math.max(1, ...d.top.map((t: Fila) => t.unidades));
+  const total = d.barra_total + d.ventas_entradas + d.ventas_mesas, lleno = Math.round((100 * d.adentro) / d.aforo), tope = Math.max(1, ...d.top.map((t: Fila) => t.unidades));
   const abierta = !d.cerrada, atender = porAtender(d);
   const nada = !revisar.length && !atender.length && !d.bajo_minimo.length;
   return <><Error_ t={error} /><div className="tablero">
@@ -23,13 +23,13 @@ export default function Resumen({ local }: Ctx) {
         <div><p className="enorme">{abierta ? d.adentro : d.ingresados}<span>{abierta ? ' personas adentro' : d.ingresados === 1 ? ' persona vino' : ' personas vinieron'}</span></p><div className={`aforo ${lleno >= 95 ? 'lleno' : ''}`} role="meter" aria-valuenow={d.adentro} aria-valuemin={0} aria-valuemax={d.aforo} aria-label="Aforo"><div style={{ width: `${Math.min(100, lleno)}%` }} /></div><p>{lleno}% del aforo de {d.aforo}. Entraron {d.ingresados}: {d.con_app} con la app y {d.sin_app} sin ella{d.fuera > 0 ? `. ${d.fuera} ya ${d.fuera === 1 ? 'salió' : 'salieron'}` : ''}.</p>{d.rechazos.length > 0 && <p>La puerta rechazó a {d.rechazos.reduce((s: number, x: Fila) => s + x.n, 0)}: {d.rechazos.map((x: Fila) => `${x.motivo.toLowerCase()} (${x.n})`).join(', ')}.</p>}{d.papel.ventanilla + d.papel.externas > 0 && <p>{varios(d.papel.ventanilla, 'entrada vendida', 'entradas vendidas')} en ventanilla{d.papel.externas > 0 ? ` y ${d.papel.externas} de otra ticketera` : ''}.</p>}</div></div>
       <div><h3>Llegadas cada media hora</h3><Barras que="Personas" datos={d.tramos.map((t: Fila) => ({ desde: t.desde, v: t.ingresos }))} formato={(n) => varios(n, 'persona', 'personas')} alto={176} /></div></section>
 
-    <section className="caja dos"><div className="fila entre"><h3>Venta en barra</h3><a href="#caja">Ver caja</a></div><p className="cifra">{clp(d.ventas_barra)}</p><Barras que="Venta en barra" datos={d.tramos.map((t: Fila) => ({ desde: t.desde, v: t.barra }))} formato={clp} alto={184} />
+    <section className="caja dos"><div className="fila entre"><h3>Venta en barra</h3><a href="#caja">Ver caja</a></div><p className="cifra">{clp(d.barra_total)}</p>{d.barra_total > d.ventas_barra && <p className="suave">{clp(d.ventas_barra)} en Desvelo y {clp(d.barra_total - d.ventas_barra)} en la otra caja</p>}<Barras que="Venta en barra" datos={d.tramos.map((t: Fila) => ({ desde: t.desde, v: t.barra }))} formato={clp} alto={184} />
       <div className="fila pares"><span>Entradas <b>{clp(d.ventas_entradas)}</b></span>{d.ventas_mesas > 0 && <span>Abonos de mesas <b>{clp(d.ventas_mesas)}</b></span>}<span>Total de la noche <b>{clp(total)}</b></span><span>Barra por persona <b>{d.ingresados ? clp(Math.round(d.barra_total / d.ingresados)) : '—'}</b></span></div></section>
 
     <section className="caja pila"><h3>Por atender</h3>
       {atender.map((x) => <Pendiente key={x.t + x.d} {...x} />)}
       {d.bajo_minimo.length > 0 && <Pendiente i="cajas" ir="inventario" t="Stock bajo el mínimo" d={d.bajo_minimo.join(', ')} />}
-      {revisar.length > 0 && <Pendiente i="lista" ir="pendientes" t={urge.length ? varios(urge.length, 'cosa urgente por revisar', 'cosas urgentes por revisar') : varios(revisar.length, 'cosa por revisar', 'cosas por revisar')} d={`${(urge.length ? urge : revisar).slice(0, 2).map((x) => x.que).join('. ')}${urge.length && revisar.length > urge.length ? `. Y ${revisar.length - urge.length} con más tiempo` : ''}`} />}
+      {revisar.length > 0 && <Pendiente i="lista" ir="pendientes" t={urge.length ? varios(urge.length, 'cosa urgente por resolver', 'cosas urgentes por resolver') : varios(revisar.length, 'cosa por resolver', 'cosas por resolver')} d={`${(urge.length ? urge : revisar).slice(0, 2).map((x) => x.que).join('. ')}${urge.length && revisar.length > urge.length ? `. Y ${revisar.length - urge.length} con más tiempo` : ''}`} />}
       {nada && <p className="suave">Todo en orden por ahora.</p>}</section>
 
     <section className="caja pila"><div className="fila entre"><h3>La barra ahora</h3><a href="#barra">Ver pedidos</a></div>

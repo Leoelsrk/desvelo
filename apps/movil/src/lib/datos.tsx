@@ -29,7 +29,7 @@ export type Pedido = {
   estacion: string | null; likes_dados: number | null; motivo: string | null; reembolso: string | null; creado: string; en_caja: boolean; vence?: string | null; items: { nombre: string; cantidad: number; precio: number }[];
 };
 /** El aviso a seguridad y por dónde va. Queda en el servidor: cerrar la app no lo pierde. */
-export type Ayuda = { puede: boolean; zonas: { id: string; nombre: string }[]; ayuda: { id: string; estado: 'abierta' | 'en_camino' | 'llego' | 'atendida'; zona: string | null; motivo: string | null; sobre: string | null; creado: string; avisado_en: string; visto: boolean; va: string | null } | null };
+export type Ayuda = { puede: boolean; zonas: { id: string; nombre: string }[]; ayuda: { id: string; estado: 'abierta' | 'en_camino' | 'llego' | 'atendida'; zona: string | null; motivo: string | null; sena: string | null; sobre: string | null; creado: string; avisado_en: string; visto: boolean; va: string | null } | null };
 export type Aviso = { texto: string; ir?: string; mal?: boolean };
 
 type Ctx = {
@@ -53,7 +53,7 @@ export function Datos({ children }: { children: ReactNode }) {
   const turno = useRef(0), sinEspejo = useRef(false); // la foto del espejo no llega por tiempo real
 
   useEffect(() => { const { data } = sb.auth.onAuthStateChange((_e, s) => setUid(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); }, []);
-  useEffect(() => { if (!aviso) return; const t = setTimeout(() => avisar(null), 7000); return () => clearTimeout(t); }, [aviso]);
+  useEffect(() => { if (!aviso) return; const t = setTimeout(() => avisar(null), aviso.mal || aviso.ir ? 7000 : 4500); return () => clearTimeout(t); }, [aviso]);
 
   const verAyuda = useCallback(async () => {
     if (!uid) return;

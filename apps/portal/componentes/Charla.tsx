@@ -7,17 +7,18 @@ import type { Hecho, Paso } from '@/lib/aplicar';
 import { Borrador, LARGO, Propuesta, Respuesta, Turno } from '@/lib/ia';
 import { Fila, mensaje, useDatos } from '@/lib/supabase';
 import { ordenDe } from '@/lib/ordenes';
+import { disponible, sinIa } from '@/lib/preguntar';
 import { callar, decir, leerEnVoz, useVoz } from '@/lib/voz';
 
 /** Lo que cambia entre el asistente de un local y el de la central. `aplicar` va sumando a `listos` lo que ya hizo, para poder devolverlo si algo falla. */
 export type Oficio = {
-  sub: string; saludo: string; revisar?: React.ReactNode; ideas: string[]; preguntar: (charla: Turno[], signal: AbortSignal, lugar?: string) => Promise<Respuesta>; aplicar: (l: Propuesta[], listos: Hecho[], en?: Respuesta['en']) => Promise<void>;
+  /** El lugar que se está mirando: si cambia a mitad de la conversación, se dice. */ lugar?: string; sub: string; saludo: string; revisar?: React.ReactNode; ideas: string[]; preguntar: (charla: Turno[], signal: AbortSignal, lugar?: string) => Promise<Respuesta>; aplicar: (l: Propuesta[], listos: Hecho[], en?: Respuesta['en']) => Promise<void>;
   contacto: (a: [string, string]) => Promise<Fila>; rotulo: (s: string) => string; ir: (s: string, lugar?: string) => void; puedeVer?: (s: string, lugar?: string) => boolean;
   /** Si maneja más de un lugar, cada respuesta dice de cuál es. */ varios?: boolean; /** Pantallas que puede abrir por su nombre. */ secciones?: [string, string][];
 };
 /** La última propuesta a la vista, para poder aplicarla o deshacerla hablando. */
 type Mano = { fase: 'propuesta' | 'hecha' | 'nada'; toque: boolean; aplicar: () => Promise<string>; descartar: () => void; deshacer: () => Promise<string> };
-type Globo = { de: 'yo' | 'ia'; t: string; mal?: boolean; r?: Pick<Respuesta, 'propuestas' | 'mensajes' | 'abrir' | 'calculos' | 'en'> };
+type Globo = { de: 'yo' | 'ia' | 'paso'; t: string; mal?: boolean; r?: Pick<Respuesta, 'propuestas' | 'mensajes' | 'abrir' | 'calculos' | 'en'> };
 
 function Copiar({ t }: { t: string }) { const [r, setR] = useState('Copiar texto'); return <button className="enlace" onClick={() => navigator.clipboard.writeText(t).then(() => setR('Copiado'), () => setR('Este navegador no dejó copiar'))}>{r}</button>; }
 
@@ -70,17 +71,18 @@ export default function Charla({ o, abierto, centro, cerrar, mando }: { o: Ofici
   const enviar = async (x: string, lugar?: string) => { const p = x.trim(); if (!p || vivo.current) return; voz.parar(); if (!lugar && await mandar(p)) return; const c = new AbortController(); vivo.current = c; setVa(c); setT(''); setL((v) => [...v, { de: 'yo', t: p }]); charla.current.push({ de: 'yo', t: p });
     try { const r = await o.preguntar(charla.current, c.signal, lugar), hizo = [...r.propuestas.map((q) => q.que), ...r.mensajes.map((m) => `mensaje para ${m.nombre || 'enviar'}`), ...(r.calculos ?? []).map((c) => `cálculo para ${c.m.personas} personas, sin guardar`)]; if (r.propuestas.length) mano.current = null;
       charla.current.push({ de: 'ia', t: (o.varios && r.en ? `(Sobre ${r.en.nombre}.) ` : '') + r.texto + (hizo.length ? `\n\nPropuse: ${hizo.join('; ')}.` : '') }); setCupo(r); vivo.current = null; contesta(r.texto + (r.omitidas ? `\n\n${r.omitidas === 1 ? 'Dejé fuera 1 cosa que no calzaba' : `Dejé fuera ${r.omitidas} cosas que no calzaban`} con los datos.` : ''), r); }
-    catch (e) { charla.current.pop(); setT((v) => v || p); vivo.current = null; if (manos.current) soltar(); contesta(c.signal.aborted ? 'Lo paré.' : mensaje(e), undefined, !c.signal.aborted); } finally { vivo.current = null; setVa(null); } };
+    catch (e) { charla.current.pop(); setT((v) => v || p); vivo.current = null; if (manos.current) soltar(); contesta(c.signal.aborted ? 'Lo paré.' : mensaje(e), undefined, !c.signal.aborted && !(e as { calma?: boolean }).calma); } finally { vivo.current = null; setVa(null); } };
+  const donde = useRef(o.lugar); useEffect(() => { if (donde.current === o.lugar) return; donde.current = o.lugar; if (!l.length) return; const t = `Ahora miras ${o.lugar}`; setL((v) => [...(v.at(-1)?.de === 'paso' ? v.slice(0, -1) : v), { de: 'paso', t }]); charla.current.push({ de: 'nota', t: `(${t}.)` }); }, [o.lugar]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (mando) mando.current = (x, lugar) => { void enviar(x, lugar); final.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; });
   const ultima = l.findLastIndex((g) => !!g.r?.propuestas.length), partir = () => { manos.current = true; setLibre(true); setT(''); decir('', () => escuchar()); };
   return <aside className={`asistente ${centro ? 'centro' : ''}`} hidden={!abierto} aria-label="Asistente" onKeyDown={(e) => { if (e.key === 'Escape') { if (libre) soltar(); else if (!centro) cerrar(); } }}>
     {(!centro || !!l.length) && <header><div><h2>Asistente</h2>{!centro && <p className="suave">{o.sub}</p>}</div><div className="fila">{!!l.length && !va && <button className="b chico" onClick={() => { setL([]); charla.current = []; mano.current = null; }}>Empezar de nuevo</button>}{!centro && <button className="b chico" onClick={cerrar}>Cerrar</button>}</div></header>}
     <div className="charla" role="log" aria-live="polite">
-      <div className="globo-ia"><p>{o.saludo}</p>{o.revisar}</div>
-      {l.map((g, i) => <div key={i} className={`globo-${g.de} ${g.mal ? 'mal' : ''}`}>{o.varios && g.r?.en && <span className="eti">{g.r.en.nombre}</span>}<p>{g.t}</p>{g.de === 'ia' && !g.mal && g.t.length > 120 && <div className="fila"><Copiar t={g.t} />{typeof speechSynthesis !== 'undefined' && <button className="enlace" onClick={() => leerEnVoz(g.t)}>Escuchar</button>}</div>}
+      <div className="globo-ia"><p>{o.saludo}</p>{o.revisar}</div>{!disponible() && <p className="aviso info">{sinIa}</p>}
+      {l.map((g, i) => g.de === 'paso' ? <p key={i} className="separa">{g.t}</p> : <div key={i} className={`globo-${g.de} ${g.mal ? 'mal' : ''}`}>{o.varios && g.r?.en && <span className="eti lila">{g.r.en.nombre}</span>}<p>{g.t}</p>{g.de === 'ia' && !g.mal && g.t.length > 120 && <div className="fila"><Copiar t={g.t} />{typeof speechSynthesis !== 'undefined' && <button className="enlace" onClick={() => leerEnVoz(g.t)}>Escuchar</button>}</div>}
         {g.r?.calculos?.map((c, j) => <div key={`c${j}`} className="propuesta lista"><h3>Para {c.m.personas.toLocaleString('es-CL')} personas</h3><Resultado c={c} /></div>)}{!!g.r?.propuestas.length && <Cambios l={g.r.propuestas} o={o} en={g.r.en} mano={i === ultima ? mano : undefined} nota={(x) => charla.current.push({ de: 'nota', t: x })} />}{g.r?.mensajes.map((m, j) => <Carta key={j} m={m} o={o} />)}{!!g.r?.abrir && (o.puedeVer?.(g.r.abrir, g.r.en?.id) ?? true) && <button className="b chico" onClick={() => o.ir(g.r!.abrir, g.r!.en?.id)}>{o.rotulo(g.r.abrir)}</button>}</div>)}
       {va && <p className="globo-ia pensando">Pensando. Puede tardar medio minuto.</p>}
-      {!l.length && <div className="ideas">{o.ideas.map((x) => <button key={x} onClick={() => enviar(x)}>{x}</button>)}</div>}<div ref={final} /></div>
+      {!l.length && disponible() && <div className="ideas">{o.ideas.map((x) => <button key={x} onClick={() => enviar(x)}>{x}</button>)}</div>}<div ref={final} /></div>
     <form onSubmit={(e) => { e.preventDefault(); enviar(t); }}><textarea ref={caja} aria-label="Pregunta o pide algo" placeholder={voz.oye ? 'Te escucho' : 'Pregunta o pide algo'} rows={2} maxLength={LARGO} value={t} onChange={(e) => setT(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); enviar(t); } }} />
       <div className="fila botones-ia">{va ? <button type="button" className="b" onClick={() => { soltar(); va.abort(); }}>Parar</button> : libre ? <button type="button" className="b rojo" onClick={soltar}>Terminar de conversar</button> : <><button type="button" className={`b ${voz.oye ? 'rojo' : ''}`} aria-pressed={voz.oye} onClick={() => (voz.oye ? voz.parar() : voz.partir(t))}>{voz.oye ? 'Dejar de oír' : 'Dictar'}</button>{!voz.oye && !t.trim() && <button type="button" className="b" onClick={partir}>Conversar</button>}<button className="b p" disabled={!t.trim()}>Enviar</button></>}</div>
       <p className="suave">{voz.error || (libre ? (voz.oye ? 'Te escucho. También puedes decir aplica, descarta o abre la caja.' : 'Un momento.') : (cupo && !cupo.propia && cupo.usadas >= cupo.tope * .8 ? `Van ${cupo.usadas} de ${cupo.tope} preguntas de este mes. ` : '') + 'Puede equivocarse. Revisa antes de aplicar.')}</p></form></aside>;

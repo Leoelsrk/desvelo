@@ -18,8 +18,8 @@ async function llenar() {
   await llamar(jefe, 'crear_local', { p_desde: local, p_datos: JSON.stringify({ tipo: 'local', nombre: 'Terraza Demo', direccion: 'Costanera, Concepción', aforo: 220 }), p_copiar: ['carta'] }); await alDia(local);
   const { grupo } = await uno('select grupo from locales where id = $1', [local]); await root(`update clientes set creado = now() - interval '4 months' where id = $1`, [grupo]); await root(`update auth.users set last_sign_in_at = now() - interval '3 hours' where id = $1`, [jefe]);
   await c('central_guardar_cliente', { p_cliente: grupo, p: { nombre: 'Club Demo', razon_social: 'Club Demo SpA', contacto: 'Camila Rojas', correo: 'admin@clubdemo.test', mensualidad: 180000, dia_cobro: 5, gracia_dias: 10 } });
-  const cobros = (id: string, monto: number, l: [number, string][]) => Promise.all(l.map(([m, e]) => root(`insert into cobros (cliente_id, periodo, monto, moneda, vence, estado, pagado, medio) select $1, to_char(d, 'YYYY-MM'), $2, 'CLP', (date_trunc('month', d))::date + 14, $4, case when $4 = 'pagado' then (date_trunc('month', d))::date + 11 end, case when $4 = 'pagado' then 'transferencia' else '' end from (select now() - make_interval(months => $3::int) as d) x`, [id, monto, m, e])));
-  await cobros(grupo, 180000, [[3, 'pagado'], [2, 'pagado'], [1, 'pagado']]);
+  const cobros = (id: string, monto: number, l: [number, string][]) => Promise.all(l.map(([m, e]) => root(`insert into cobros (cliente_id, periodo, monto, moneda, vence, estado, pagado, medio) select $1, to_char(d, 'YYYY-MM'), $2, 'CLP', (date_trunc('month', d))::date + 14, $4, case when $4 = 'pagado' then least((date_trunc('month', d))::date + 11, now()::date) end, case when $4 = 'pagado' then 'transferencia' else '' end from (select now() - make_interval(months => $3::int) as d) x`, [id, monto, m, e])));
+  await cobros(grupo, 180000, [[3, 'pagado'], [2, 'pagado'], [1, 'pagado'], [0, 'pagado']]);
   const crear = (p: Record<string, unknown>) => c('central_crear_cliente', { p }) as Promise<{ cliente: string }>;
   const a = await crear({ nombre: 'Productora Ruta Norte', contacto: 'Bruno Salas', correo: 'bruno@rutanorte.test', estado: 'activo', mensualidad: 240000, local: 'Festival Ruta Norte', tipo: 'evento', aforo: 4500, direccion: 'Parque de ejemplo', territorio_id: pais });
   await root(`update clientes set creado = now() - interval '3 months' where id = $1`, [a.cliente]); await cobros(a.cliente, 240000, [[2, 'pagado'], [1, 'pendiente']]);
@@ -27,6 +27,7 @@ async function llenar() {
   const s = await crear({ nombre: 'Bar Subterráneo', contacto: 'Iván Lagos', correo: 'ivan@subterraneo.test', estado: 'activo', mensualidad: 90000, local: 'Bar Subterráneo', aforo: 150, territorio_id: comuna });
   await root(`update clientes set creado = now() - interval '5 months' where id = $1`, [s.cliente]); await cobros(s.cliente, 90000, [[3, 'pagado'], [2, 'pendiente'], [1, 'pendiente']]); await c('central_estado', { p_cliente: s.cliente, p_estado: 'suspendido', p_mensaje: 'Hay dos mensualidades sin pagar.' });
   await c('central_avisar', { p: { tipo: 'novedad', titulo: 'Ya puedes reservar mesas con abono', texto: 'Actívalo en Mesas y reservas. Tus clientes eligen la mesa desde la app.', solo_admin: true } });
+  await c('central_revisar_cobros'); // la cobranza parte al día: el botón no cambia nada recién abierta la demo
 }
 
 const VISTAS: [string, string, string][] = [['central', 'Tu central', 'Solo la ves tú: clientes, cobros, módulos y las reglas de cada país.'], ['cliente', 'Lo que ve Club Demo', 'El portal de un cliente. Apaga un módulo o suspende la cuenta, y mira aquí qué cambia.']];

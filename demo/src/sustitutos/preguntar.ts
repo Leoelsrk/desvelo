@@ -4,9 +4,10 @@ import { prepararCentral, validarCentral } from '../../../apps/portal/lib/ia-cen
 import { preparar, validar } from '../../../apps/portal/lib/ia-local';
 import { rpc } from '../../../apps/portal/lib/supabase';
 const FALLAS: Record<string, string> = { not_granted: 'Para usar el asistente hay que aceptar el permiso que muestra Claude. Recarga la página para que lo pida otra vez.', rate_limited: 'Se alcanzó el límite de uso de tu cuenta de Claude. Prueba en unos minutos.', session_expired: 'Tu sesión de Claude se cerró. Vuelve a entrar.', refused: 'No puedo ayudar con eso. Prueba pidiéndolo de otra forma.', sampling_disabled: 'El asistente no está disponible en esta cuenta de Claude.' };
-const FUERA = 'En la demo, el asistente responde solo cuando la abres dentro de Claude con tu cuenta. En el sistema real funciona para cualquier administrador.';
+export const sinIa = 'En esta demo el asistente responde solo si la abres dentro de Claude con tu cuenta. Todo lo demás funciona igual. En el sistema real responde siempre.';
+export const disponible = () => !!(window as any).claude?.use;
 async function pedir(abrir: () => Promise<any>, armar: (d: any) => { reglas: string; forma: object; datos: string }, revisar: (o: any, d: any) => Omit<Respuesta, 'usadas' | 'tope'>, de: string, charla: Turno[], signal: AbortSignal): Promise<Respuesta> {
-  const pide = await (window as any).claude?.use?.('sample'); if (!pide) throw new Error(FUERA);
+  const pide = await (window as any).claude?.use?.('sample'); if (!pide) throw Object.assign(new Error(sinIa), { calma: true });
   const a = await abrir(), { reglas, forma, datos } = armar(a.datos);
   const v = await pide.json([{ role: 'user', content: `${reglas}\n\nResponde solo con un objeto JSON, sin texto antes ni después, que cumpla este esquema:\n${JSON.stringify(forma)}\n\n${de}:\n${datos}` }, ...conversacion(charla)!], { cache: false, signal })
     .catch((e: any) => { throw new Error(FALLAS[e?.code] ?? 'No pude responder. Prueba otra vez.'); });

@@ -27,10 +27,11 @@ export function enSimple(d: Fila, bloques: string[]): string[] {
     if (r.personas) l.push(`Cada persona dejó ${clp(Math.round(r.entra / r.personas))} en promedio.`);
   }
   if (de('cuenta') && r.completo && r.sale) l.push(r.queda >= 0 ? `Después de personal, proveedores y artistas quedaron ${clp(r.queda)}.` : `Personal, proveedores y artistas costaron ${clp(-r.queda)} más de lo que se vendió.`);
-  if (de('por_pagar') && d.por_pagar) l.push(d.por_pagar.length ? `Hoy se deben ${clp(suma(d.por_pagar, 'monto'))}.` : 'Hoy no hay pagos pendientes anotados.');
+  if (de('por_pagar') && d.por_pagar) l.push(d.por_pagar.length ? `Hoy se deben ${clp(suma(d.por_pagar, 'monto'))}, ya descontado el impuesto que se retiene.` : 'Hoy no hay pagos pendientes anotados.');
   if (de('personal') && d.personal?.faltas) l.push(`Hubo ${cuantas(d.personal.faltas, 'falta', 'faltas')} de ${miles(d.personal.turnos + d.personal.faltas)} turnos.`);
   if (de('inventario') && d.bajo_minimo?.length) l.push(`${cuantas(d.bajo_minimo.length, 'insumo está', 'insumos están')} bajo el mínimo.`);
   if (de('permisos') && d.permisos) { const m = d.permisos.filter((x: Fila) => x.estado !== 'al día').length; l.push(m ? `${cuantas(m, 'permiso necesita', 'permisos necesitan')} atención.` : 'Todos los permisos anotados están al día.'); }
+  if (de('por_pagar') && d.retenido > 0) l.push(`De las boletas de estas fechas se retuvieron ${clp(d.retenido)}. Ese monto no se le paga a la persona: se entrega al servicio de impuestos. Confírmalo con tu contador.`);
   if (d.por_venir?.eventos && (de('cuenta') || de('noches') || de('gastos'))) { const v = d.por_venir, partes = ([['turnos', v.personal], ['artistas', v.artistas], ['pedidos', v.proveedores]] as [string, number][]).filter((x) => x[1]), t = partes.reduce((s, x) => s + x[1], 0); l.push(`${v.eventos === 1 ? '1 evento de estas fechas todavía no ocurre' : `${miles(v.eventos)} eventos de estas fechas todavía no ocurren`}, así que no ${v.eventos === 1 ? 'suma' : 'suman'} ventas.${t ? ` Ya hay ${clp(t)} comprometidos: ${partes.map(([n, m]) => `${n} ${clp(m)}`).join(', ')}.` : ''}`); }
   return l;
 }
