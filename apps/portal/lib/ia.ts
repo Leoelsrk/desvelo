@@ -7,7 +7,7 @@ import type { Fila } from './supabase';
 export type Turno = { de: 'yo' | 'ia' | 'nota'; t: string };
 /** `pon` son los datos nuevos. Con `id` cambia algo que existe; sin `id` lo crea. */
 export type DelPlan = 'tarjetas' | 'horas' | 'plan';
-export type Propuesta = { que: string; mas: string; en: DelPlan | 'pedido' | 'llegada' | 'turnos' | 'persona' | 'documento' | 'pago' | 'conteo' | 'informe'; id?: string; pon?: Fila; quita?: true; ojo?: string };
+export type Propuesta = { que: string; mas: string; en: DelPlan | 'pedido' | 'llegada' | 'turnos' | 'persona' | 'documento' | 'pago' | 'conteo' | 'informe' | `c_${'pago' | 'anular' | 'cobro' | 'estado' | 'ficha' | 'aviso' | 'cliente' | 'lugar'}`; id?: string; pon?: Fila; quita?: true; ojo?: string };
 /** Mensaje escrito para mandar por correo o WhatsApp. `a` dice de dónde sacar el contacto, que la IA no ve. */
 export type Borrador = { nombre: string; a?: [tabla: string, id: string]; asunto: string; texto: string };
 export type Respuesta = { texto: string; propuestas: Propuesta[]; mensajes: Borrador[]; abrir: string; omitidas: number; usadas: number; tope: number; propia?: boolean };

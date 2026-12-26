@@ -1,5 +1,6 @@
 'use client';
-import { Cobros, cobro } from '@/componentes/Cuenta';
+import { Cobros } from '@/componentes/Cuenta';
+import { cobro } from '@/lib/cobro';
 import { Ctx, Error_, Vacio } from '@/componentes/ui';
 import { MODULOS } from '@/lib/permisos';
 import { corta } from '@/lib/plan';

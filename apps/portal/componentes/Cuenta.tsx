@@ -1,12 +1,10 @@
 'use client';
-import { clp, CHILE, formatoDe } from 'comun';
 import { useState } from 'react';
 import { Marca } from '@/componentes/iconos';
+import { cobro } from '@/lib/cobro';
 import { corta, entre, iso } from '@/lib/plan';
 import { Fila, rpc } from '@/lib/supabase';
 
-/** La plata de la mensualidad va en la moneda en que cobra Desvelo, no en la del local. */
-export const cobro = (x: Fila, monto = x.monto) => clp(monto, x.moneda ? { ...formatoDe({ ...x, palabras: {} }), idioma: 'es-CL' } : CHILE);
 export const estadoCobro = (x: Fila): [string, string] => (x.estado === 'pagado' ? [`Pagado${x.pagado ? ` el ${corta(x.pagado)}` : ''}`, 'ok'] : x.estado === 'anulado' ? ['Anulado', ''] : x.vence < iso(new Date()) ? [`Venció el ${corta(x.vence)}`, 'mal'] : [`Vence el ${corta(x.vence)}`, 'ojo']);
 export const Cobros = ({ l, children }: { l: Fila[]; children?: (x: Fila) => React.ReactNode }) => <ul className="lista-papeles normas">{l.map((x) => { const [t, c] = estadoCobro(x); return <li key={x.id}><div className="fila entre"><div className="crece"><h3>{x.concepto}{x.concepto === 'Mensualidad' ? ` ${x.periodo.split('-').reverse().join('-')}` : ''}</h3><p className="suave">{cobro(x)}{x.medio && `, ${x.medio}`}</p></div><span className={`eti ${c}`}>{t}</span></div>{children?.(x)}</li>; })}</ul>;
 
