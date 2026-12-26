@@ -1,8 +1,8 @@
 'use client';
 import { clp, enLocal, fecha, simbolo } from 'comun';
 import { useState } from 'react';
-import { Ctx, Dato, deUnidad, enPlata, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
-import { MEDIO, planilla } from '@/lib/bajar';
+import { Ctx, Dato, enPlata, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
+import { enPlanilla, MEDIO, planilla } from '@/lib/bajar';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
 const CANAL: Record<string, string> = { manual: 'Venta manual', caja: 'App, pagado en caja', ventanilla: 'Ventanilla', otro_sistema: 'Otro sistema del local' };
@@ -20,7 +20,7 @@ export default function Caja({ local, rol }: Ctx) {
   const suma = (k: string) => c.medios.reduce((s: number, m: Fila) => s + m[k], 0), comision = (m: Fila) => Math.round(m.neto * (c.cobros?.[m.medio]?.pct ?? 0) / 100), comisiones = c.medios.reduce((s: number, m: Fila) => s + comision(m), 0), hay = Object.keys(c.cobros ?? {}).length > 0, hora = (x: string) => enLocal(x).replace('T', ' ');
   const bajar = () => {
     const csv = planilla([['Fecha y hora', 'Concepto', 'Origen', 'Pedido', 'Detalle', 'Medio de pago', 'Monto', 'Estado', 'Referencia', 'Folio boleta'],
-      ...c.movimientos.map((m: Fila) => [hora(m.creado), m.concepto, CANAL[m.canal] ?? 'App', m.codigo ? `#${m.codigo}` : '', m.detalle, MEDIO[m.medio] ?? m.medio, deUnidad(m.monto), ESTADO[m.estado], m.referencia, m.boleta_folio])]);
+      ...c.movimientos.map((m: Fila) => [hora(m.creado), m.concepto, CANAL[m.canal] ?? 'App', m.codigo ? `#${m.codigo}` : '', m.detalle, MEDIO[m.medio] ?? m.medio, enPlanilla(m.monto), ESTADO[m.estado], m.referencia, m.boleta_folio])]);
     const u = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), l = document.createElement('a');
     l.href = u; l.download = `caja-${c.abre.slice(0, 10)}.csv`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
   };

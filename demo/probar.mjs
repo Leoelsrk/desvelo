@@ -11,7 +11,9 @@ const boton = (z, name, o) => z.getByRole('button', { name, ...o });
 async function correr(nombre, demo, viewport, pasos) {
   const c = await b.newContext({ viewport }), p = await c.newPage(), err = []; p.setDefaultTimeout(12000);
   p.on('console', (m) => m.type() === 'error' && err.push(m.text())); p.on('pageerror', (e) => err.push(String(e))); let i = 0;
-  const paso = async (t) => { console.log(`✓ ${nombre}: ${t}`); if (fotos) { await p.waitForTimeout(450); await p.screenshot({ path: join(fotos, `${nombre}-${String(i++).padStart(2, '0')}.png`) }); } };
+  const paso = async (t) => {
+    const alto = await p.evaluate(() => Math.max(0, ...[...document.querySelectorAll('[role=alert]')].map((e) => e.getBoundingClientRect().height))); if (alto > 260) throw new Error(`${t}: un aviso tapa la pantalla (${Math.round(alto)} de alto)`);
+    console.log(`✓ ${nombre}: ${t}`); if (fotos) { await p.waitForTimeout(450); await p.screenshot({ path: join(fotos, `${nombre}-${String(i++).padStart(2, '0')}.png`) }); } };
   try {
     const t0 = Date.now(); await p.goto(`${url}/${demo}/`); for (let n = 0; !(await p.locator('body[data-listo]').count()); n++) { if (err.length || n > 200) throw new Error('no abrió'); await p.waitForTimeout(200); } await p.waitForTimeout(300); await paso(`abre en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     await pasos(p, paso);

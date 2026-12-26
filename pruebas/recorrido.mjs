@@ -12,7 +12,7 @@ const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-str
 const nav = await chromium.launch({ args }); const errores = [];
 const abrir = async (n, url, vp, b = nav) => { const ctx = await b.newContext({ viewport: vp, locale: 'es-CL', timezoneId: 'America/Santiago', permissions: ['camera'] }); const p = await ctx.newPage(); p.setDefaultTimeout(12000); p.on('pageerror', (e) => errores.push(`${n}: ${e.message}`)); p.on('console', (m) => m.type() === 'error' && errores.push(`${n}: ${m.text()}`)); await p.goto(url); return p; };
 const foto = (p, n) => p.screenshot({ path: `${OUT}/${n}.png` });
-const leer = async (loc) => { await loc.waitFor(); await loc.page().waitForTimeout(300); const g = PNG.sync.read(await loc.screenshot()); const r = jsQR(new Uint8ClampedArray(g.data), g.width, g.height); assert.ok(r, 'el QR se lee desde la pantalla'); return { txt: r.data, png: g }; };
+const leer = async (loc) => { await loc.waitFor(); await loc.page().waitForTimeout(300); const g = PNG.sync.read(await loc.screenshot()); const r = jsQR(new Uint8ClampedArray(g.data), g.width, g.height); if (!r) await loc.page().screenshot({ path: `${OUT}/error-qr.png` }); assert.ok(r, 'el QR se lee desde la pantalla'); return { txt: r.data, png: g }; };
 const paso = (t) => console.log('✓', t);
 const PC = { width: 1360, height: 900 }, CEL = { width: 390, height: 844 };
 const TAB = { width: 1112, height: 800 }, staff = async (rol, vp = PC, b = nav) => { const p = await abrir(rol, 'http://127.0.0.1:3000', vp, b); await p.getByLabel('Correo').fill(`${rol}@clubdemo.test`); await p.getByLabel('Clave').fill('desvelo-demo-2026'); await p.getByRole('button', { name: 'Ingresar' }).click(); return p; };
@@ -51,7 +51,8 @@ try {
   if (desde < 2) {
   await a.getByRole('tab', { name: /Perfil/ }).click();
   for (const o of ['Bailar', 'Música e intereses', 'Fútbol', 'Cumbia', 'Qué buscas esta noche', 'Bailar y pasarlo bien']) { if (/^(Mús|Qué)/.test(o)) { await a.getByRole('button', { name: o, exact: true }).click(); continue; } const b = a.getByRole('button', { name: o, exact: true }); if (await b.getAttribute('aria-pressed') !== 'true') await b.click(); await a.locator('[aria-pressed="true"]', { hasText: new RegExp(`^${o}$`) }).first().waitFor(); }
-  await foto(a, '07-perfil'); await a.getByRole('button', { name: 'Situación, género y a quién ver' }).click(); await a.getByRole('button', { name: 'Hombre', exact: true }).click(); await a.getByRole('button', { name: 'Acepto y guardar' }).click(); await a.getByRole('button', { name: 'Acepto y guardar' }).waitFor({ state: 'detached' }); paso('perfil y consentimiento');
+  await foto(a, '07-perfil'); await a.getByRole('button', { name: 'Situación, género y a quién ver' }).click(); { const h = a.getByRole('button', { name: 'Hombre', exact: true }), acepto = a.getByRole('button', { name: 'Acepto y guardar' }); await h.waitFor(); // si la cuenta ya aceptó en una pasada anterior, tocar de nuevo no borra: avisa y se deja como está
+    if (await h.getAttribute('aria-pressed') === 'true') { await h.click(); await a.getByRole('button', { name: 'Dejarlo', exact: true }).click(); } else { await h.click(); await acepto.click(); await acepto.waitFor({ state: 'detached' }); await h.click(); await a.getByText(/no podrás volver a elegirlo/).waitFor(); await a.getByRole('button', { name: 'Dejarlo', exact: true }).click(); } } paso('perfil y consentimiento');
 
   await a.getByRole('tab', { name: /Explorar/ }).click(); const listo = a.getByRole('button', { name: 'Entendido, ver quién está' }); await listo.or(a.getByRole('button', { name: 'Dar like' })).first().waitFor(); if (await listo.count()) await listo.click(); await a.getByRole('button', { name: 'Dar like' }).waitFor(); await foto(a, '08-explorar');
   for (let i = 0; i < 6; i++) {
@@ -62,7 +63,7 @@ try {
   }
   await a.getByText('¡Es un match!').waitFor(); await a.getByText(/Los dos vienen a bailar/).waitFor(); await a.waitForTimeout(500); await foto(a, '09-match'); paso('match y rompehielos');
   }
-  if (desde === 2) { await a.getByRole('tab', { name: /Chats/ }).click(); await a.getByRole('button', { name: 'Abrir match con Cami' }).click(); }
+  if (desde === 2) { await a.getByRole('tab', { name: /Chats/ }).click(); await a.getByRole('button', { name: 'Abrir match con Cami' }).first().click(); }
   if (desde < 3) {
   const ver = (p, name) => p.getByRole('button', { name }).filter({ visible: true }).first(); await ver(a, 'Terraza').click(); await ver(a, 'Enviar mensaje').click();
   await a.getByLabel('Escribe un mensaje').fill('Voy con polera verde'); await a.getByRole('button', { name: 'Enviar', exact: true }).filter({ visible: true }).click(); await a.getByText('Voy con polera verde').last().waitFor(); await foto(a, '10-chat');
@@ -70,7 +71,7 @@ try {
   }
   // Cami, en otro celular: recibe el match y el mensaje
   const b = await abrir('app2', 'http://127.0.0.1:8090', CEL); await b.getByLabel('Tu teléfono').fill('900000002'); await b.getByRole('button', { name: 'Enviarme un código' }).click(); await b.getByLabel(/Código enviado/).fill('123456'); await b.getByRole('button', { name: 'Entrar' }).click();
-  if (desde < 3) { await b.getByRole('tab', { name: /Chats/ }).click(); await b.getByRole('button', { name: 'Abrir match con Andrés' }).click(); await b.getByText('Voy con polera verde').last().waitFor();
+  if (desde < 3) { await b.getByRole('tab', { name: /Chats/ }).click(); await b.getByRole('button', { name: 'Abrir match con Andrés' }).first().click(); await b.getByText('Voy con polera verde').last().waitFor();
   await b.getByLabel('Escribe un mensaje').fill('Te veo en la terraza'); await b.getByRole('button', { name: 'Enviar', exact: true }).click(); await a.getByText('Te veo en la terraza').last().waitFor(); paso('chat en tiempo real entre dos celulares'); }
   const v = await staff('barra', TAB); if (desde < 4) {
   await b.goto('http://127.0.0.1:8090/pedidos');
@@ -78,7 +79,7 @@ try {
   await a.goto('http://127.0.0.1:8090/barra'); await a.getByRole('button', { name: 'Agregar Mocktail maracuyá' }).click(); await a.getByRole('button', { name: 'Agregar Agua mineral 500 ml' }).click(); await foto(a, '11-barra');
   await a.getByRole('button', { name: /^Pagar \$4\.500 con/ }).click(); await a.getByText('Pagado').or(a.getByText(/^Pedido #\d+$/)).first().waitFor(); const cod = (await a.getByText(/^Pedido #\d+$/).filter({ visible: true }).first().innerText()).replace('Pedido ', '');
   const ped = v.locator('.ped', { hasText: cod }); await ped.getByRole('button', { name: 'Empezar a preparar' }).click(); await ped.getByRole('button', { name: 'Marcar listo y avisar' }).waitFor(); await foto(v, '12-cola'); await v.waitForTimeout(800); /* la barra ignora un segundo toque inmediato, a propósito */ await ped.getByRole('button', { name: 'Marcar listo y avisar' }).click();
-  const q2 = await leer(a.getByTestId('qr-retiro')); await foto(a, '13-retiro'); paso('pedido listo con aviso');
+  await a.getByTestId('qr-retiro').waitFor(); await foto(a, '13-retiro'); const q2 = await leer(a.getByTestId('qr-retiro')); paso('pedido listo con aviso');
 
   // La barra lee el QR con la cámara de verdad: el video de la cámara es la pantalla del celular.
   const cuadro = `${OUT}/qr-camara.png`; await a.getByTestId('qr-retiro').screenshot({ path: cuadro });
@@ -87,7 +88,7 @@ try {
   const w = await staff('barra', TAB, nav2); await w.getByRole('button', { name: 'Escanear y entregar' }).click(); await w.getByText(/Entrega a Andrés.*sumó 5 likes/).waitFor(); await foto(w, '14-entrega'); await nav2.close();
   await a.getByText(/sumaste 5 likes/).first().waitFor(); paso('entrega con cámara: likes e inventario');
 
-  await a.goto('http://127.0.0.1:8090/chats'); await a.getByRole('button', { name: 'Abrir match con Cami' }).click(); await a.getByRole('button', { name: 'Ver match' }).click(); await a.getByRole('button', { name: 'Invitar algo de la barra' }).click();
+  await a.goto('http://127.0.0.1:8090/chats'); await a.getByRole('button', { name: 'Abrir match con Cami' }).first().click(); await a.getByRole('button', { name: 'Ver match' }).click(); await a.getByRole('button', { name: 'Invitar algo de la barra' }).click();
   await a.getByRole('button', { name: 'Agregar Mocktail maracuyá' }).filter({ visible: true }).click(); await a.getByRole('button', { name: 'Invitar por $3.000 con Webpay' }).click(); await b.getByText('Andrés te invita: Mocktail maracuyá').waitFor({ timeout: 15000 }); await foto(b, '15-invitacion'); await b.getByRole('button', { name: 'Agua mineral 500 ml' }).click(); await b.getByRole('button', { name: 'Aceptar: Agua mineral 500 ml' }).click(); await v.locator('.ped li', { hasText: '1Agua mineral 500 ml' }).first().waitFor(); paso('invitación aceptada con otro producto');
   }
   if (desde < 5) {
@@ -100,7 +101,7 @@ try {
   await v.getByRole('button', { name: 'Venta manual', exact: true }).click(); await v.getByRole('button', { name: 'Agregar Pisco sour' }).click(); await foto(v, '28-manual'); await v.getByRole('button', { name: 'Efectivo' }).click(); await v.getByText(/Venta #\d+ anotada: \$5\.500/).waitFor(); await v.getByRole('button', { name: 'Anular' }).first().waitFor(); paso('puerta sin app y venta manual');
   await d.getByRole('button', { name: 'Caja de la noche' }).click(); await d.getByRole('cell', { name: 'Efectivo' }).waitFor(); await d.getByLabel(/otra caja/).fill('60000'); await d.getByRole('button', { name: 'Guardar' }).click(); await d.getByText('Guardado. Ya cuenta').waitFor(); await foto(d, '29-caja');
   const [baja] = await Promise.all([d.waitForEvent('download'), d.getByRole('button', { name: 'Descargar para Excel' }).click()]); const csv = readFileSync(await baja.path(), 'utf8'); assert.match(csv, /"Venta manual";"#\d+";"1 Pisco sour";"Efectivo";"5500";"Cobrado"/);
-  await d.getByRole('button', { name: 'Resultados' }).click(); await d.getByText(`6 de ${6 + eran + 1}`).waitFor(); await d.getByText(/frente a sin app/).waitFor(); await foto(d, '30-resultados'); paso('caja, planilla y resultados');
+  await d.getByRole('button', { name: 'Resultados' }).click(); await d.getByText(`6 de ${6 + eran + 1}`).waitFor(); await d.getByText(/frente a sin app/).first().waitFor(); await foto(d, '30-resultados'); paso('caja, planilla y resultados');
   if (desde < 6) {
   await d.getByRole('button', { name: 'Mesas y reservas', exact: true }).click(); await d.getByRole('button', { name: /^Terraza 1/ }).first().click(); await d.getByLabel('A nombre de').fill('Marta'); await d.getByLabel(/^Teléfono/).fill('9 0000 1234'); await d.getByLabel('Personas').fill('5'); await d.getByLabel(/^Abono recibido/).fill('30000'); await foto(d, '31-anotar-mesa'); await d.getByRole('button', { name: 'Reservar mesa' }).click(); await d.getByText(/quedó a nombre de Marta/).waitFor();
   await a.goto('http://127.0.0.1:8090/'); await a.getByRole('button', { name: 'Reservar mesa' }).first().click(); await a.getByText('Elige tu mesa').waitFor(); await a.getByRole('button', { name: 'Terraza 1, Terraza, reservada' }).waitFor(); await a.getByRole('button', { name: 'VIP 1, VIP, libre' }).click(); await a.getByRole('button', { name: /^Pagar abono de \$80\.000 con/ }).click(); await a.getByText('Invita a tu grupo').waitFor(); await foto(a, '32-mi-mesa');
