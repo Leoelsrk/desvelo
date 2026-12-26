@@ -1,10 +1,10 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useAccion, useDesvelo } from '@/lib/datos';
+import { mascara } from '@/lib/fecha';
 import { rpc, sb } from '@/lib/sb';
 import { Boton, c, Campo, Pantalla, T } from '@/ui';
-
-const mascara = (t: string) => { const n = t.replace(/\D/g, '').slice(0, 8); return [n.slice(0, 2), n.slice(2, 4), n.slice(4)].filter(Boolean).join('-'); };
 
 export default function CrearPerfil() {
   const { recargar } = useDesvelo(); const { ocupado, correr } = useAccion();
@@ -17,6 +17,7 @@ export default function CrearPerfil() {
   return <Pantalla sinCabecera><View style={{ gap: 6, paddingTop: 56 }}><T t="gigante">¿Cómo te llamas?</T><T color={c.suave} style={{ fontSize: 17, lineHeight: 25 }}>El resto lo completas tocando opciones, cuando quieras.</T></View>
     <Campo etiqueta="Nombre o apodo" value={nombre} onChangeText={setNombre} maxLength={30} autoComplete="given-name" />
     <Campo etiqueta="Fecha de nacimiento (día-mes-año)" value={nac} onChangeText={(t) => setNac(mascara(t))} keyboardType="number-pad" placeholder="15-03-1998" maxLength={10} />
-    <T t="chico" color={c.suave}>Debe ser igual a la de tu documento de identidad: recepción la revisa en la puerta. No se puede cambiar después, y los demás solo ven tu edad.</T>
+    <T t="chico" color={c.suave}>Debe ser igual a la de tu documento de identidad: recepción la revisa en la puerta. Los demás solo ven tu edad. Al continuar aceptas cómo cuidamos tus datos.</T>
+    <Boton tono="texto" onPress={() => router.push('/privacidad')}>Leer qué hacemos con tus datos</Boton>
     <Boton tono="coral" disabled={ocupado || nombre.trim().length < 2 || nac.length < 10} onPress={crear}>Continuar</Boton><Boton tono="texto" onPress={() => { sb.auth.signOut({ scope: 'local' }); }}>Salir</Boton></Pantalla>;
 }

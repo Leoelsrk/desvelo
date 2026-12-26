@@ -74,8 +74,8 @@ export default function Entrada() {
   const gastados = n ? n.reglas.ingreso + n.extra_ganados + (n.espejo_likes_dados ? n.reglas.espejo : 0) : 0, lleno = gastados ? Math.min(1, n!.likes / gastados) : 0;
   return <Pantalla subirCon={`${n?.entrada_id}${n?.adentro}`}>
     {n && !n.adentro && <><Boleto n={n} />
-      <Fila style={{ alignItems: 'flex-start', gap: 14 }}><Icono n="info" color="#F5C26B" /><View style={{ flex: 1, gap: 2 }}><T fuerte>Falta verificar tu edad en la puerta</T><T color={c.suave}>Muestra este código junto a tu {palabra('documento', n.formato)}. {n.con_match ? `Al entrar recibes ${n.reglas.ingreso} likes. ` : ''}No guardamos foto de tu {palabra('documento', n.formato)}.</T></View></Fila></>}
-    {n && !n.adentro && <EntradaDos n={n} />}
+      <Fila style={{ alignItems: 'flex-start', gap: 14 }}><Icono n="info" color="#F5C26B" /><View style={{ flex: 1, gap: 2 }}><T fuerte>{n.salio_en ? 'Saliste del local' : 'Falta verificar tu edad en la puerta'}</T><T color={c.suave}>{n.salio_en ? 'Mientras estás afuera nadie te ve en la app. Para volver, muestra este mismo código en la puerta.' : <>Muestra este código junto a tu {palabra('documento', n.formato)}. {n.con_match ? `Al entrar recibes ${n.reglas.ingreso} likes. ` : ''}No guardamos foto de tu {palabra('documento', n.formato)}.</>}</T></View></Fila></>}
+    {n && !n.adentro && !n.salio_en && <EntradaDos n={n} />}
     {preguntar && <Pregunta n={n!} />}
     {n?.adentro && <><View style={{ borderRadius: 26, overflow: 'hidden', minHeight: 236, justifyContent: 'flex-end' }}><Portada ruta={n.imagen} clave={n.noche} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra alto="96%" />
         <View style={{ padding: 20, gap: 12 }}><View><T fuerte color={c.menta}>Estás adentro, edad verificada</T><T t="gigante">{n.noche}</T><T color={c.claro}>{n.local}, hasta las {hora(n.cierra, n.formato)}</T></View>

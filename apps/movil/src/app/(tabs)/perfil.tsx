@@ -5,6 +5,8 @@ import { router } from 'expo-router';
 import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Perfil as P, useAccion, useDesvelo } from '@/lib/datos';
+import { mascara } from '@/lib/fecha';
+import { guardarTexto } from '@/lib/guardar';
 import { mensaje, rpc, sb } from '@/lib/sb';
 import { Boton, BotonIcono, c, Caja, Campo, Chips, Fila, Foto, Icono, Pantalla, Retrato, Sombra, T } from '@/ui';
 
@@ -30,6 +32,7 @@ function Seccion({ t, resumen, abierta, children }: { t: string; resumen: string
 export default function Perfil() {
   const { perfil, noche, uid, recargar, avisar } = useDesvelo(); const { ocupado, correr } = useAccion();
   const [txt, setTxt] = useState({ nombre: perfil?.nombre ?? '', ciudad: perfil?.ciudad ?? '', trabajo: perfil?.trabajo ?? '', frase: perfil?.frase ?? '' });
+  const [nac, setNac] = useState<string | null>(null);
   const [ig, setIg] = useState(perfil?.instagram ?? '');
   const [fotos, setFotos] = useState<FotoG[]>([]); const [consent, setConsent] = useState<string | null>(null); const [borrar, setBorrar] = useState(false);
   const [sens, setSens] = useState({ situacion: perfil?.situacion ?? null, genero: perfil?.genero ?? null, mostrar: perfil?.mostrar ?? null });
@@ -79,6 +82,10 @@ export default function Perfil() {
       {haySens && <Boton tono="texto" disabled={ocupado} onPress={() => correr(async () => { await rpc('borrar_sensibles'); setSens({ situacion: null, genero: null, mostrar: null }); await recargar(); avisar({ texto: 'Datos sensibles borrados.' }); })}>Borrar mis datos sensibles</Boton>}</Seccion>
     <Seccion t="Privacidad y cuenta" resumen={perfil.invisible ? 'Estás invisible' : 'Visibilidad, sesión y eliminar cuenta'}>
       <Boton tono="linea" disabled={ocupado} onPress={() => guardar({ invisible: !perfil.invisible })}>{perfil.invisible ? 'Volver a mostrarme' : 'Ponerme invisible por un rato'}</Boton>
+      <Boton tono="linea" onPress={() => router.push('/privacidad')}>Qué hacemos con tus datos</Boton>
+      <Boton tono="linea" disabled={ocupado} onPress={() => correr(async () => { const t = await guardarTexto('mis-datos-desvelo.json', JSON.stringify(await rpc('mis_datos'), null, 2)); if (t) avisar({ texto: t }); })}>Descargar una copia de mis datos</Boton>
+      {nac === null ? <Boton tono="linea" onPress={() => setNac('')}>Corregir mi fecha de nacimiento</Boton> : <View style={{ gap: 10 }}><Campo etiqueta="Fecha de nacimiento (día-mes-año)" value={nac} keyboardType="number-pad" placeholder="15-03-1998" maxLength={10} onChangeText={(t) => setNac(mascara(t))} /><T t="chico" color={c.suave}>Solo se puede antes de tu primera entrada. Después, la puerta ya la revisó con tu documento.</T>
+        <Boton disabled={ocupado || nac.length < 10} onPress={() => correr(async () => { await rpc('corregir_nacimiento', { p_fecha: nac.split('-').reverse().join('-') }); setNac(null); await recargar(); avisar({ texto: 'Fecha corregida.' }); })}>Guardar fecha</Boton><Boton tono="texto" onPress={() => setNac(null)}>Volver</Boton></View>}
       <Boton tono="linea" onPress={() => { sb.auth.signOut({ scope: 'local' }); }}>Cerrar sesión</Boton>
       {borrar ? <View style={{ gap: 10 }}><T t="sub">¿Eliminar tu cuenta?</T><T color={c.suave}>Se borran tu perfil, fotos, matches y mensajes. Pierdes tu entrada y tus pedidos sin retirar. No se puede deshacer.</T><Boton tono="ayuda" disabled={ocupado} onPress={() => correr(async () => { await rpc('eliminar_cuenta'); await sb.auth.signOut({ scope: 'local' }); })}>Eliminar definitivamente</Boton><Boton tono="texto" onPress={() => setBorrar(false)}>Volver</Boton></View> : <Boton tono="texto" onPress={() => setBorrar(true)}>Eliminar mi cuenta</Boton>}</Seccion>
   </Pantalla>;

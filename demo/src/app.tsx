@@ -17,6 +17,7 @@ import Pedidos from '../../apps/movil/src/app/(tabs)/pedidos';
 import Perfil from '../../apps/movil/src/app/(tabs)/perfil';
 import Ingresar from '../../apps/movil/src/app/ingresar';
 import CrearPerfil from '../../apps/movil/src/app/crear-perfil';
+import Privacidad from '../../apps/movil/src/app/privacidad';
 import Ayuda from '../../apps/movil/src/app/ayuda';
 import EspejoApp from '../../apps/movil/src/app/espejo';
 import Match from '../../apps/movil/src/app/match/[id]';
@@ -25,7 +26,7 @@ import Llegada from '../../apps/movil/src/app/l/[codigo]';
 import LlegadaCodigo from '../../apps/movil/src/app/c/[codigo]';
 import ReservarMesa from '../../apps/movil/src/app/mesa/[id]';
 
-registrar({ '(tabs)': Pestanas, index: Entrada, explorar: Explorar, chats: Chats, barra: Barra, pedidos: Pedidos, perfil: Perfil, ingresar: Ingresar, 'crear-perfil': CrearPerfil, ayuda: Ayuda, espejo: EspejoApp, 'match/[id]': Match, 'chat/[id]': Chat, 'l/[codigo]': Llegada, 'c/[codigo]': LlegadaCodigo, 'mesa/[id]': ReservarMesa });
+registrar({ '(tabs)': Pestanas, index: Entrada, explorar: Explorar, chats: Chats, barra: Barra, pedidos: Pedidos, perfil: Perfil, ingresar: Ingresar, 'crear-perfil': CrearPerfil, privacidad: Privacidad, ayuda: Ayuda, espejo: EspejoApp, 'match/[id]': Match, 'chat/[id]': Chat, 'l/[codigo]': Llegada, 'c/[codigo]': LlegadaCodigo, 'mesa/[id]': ReservarMesa });
 const yo = () => sesiones.movil.uid;
 
 async function ejemplo() {
@@ -81,7 +82,7 @@ async function respuestas() {
   for (const s of await root(`select s.match_id, case when m.a = $1 then m.b else m.a end as otra from instagram_compartido s join matches m on m.id = s.match_id where s.user_id = $1`, [u])) luego(`g${s.match_id}`, 2500, () => llamar(s.otra, 'compartir_instagram', { p_match: s.match_id, p_si: true }));
   for (const p of await root(`select id, retira, estado from pedidos where $1 in (comprador, retira) and estado in ('invitacion','pagado','preparando','listo')`, [u])) {
     if (p.estado === 'invitacion' && p.retira !== u) luego(`i${p.id}`, 3000, () => llamar(p.retira, 'responder_invitacion', { p_pedido: p.id, p_acepta: true }));
-    if (p.estado === 'pagado' || p.estado === 'preparando') luego(p.estado + p.id, p.estado === 'pagado' ? 3500 : 5000, async () => llamar(await equipo('barra'), 'barra_avanzar', { p_pedido: p.id }));
+    if (p.estado === 'pagado' || p.estado === 'preparando') luego(p.estado + p.id, p.estado === 'pagado' ? 3500 : 5000, async () => llamar(await equipo('barra'), 'barra_avanzar', { p_pedido: p.id, p_desde: p.estado }));
     if (p.estado === 'listo' && p.retira !== u) luego(`r${p.id}`, 5000, async () => { const qr = await llamar(p.retira, 'qr_retiro', { p_pedido: p.id }); await llamar(await equipo('barra'), 'barra_entregar', { p_qr: qr }); });
   }
 }

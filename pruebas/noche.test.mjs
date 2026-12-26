@@ -327,6 +327,44 @@ test('puerta: las personas sin la app cuentan para el aforo', async () => {
   assert.ok((await S.recepcion.from('conteo_puerta').select('*')).error, 'el conteo no se toca directo');
 });
 
+test('noche real: rechazo con memoria, salida y regreso, retiro sin código y entrega deshecha', async () => {
+  const est = () => rpc(S.recepcion, 'puerta_estado', { p_local: id.local }), base = (await est()).adentro, antes = await likes('ana');
+  // Sale con su entrada y deja de aparecer; al volver entra con el mismo código.
+  const { qr } = await rpc(S.ana, 'qr_entrada', { p_entrada: id.ent_ana }), leida = await rpc(S.recepcion, 'puerta_escanear', { p_qr: qr }); assert.equal(leida.usada, true); assert.equal(leida.salio_en, null);
+  await falla(rpc(S.barra, 'puerta_paso', { p_vuelve: false, p_entrada: id.ent_ana }), /rol/);
+  assert.equal(await rpc(S.recepcion, 'puerta_paso', { p_vuelve: false, p_entrada: id.ent_ana }), base - 1); await falla(rpc(S.recepcion, 'puerta_paso', { p_vuelve: false, p_entrada: id.ent_ana }), /afuera/);
+  await falla(rpc(S.ana, 'explorar'), /modo noche/); assert.equal((await rpc(S.ana, 'mi_noche')).adentro, false);
+  assert.equal(await rpc(S.recepcion, 'puerta_paso', { p_vuelve: true, p_entrada: id.ent_ana }), base); assert.equal((await rpc(S.ana, 'mi_noche')).adentro, true);
+  assert.equal(await rpc(S.recepcion, 'puerta_salidas', { p_local: id.local, p_cantidad: 2 }), base - 2); await falla(rpc(S.recepcion, 'puerta_salidas', { p_local: id.local, p_cantidad: 9 }), /adentro sin la app/);
+  assert.equal(await rpc(S.recepcion, 'puerta_salidas', { p_local: id.local, p_cantidad: 2, p_vuelve: true }), base); await falla(rpc(S.recepcion, 'puerta_salidas', { p_local: id.local, p_vuelve: true }), /afuera/);
+  // Muchos toques llegan juntos y se suman todos.
+  const sin = (await est()).sin_app; assert.equal(await rpc(S.recepcion, 'puerta_sin_app', { p_local: id.local, p_cantidad: 5 }), sin + 5); assert.equal(await rpc(S.recepcion, 'puerta_sin_app', { p_local: id.local, p_cantidad: 5, p_corregir: true }), sin);
+  // Rechazada: la pantalla lo muestra y la base no la deja pasar por descuido. Un menor no pasa nunca.
+  await q("update entradas set estado = 'vigente', ingreso_en = null where id = $1", [id.ent_ana]);
+  const leer = async () => rpc(S.recepcion, 'puerta_escanear', { p_qr: (await rpc(S.ana, 'qr_entrada', { p_entrada: id.ent_ana })).qr });
+  await leer(); await rpc(S.recepcion, 'puerta_rechazar', { p_entrada: id.ent_ana, p_motivo: 'Estado de ebriedad' }); assert.equal((await leer()).rechazo.motivo, 'Estado de ebriedad');
+  await falla(rpc(S.recepcion, 'puerta_confirmar', { p_entrada: id.ent_ana }), /ya rechazó/);
+  const nac = (await uno('select nacimiento::text n from perfiles where user_id = $1', [id.ana])).n; await q("update perfiles set nacimiento = current_date - interval '16 years' where user_id = $1", [id.ana]);
+  await falla(rpc(S.recepcion, 'puerta_confirmar', { p_entrada: id.ent_ana, p_pese: true }), /No cumple/); await q('update perfiles set nacimiento = $2 where user_id = $1', [id.ana, nac]);
+  await q("delete from likes_movimientos where user_id = $1 and tipo = 'ingreso'", [id.ana]); await rpc(S.recepcion, 'puerta_confirmar', { p_entrada: id.ent_ana, p_pese: true }); assert.equal(await likes('ana'), antes); assert.equal((await est()).adentro, base);
+  assert.equal((await rpc(S.admin, 'resumen_noche', { p_noche: id.noche })).rechazos[0].motivo, 'Estado de ebriedad');
+
+  // Barra: el segundo toque no avanza otra vez, la clave sirve si la cámara falla y una entrega equivocada se deshace.
+  const stock = async () => Number((await uno('select stock from insumos where id = $1', [id.pisco])).stock), s0 = await stock();
+  const p = (await pedir('ana', [{ producto_id: id.sour, cantidad: 1 }])).pedido_id;
+  assert.equal(await rpc(S.barra, 'barra_avanzar', { p_pedido: p, p_desde: 'pagado' }), 'preparando'); assert.equal(await rpc(S.barra, 'barra_avanzar', { p_pedido: p, p_desde: 'pagado' }), 'preparando');
+  await rpc(S.barra, 'barra_avanzar', { p_pedido: p, p_desde: 'preparando' });
+  const { clave } = await rpc(S.ana, 'retiro', { p_pedido: p }); assert.match(clave, /^\d{4}$/); await falla(rpc(S.beto, 'retiro', { p_pedido: p }), /listo/);
+  await falla(rpc(S.barra, 'barra_entregar_mano', { p_pedido: p, p_clave: clave === '1111' ? '2222' : '1111' }), /no es del pedido/); await falla(rpc(S.recepcion, 'barra_entregar_mano', { p_pedido: p }), /rol/);
+  const l0 = await likes('ana'), en = await rpc(S.barra, 'barra_entregar_mano', { p_pedido: p, p_clave: clave }); assert.equal(await likes('ana'), l0 + en.likes); assert.equal(await stock(), s0 - 90);
+  assert.equal((await rpc(S.barra, 'barra_cola', { p_local: id.local })).entregados[0].id, p); await rpc(S.barra, 'barra_deshacer', { p_pedido: p }); assert.equal(await stock(), s0); assert.equal(await likes('ana'), l0); await falla(rpc(S.barra, 'barra_deshacer', { p_pedido: p }), /volver atrás/);
+  // Alcohol en pausa: tampoco se entrega lo que ya estaba pagado, y se puede levantar.
+  await rpc(S.barra, 'barra_alcohol', { p_entrada: id.ent_ana, p_pausar: true }); assert.equal((await rpc(S.barra, 'barra_cola', { p_local: id.local })).pausados[0].nombre, 'ana'); await falla(rpc(S.barra, 'barra_entregar_mano', { p_pedido: p }), /en pausa/);
+  await rpc(S.barra, 'barra_alcohol', { p_entrada: id.ent_ana, p_pausar: false });
+  const vieja = await rpc(S.ana, 'qr_retiro', { p_pedido: p }), [a, b, c, w] = vieja.split('.'), t = [a, b, c, w - 2].join('.'); await falla(rpc(S.barra, 'barra_entregar', { p_qr: `${t}.${(await uno('select privado.firmar($1) f', [t])).f}` }), /captura/);
+  await rpc(S.barra, 'barra_rechazar', { p_pedido: p, p_motivo: 'Otro' });
+});
+
 test('venta manual: cobra una vez, descuenta inventario, no da likes y se puede anular', async () => {
   const stock = async () => Number((await uno(`select stock from insumos where id=$1`, [id.pisco])).stock);
   const antes = await stock(), clave = randomUUID(), v = { p_local: id.local, p_items: [{ producto_id: id.sour, cantidad: 2 }], p_medio: 'efectivo', p_clave: clave };
@@ -568,7 +606,7 @@ test('ventanilla: el boleto entra una vez, pasa a la app sin pagar y no cuenta d
   const v = await rpc(S.caja, 'ventanilla_vender', venta), [uno_, dos] = v.codigos; assert.equal(v.total, 18000); assert.deepEqual((await rpc(S.caja, 'ventanilla_vender', venta)).codigos, v.codigos, 'repetir el envío no vende de nuevo'); assert.equal(await van(), base);
   assert.ok((await S.caja.from('boletos').select('*')).error, 'los códigos no se leen directo'); await falla(rpc(S.caja, 'puerta_boleto', { p_local: id.local, p_codigo: uno_ }), /rol/);
   const b = await rpc(S.recepcion, 'puerta_boleto', { p_local: id.local, p_codigo: uno_ }); assert.equal(await rpc(S.recepcion, 'puerta_boleto_entra', { p_boleto: b.boleto_id }), base + 1);
-  await falla(rpc(S.recepcion, 'puerta_boleto', { p_local: id.local, p_codigo: uno_ }), /ya se usó/); await falla(rpc(S.recepcion, 'puerta_boleto_entra', { p_boleto: b.boleto_id }), /ya se usó/);
+  assert.equal((await rpc(S.recepcion, 'puerta_boleto', { p_local: id.local, p_codigo: uno_ })).usada, true); await falla(rpc(S.recepcion, 'puerta_boleto_entra', { p_boleto: b.boleto_id }), /ya se usó/);
   // Del papel al teléfono: una sola persona por boleto.
   const pasar = async (p, codigo) => { await rpc(S[p], 'canjear_codigo', { p_codigo: codigo.toLowerCase() }); const n = await rpc(S[p], 'mi_noche'); return rpc(S.recepcion, 'puerta_escanear', { p_qr: (await rpc(S[p], 'qr_entrada', { p_entrada: n.entrada_id })).qr }); };
   const g = await pasar('gina', dos); assert.equal(g.ya_entro, null); await falla(rpc(S.hugo, 'canjear_codigo', { p_codigo: dos }), /Otra persona/);
@@ -897,6 +935,20 @@ test('cierre: se apaga todo, se reembolsa lo pendiente y las fotos quedan por bo
   assert.equal(await por(), false, 'con denuncia abierta se guarda');
   await rpc(S.admin, 'resolver_denuncia', { p_denuncia: id.denuncia, p_suspender: true });
   assert.equal(await por(), true);
+});
+
+test('personas: el género no se prueba varias veces, los datos se copian y los mensajes vencen', async () => {
+  const d = await rpc(S.ana, 'mis_datos'); assert.equal(d.perfil.nombre, 'ana'); assert.ok(d.entradas.length); assert.ok(!JSON.stringify(d).includes(id.beto), 'no trae a otras personas');
+  await q("update noches set cierra = now() - interval '31 days', abre = now() - interval '31 days 6 hours' where id = $1", [id.noche]); assert.ok((await q('select 1 from mensajes q join matches m on m.id = q.match_id where m.noche_id = $1', [id.noche])).length);
+  await rpc(root, 'tarea_cerrar_vencidas'); assert.equal((await q('select 1 from mensajes q join matches m on m.id = q.match_id where m.noche_id = $1', [id.noche])).length, 0); assert.ok((await q('select 1 from matches where noche_id = $1', [id.noche])).length);
+});
+
+test('suspensión: borrar la cuenta y volver con el mismo teléfono no la quita', async () => {
+  const { d } = await uno("select id d from denuncias where sobre = $1 and estado = 'suspendida' limit 1", [id.ana]) ?? {}; assert.ok(d); const h = (await uno('select privado.huella($1) h', [id.ana])).h;
+  await q('insert into suspensiones_huella (local_id, huella) values ($1, $2)', [id.local, h]); await q('delete from suspensiones where user_id = $1', [id.ana]);
+  await q('create temp table guardado as select * from perfiles where user_id = $1', [id.ana]); await q('delete from perfiles where user_id = $1', [id.ana]); await q('insert into perfiles select * from guardado');
+  assert.equal((await uno('select privado.suspendido($1, $2) s', [id.local, id.ana])).s, true);
+  await rpc(S.admin, 'levantar_suspension', { p_denuncia: d }); assert.equal((await uno('select privado.suspendido($1, $2) s', [id.local, id.ana])).s, false); assert.equal((await q('select 1 from suspensiones_huella')).length, 0);
 });
 
 test('eliminar cuenta borra a la persona y deja las ventas anónimas', async () => {

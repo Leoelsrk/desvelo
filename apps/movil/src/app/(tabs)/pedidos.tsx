@@ -13,12 +13,13 @@ const PASOS = ['pagado', 'preparando', 'listo', 'entregado'];
 const TXT = ['Pagado, en la fila de la barra', 'En preparación', 'Listo para retirar', 'Retirado'];
 
 function Retiro({ p }: { p: Pedido }) {
-  const [qr, setQr] = useState('');
-  useEffect(() => { let v = true, t: ReturnType<typeof setTimeout>; const f = () => rpc<string>('qr_retiro', { p_pedido: p.id }).then((x) => v && setQr(x)).catch(() => { if (v) t = setTimeout(f, 3000); }); f(); return () => { v = false; clearTimeout(t); }; }, [p.id]);
+  const [r, setR] = useState<{ qr: string; clave: string } | null>(null), qr = r?.qr;
+  // El código cambia cada pocos minutos: una captura guardada no sirve para retirar.
+  useEffect(() => { let v = true, t: ReturnType<typeof setTimeout>; const f = () => rpc<{ qr: string; clave: string }>('retiro', { p_pedido: p.id }).then((x) => { if (v) { setR(x); t = setTimeout(f, 60000); } }).catch(() => { if (v) t = setTimeout(f, 3000); }); f(); return () => { v = false; clearTimeout(t); }; }, [p.id]);
   return <View style={{ backgroundColor: '#fff', borderRadius: 26, overflow: 'hidden' }}>
     <View style={{ backgroundColor: c.menta, padding: 18, alignItems: 'center' }}><T fuerte color="#0B3324">Listo. Retira en {p.estacion}</T><T t="gigante" color="#0B3324" style={{ fontSize: 46, lineHeight: 50 }}>#{p.codigo}</T></View>
     <View style={{ padding: 18, alignItems: 'center', gap: 10 }}>{qr ? <View testID="qr-retiro" accessible accessibilityLabel="Código QR de retiro" style={{ padding: 8, backgroundColor: '#fff' }}><QR value={qr} size={200} backgroundColor="#fff" color={c.negro} ecl="M" /></View> : <View style={{ height: 216 }} />}
-      <T color="#4A3F66" style={{ textAlign: 'center' }}>Muestra este código en la barra. Te lo entregan sin hacer fila.</T></View></View>;
+      <T color="#4A3F66" style={{ textAlign: 'center' }}>Muestra este código en la barra. Te lo entregan sin hacer fila.</T>{!!r && <T color="#4A3F66" style={{ textAlign: 'center' }}>Si no lo leen, di esta clave: <T fuerte color={c.negro}>{r.clave}</T></T>}</View></View>;
 }
 
 /** Falta pagarlo en la caja: el número es lo único que hay que decir. */

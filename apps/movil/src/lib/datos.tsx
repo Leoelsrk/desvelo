@@ -7,7 +7,7 @@ import { mensaje, rpc, sb } from './sb';
 
 export type Noche = {
   formato?: Formato;
-  entrada_id: string; tipo: string; adentro: boolean; ingreso_en: string | null; noche_id: string; noche: string; abre: string; cierra: string;
+  entrada_id: string; tipo: string; adentro: boolean; ingreso_en: string | null; salio_en?: string | null; noche_id: string; noche: string; abre: string; cierra: string;
   local_id: string; local: string; contacto: string | null; suspendido: boolean; alcohol_bloqueado: boolean; likes: number; extra_ganados: number;
   reglas: { ingreso: number; espejo: number; pedido: number; tope: number };
   espejo: { id: string; ruta: string; visibilidad: 'todos' | 'matches' } | null; espejo_likes_dados: boolean;

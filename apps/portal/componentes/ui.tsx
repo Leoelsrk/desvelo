@@ -20,7 +20,7 @@ export function useAccion() {
     catch (e) { setAviso({ t: mensaje(e), mal: true }); }
     finally { enCurso.current = false; setOcupado(false); }
   };
-  return { ocupado, correr, setAviso, aviso: <div role="status" aria-live="polite">{aviso && <p className={`aviso ${aviso.mal ? 'mal' : ''}`}>{aviso.t}</p>}</div> };
+  return { ocupado, correr, setAviso, fallo: !!aviso?.mal, aviso: <div role="status" aria-live="polite">{aviso && <p className={`aviso ${aviso.mal ? 'mal' : ''}`}>{aviso.t}</p>}</div> };
 }
 
 export const Error_ = ({ t }: { t: string }) => (t ? <p className="aviso mal" role="alert">{t}</p> : null);
