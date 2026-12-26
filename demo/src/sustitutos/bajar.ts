@@ -1,6 +1,6 @@
 // Dentro del visor de la demo, guardar un archivo pasa por un permiso de quien mira.
 const visor = (window as any).claude?.use?.('downloads'); // se pide al abrir: el visor puede tardar en responder
-export { MEDIO, planilla } from '../../../apps/portal/lib/bajar';
+export { enPlanilla, MEDIO, planilla } from '../../../apps/portal/lib/bajar';
 export async function bajar(b: Blob, nombre: string) {
   if (visor) {
     const d = await Promise.race([visor, new Promise((si) => setTimeout(() => si(null), 8000))]) as any; if (!d) throw new Error('Esta vista de la demo no permite descargar. En el sistema real se guarda en tu equipo.');
