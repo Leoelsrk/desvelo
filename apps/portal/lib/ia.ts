@@ -11,7 +11,8 @@ export type DelPlan = 'tarjetas' | 'horas' | 'plan';
 export type Propuesta = { que: string; mas: string; en: DelPlan | 'pedido' | 'llegada' | 'turnos' | 'persona' | 'documento' | 'pago' | 'conteo' | 'informe' | 'gestion' | `c_${'pago' | 'anular' | 'cobro' | 'estado' | 'ficha' | 'aviso' | 'cliente' | 'lugar'}`; id?: string; pon?: Fila; quita?: true; ojo?: string; necesita?: [id: string, nombre: string][]; calculo?: Calculo };
 /** Mensaje escrito para mandar por correo o WhatsApp. `a` dice de dónde sacar el contacto, que la IA no ve. */
 export type Borrador = { nombre: string; a?: [tabla: string, id: string]; asunto: string; texto: string };
-export type Respuesta = { texto: string; propuestas: Propuesta[]; mensajes: Borrador[]; abrir: string; omitidas: number; usadas: number; tope: number; propia?: boolean; calculos?: Calculo[] };
+/** `lugar`: lo que piden es de otro lugar de la misma persona, y hay que preguntar allá. `en`: de qué lugar es esta respuesta. */
+export type Respuesta = { texto: string; propuestas: Propuesta[]; mensajes: Borrador[]; abrir: string; omitidas: number; usadas: number; tope: number; propia?: boolean; calculos?: Calculo[]; lugar?: { id: string; nombre: string }; en?: { id: string; nombre: string } };
 export const LARGO = 2000;
 
 const SUPUESTOS = { personas: ['Personas que se esperan', 2e5], precio: ['Precio de la entrada', 5e6], gasto: ['Gasto por persona en la barra', 5e6], mesas: ['Mesas reservadas', 1e9], auspicio: ['Auspicios', 1e9] } as const;

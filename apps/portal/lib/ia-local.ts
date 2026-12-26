@@ -24,6 +24,7 @@ Cómo responder
 - No puedes pagar, firmar, contratar, despedir ni enviar mensajes. Los mensajes los dejas escritos para que la persona los mande desde su correo o WhatsApp.
 - Los mensajes y comentarios del Instagram del local se contestan en la sección instagram, donde ya hay respuestas preparadas. Tú no los ves aquí.
 - No ves fotos, mensajes, coincidencias ni denuncias de los clientes. Si preguntan por eso, dilo.
+- "ahora" es la noche en curso. "otros_lugares" resume los demás locales y eventos especiales de esta persona: con eso basta para comparar o decir cómo van. Si piden cambiar algo o ver el detalle de uno de ellos, pon su id en "lugar", deja las listas vacías y responde solo "Voy a ese lugar": el sistema te pregunta de nuevo con los datos de allá. Si lo que piden es de este lugar, "lugar" va "". Nunca mezcles datos de dos lugares en una propuesta.
 
 Cómo proponer
 - Todo cambio va como propuesta en las listas de abajo. La persona la revisa y toca Aplicar. Nunca digas que ya quedó hecho: di "te dejé listo" o "revisa y aplica".
@@ -54,7 +55,7 @@ const FORMA = { respuesta: texto,
   turnos: lista(forma({ evento: texto, puesto: texto, cantidad: entero, entra: texto, sale: texto, valor: entero, personas: lista(texto) })), personas: lista(forma({ nombre: texto, puesto: texto, trato: { type: 'string', enum: Object.keys(TRATOS) }, valor: entero, telefono: texto, correo: texto })),
   documentos: lista(forma({ tipo: { type: 'string', enum: [...TIPOS] }, nombre: texto, de: texto, estado: { type: 'string', enum: ['falta', 'tramite', 'listo'] }, vence: texto, monto: entero, retencion: entero, folio: texto, nota: texto })),
   pagos: lista(forma({ de: texto, monto: entero, medio: { type: 'string', enum: [...MEDIOS] }, nota: texto })), conteos: lista(forma({ insumo: texto, queda: numero, medida: texto })), mensajes: lista(forma({ para: texto, asunto: texto, texto })),
-  informes: lista(forma({ titulo: texto, para: texto, desde: texto, hasta: texto, partes: lista({ type: 'string', enum: BLOQUES.map((b) => b[0]) }), comentario: texto })), ...FORMA_GESTION, abrir: { type: 'string', enum: ['', ...Object.keys(SECCIONES)] } };
+  informes: lista(forma({ titulo: texto, para: texto, desde: texto, hasta: texto, partes: lista({ type: 'string', enum: BLOQUES.map((b) => b[0]) }), comentario: texto })), ...FORMA_GESTION, lugar: texto, abrir: { type: 'string', enum: ['', ...Object.keys(SECCIONES)] } };
 
 const CON_ID = ['eventos', 'personas', 'turnos', 'proveedores', 'pedidos', 'insumos', 'artistas', 'presentaciones'];
 /** Los id completos gastan texto y se copian mal: a la IA van ocho letras. */
@@ -84,6 +85,7 @@ export function validar(o: Fila | null | undefined, d: Fila): Omit<Respuesta, 'u
   const prov = (v: unknown) => { const p = hallar('proveedores', v), nombre = p?.nombre ?? txt(v, 80); return nombre && !(!p && /^[0-9a-f]{8}$/.test(nombre)) ? { proveedor_id: p?.id ?? null, proveedor: nombre, dias: p?.dias_pago ?? 0 } : null; };
   const nuevo = (p: Fila) => (p.proveedor_id ? undefined : `${p.proveedor} no está entre tus proveedores. Al aplicar se agrega, y después le pones su correo.`), sueltos = (i: Fila[]) => { const s = i.filter((x) => !x.insumo_id).map((x) => x.nombre); return s.length ? `${s.join(', ')}: no ${s.length === 1 ? 'está' : 'están'} en el inventario, así que no se ${s.length === 1 ? 'suma' : 'suman'} al stock.` : undefined; };
 
+  const lugar = hallar('otros_lugares', o?.lugar); if (lugar) return { texto: limpio(o?.respuesta).slice(0, 8000) || `Voy a ${lugar.nombre}.`, propuestas: [], mensajes: [], abrir: '', omitidas: 0, lugar: { id: lugar.id, nombre: lugar.nombre } };
   // Primero lo que se crea: un evento o un artista nuevo ya sirve para las propuestas que siguen.
   const ges = validarGestion(cada('gestiones', true, 60), d); l.push(...ges.propuestas); omitidas += ges.omitidas;
   for (const x of cada('pedidos', !!puede.proveedores)) { const p = prov(x.proveedor), i = cosas(x.items), e = evento(x.evento), para = fechaOk(x.para); if (!p || !i.length) { no(); continue; }

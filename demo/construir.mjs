@@ -23,7 +23,7 @@ for (const [de, a, veces] of cambios) { const n = (sql.match(de) ?? []).length; 
 // El portal vive en su propio espacio de estilos, y sus medidas de pantalla pasan a ser las de su panel.
 const css = readFileSync(join(raiz, 'apps/portal/app/globals.css'), 'utf8')
   .replace(/^:root\{/m, ':host{').replace(/^body\{/m, '.cuerpo{').replace(/@media print\{.*\}\n?$/m, '')
-  .replace(/@media\(max-width:/g, '@container (max-width:').replace(/min-height:100dvh/g, 'min-height:var(--alto)').replace(/height:100dvh/g, 'height:var(--alto)').replace(/62dvh/g, 'calc(var(--alto)*.62)');
+  .replace(/@media\(max-width:/g, '@container (max-width:').replace(/min-height:100dvh/g, 'min-height:var(--alto)').replace(/height:100dvh/g, 'height:var(--alto)').replace(/62dvh/g, 'calc(var(--alto)*.62)').replace(/100dvh/g, 'var(--alto)');
 
 const s = (f) => join(aqui, 'src/sustitutos', f);
 const nombres = {

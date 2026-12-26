@@ -22,7 +22,7 @@ function Nuevo({ local, listo, cancelar }: { local: string; listo: (id: string, 
 }
 
 /** Un total por moneda: los pesos y los euros no se suman. */
-function total(l: Fila[], f: (x: Fila) => number) { const m = new Map<string, [number, Formato]>(); for (const x of l) m.set(x.formato.moneda, [(m.get(x.formato.moneda)?.[0] ?? 0) + f(x), x.formato]); const t = [...m.values()].filter(([n], i) => n || !i || m.size === 1).map(([n, g]) => clp(n, g)); return t.join(' y ') || clp(0); }
+export function total(l: Fila[], f: (x: Fila) => number) { const m = new Map<string, [number, Formato]>(); for (const x of l) m.set(x.formato.moneda, [(m.get(x.formato.moneda)?.[0] ?? 0) + f(x), x.formato]); const t = [...m.values()].filter(([n], i) => n || !i || m.size === 1).map(([n, g]) => clp(n, g)); return t.join(' y ') || clp(0); }
 
 /** Todos los locales y eventos especiales de la persona, de un vistazo. Cada cifra es de ese lugar. */
 export default function Lugares({ local, ir, recargarLugares }: Ctx) {

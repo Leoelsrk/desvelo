@@ -13,7 +13,7 @@ import { colorDe, marcaDe } from '@/lib/marca';
 import { gruposDe, ROLES, Seccion } from '@/lib/permisos';
 import { Fila, mensaje, ok, rpc, sb, useDatos } from '@/lib/supabase';
 import Acceso from '@/secciones/Acceso';
-import Asistente, { PlanAbierto } from '@/secciones/Asistente';
+import Asistente, { PlanAbierto, saludoDe } from '@/secciones/Asistente';
 import Artistas from '@/secciones/Artistas';
 import Barra from '@/secciones/Barra';
 import Caja from '@/secciones/Caja';
@@ -116,8 +116,8 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
 
   const ir = (k: string) => { location.hash = k; setMenu(false); };
   const grupos = gruposDe(c.rol, c.permisos, modulos, !!c.noches);
-  const mias = grupos.flatMap((g) => g[1]), actual = mias.find((s) => s[0] === sec) ?? mias.find((s) => s[0] !== 'lugares')!, Vista = VISTAS[actual[0]];
-  const vista = <Vista key={actual[0] === 'lugares' ? 'lugares' : c.local_id + actual[0]} local={c.local_id} rol={c.rol} permisos={c.permisos} porEvento={!!c.noches} modulos={modulos} yo={yo} ir={(k, l) => { if (l) elegir(l); ir(k); scrollTo({ top: 0 }); }} plan={plan} recargarLugares={() => cargar(yo)} lugares={cargos.map((x) => ({ id: x.local_id, nombre: x.locales.nombre, tipo: x.locales.tipo, rol: x.rol, permisos: x.permisos }))} />;
+  const mias = grupos.flatMap((g) => g[1]), actual = mias.find((s) => s[0] === sec) ?? mias.find((s) => s[0] !== 'lugares')!, Vista = VISTAS[actual[0]] ?? null, inicio = actual[0] === 'inicio', sitios = cargos.map((x) => ({ id: x.local_id, nombre: x.locales.nombre, tipo: x.locales.tipo, rol: x.rol, permisos: x.permisos }));
+  const vista = Vista && <Vista key={actual[0] === 'lugares' ? 'lugares' : c.local_id + actual[0]} local={c.local_id} rol={c.rol} permisos={c.permisos} porEvento={!!c.noches} modulos={modulos} yo={yo} ir={(k, l) => { if (l) elegir(l); ir(k); scrollTo({ top: 0 }); }} plan={plan} recargarLugares={() => cargar(yo)} lugares={sitios} />;
 
   const ayuda = actual[0] === 'seguridad' ? null : <Alertas avisos={avisos} recargar={alertas.recargar} suena ver={mias.some((s) => s[0] === 'seguridad') ? () => ir('seguridad') : undefined} />;
   // Puestos de trabajo: una tarea, botones grandes y fondo oscuro para no encandilar en el local.
@@ -134,8 +134,8 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
       {elegirLocal}<nav aria-label="Secciones">{grupos.map(([t, s]) => <div key={t} className="grupo">{t !== 'Todos' && <p>{t}</p>}{s.map(boton)}{t === 'Local' && c.rol === 'admin' && hay('espejo') && <button onClick={() => ir('espejo')}><Icono n="espejo" /><span>Abrir espejo</span></button>}</div>)}</nav>
       <div className="pie"><div><b>{c.nombre}</b><span>{c.locales?.nombre}</span></div><button onClick={salir}>Salir</button></div>
     </aside>
-    <main><div className="cab"><h1>{actual[1]}</h1><span className="suave">{actual[0] === 'lugares' ? 'Solo lo ve administración' : `${c.locales?.nombre}, ${c.noches ? (c.noches.length === 1 ? 'solo un evento' : `solo ${c.noches.length} eventos`) : ROLES[c.rol][0].toLowerCase()}`}</span>{actual[0] !== 'lugares' && mias.some((s) => s[0] === 'normas') && <Semaforo d={ley} ver={() => ir('normas')} aqui={actual[0] === 'normas'} />}{conIa && !ia && <button className="b p abre-ia" onClick={() => setIa(true)}><Icono n="chispa" s={18} />Asistente</button>}</div>{deCuenta}{ayuda}{vista}
-      {conIa && <Asistente key={c.local_id} local={c.local_id} nombre={c.locales?.nombre} rol={c.rol} permisos={c.permisos} abierto={ia} cerrar={() => setIa(false)} plan={plan} ir={(k) => { ir(k); if (matchMedia('(max-width:1000px)').matches) setIa(false); scrollTo({ top: 0 }); }} />}</main>
-    <nav className="inferior" aria-label="Accesos rápidos">{(mias.length <= 4 ? mias : mias.filter((s) => ['resumen', 'puerta', 'barra', 'caja'].includes(s[0]))).map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{CORTOS[s[0]] ?? s[1]}</button>)}<button aria-expanded={menu} onClick={() => setMenu(true)}><Icono n="menu" />Más{ayudas > 0 && <i className="punto">{ayudas}</i>}</button></nav>
+    <main><div className="cab"><h1>{inicio ? saludoDe(c.nombre) : actual[1]}</h1><span className="suave">{actual[0] === 'lugares' ? 'Solo lo ve administración' : `${c.locales?.nombre}, ${c.noches ? (c.noches.length === 1 ? 'solo un evento' : `solo ${c.noches.length} eventos`) : ROLES[c.rol][0].toLowerCase()}`}</span>{actual[0] !== 'lugares' && mias.some((s) => s[0] === 'normas') && <Semaforo d={ley} ver={() => ir('normas')} aqui={actual[0] === 'normas'} />}{conIa && !ia && !inicio && <button className="b p abre-ia" onClick={() => setIa(true)}><Icono n="chispa" s={18} />Asistente</button>}</div>{deCuenta}{ayuda}{vista}
+      {conIa && <Asistente local={c.local_id} lugares={sitios.filter((x) => x.id === c.local_id || x.rol === 'admin')} rol={c.rol} permisos={c.permisos} centro={inicio} abierto={ia} cerrar={() => setIa(false)} plan={plan} ir={(k, l) => { if (l) elegir(l); ir(k); setIa(!matchMedia('(max-width:1000px)').matches); scrollTo({ top: 0 }); }} />}</main>
+    <nav className="inferior" aria-label="Accesos rápidos">{(mias.length <= 4 ? mias : mias.filter((s) => ['inicio', 'resumen', 'puerta', 'barra', 'caja'].includes(s[0])).slice(0, 4)).map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{CORTOS[s[0]] ?? s[1]}</button>)}<button aria-expanded={menu} onClick={() => setMenu(true)}><Icono n="menu" />Más{ayudas > 0 && <i className="punto">{ayudas}</i>}</button></nav>
   </div>;
 }
