@@ -59,7 +59,16 @@ El comando:
 - crea el primer local y su administrador, y muestra la clave **una sola vez**;
 - programa la tarea que cierra noches vencidas y borra las fotos.
 
-Copia las variables en cada proyecto de Vercel y vuelve a desplegar ambos. Las variables se leen al compilar: cambiarlas sin desplegar no tiene efecto. `SUPABASE_SECRET_KEY` y `CRON_SECRET` van **solo en el portal**.
+Copia las variables en cada proyecto de Vercel y vuelve a desplegar ambos. Las variables se leen al compilar: cambiarlas sin desplegar no tiene efecto. `SUPABASE_SECRET_KEY` y `CRON_SECRET` van **solo en el portal**, igual que `ANTHROPIC_API_KEY` si usas el asistente.
+
+### Asistente (opcional)
+
+El asistente del planificador necesita una llave propia de la API de Claude:
+
+1. En https://platform.claude.com crea una cuenta, carga saldo y pon un **límite de gasto mensual**.
+2. Crea una llave y agrégala en Vercel, en el proyecto del **portal**, como `ANTHROPIC_API_KEY`. Vuelve a desplegar. No la mandes por chat ni la guardes en el repositorio.
+
+La cuenta de Anthropic debe permitir retención de datos por 30 días. Cuesta alrededor de US$ 0,10 a 0,20 por pregunta, según el largo; es una estimación, así que revisa el gasto real la primera semana.
 
 ### Huella y rostro
 

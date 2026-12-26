@@ -34,11 +34,12 @@ export const HABITUALES: [string, string][] = [
   ['Extintores', 'Foto con la fecha de carga a la vista'], ['Luces de emergencia', 'Foto encendidas'], ['Certificado eléctrico', ''], ['Contrato de la empresa de seguridad', 'Con las credenciales vigentes de guardias'], ['Seguro del local', ''], ['Derechos de música', ''],
 ];
 
-const DIA = 864e5, dia = (t: string) => { const [a, m, d] = t.split('-').map(Number); return new Date(a, m - 1, d); };
-export const iso = (d: Date | string) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+// Las fechas sin hora se cuentan en UTC y "hoy" es el de Chile: así da lo mismo en un teléfono y en el servidor.
+const DIA = 864e5, dia = (t: string) => new Date(`${t}T00:00:00Z`), chile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
+export const iso = (d: Date | string) => chile.format(new Date(d));
 export const entre = (a: string, b: string) => Math.round((+dia(b) - +dia(a)) / DIA);
-export const mas = (t: string, n: number) => { const d = dia(t); d.setDate(d.getDate() + n); return iso(d); };
-export const corta = (t: string) => { const d = dia(t); return d.toLocaleDateString('es-CL', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }).replace('.', ''); };
+export const mas = (t: string, n: number) => new Date(+dia(t) + n * DIA).toISOString().slice(0, 10);
+export const corta = (t: string) => dia(t).toLocaleDateString('es-CL', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(t.slice(0, 4) !== iso(new Date()).slice(0, 4) && { year: 'numeric' }) }).replace('.', '');
 const dias = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`;
 /** Minutos desde la apertura. Lo que queda fuera de la noche se entiende como preparación, del mismo día. */
 export const desdeAbre = (hora: string, abre: string, cierra: string) => { const a = new Date(abre), [h, m] = hora.split(':').map(Number), x = (h * 60 + m - a.getHours() * 60 - a.getMinutes() + 1440) % 1440; return x > (+new Date(cierra) - +a) / 6e4 + 120 ? x - 1440 : x; };

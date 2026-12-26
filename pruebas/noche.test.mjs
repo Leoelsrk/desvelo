@@ -653,6 +653,19 @@ test('planificador: un plan por evento, permisos, plata real que cuadra con la c
   for (const t of ['planes', 'plan_tarjetas', 'plan_horas']) for (const x of ['plan', 'barra', 'ajeno', 'ana']) assert.equal((await S[x].from(t).select('*')).data?.length ?? 0, 0, `${t} ${x}`);
 });
 
+test('asistente: solo administración, con tope por mes, sin datos de clientes y sin tocar el evento', async () => {
+  await db.query(`update equipo set permisos = '{planificar,papeles,numeros}' where local_id = $1 and user_id = $2`, [id.local, id.plan]);
+  for (const x of ['plan', 'barra', 'recepcion', 'ajeno', 'ana']) await falla(rpc(S[x], 'ia_abrir', { p_noche: id.noche }), /rol/);
+  const usos = () => uno('select count(*)::int as n from ia_usos where local_id = $1', [id.local]); assert.equal((await usos()).n, 0, 'lo rechazado no gasta');
+  const a = await rpc(S.admin, 'ia_abrir', { p_noche: id.noche }), t = JSON.stringify(a.datos); assert.deepEqual([a.usadas, a.tope], [1, 300]); assert.ok(a.datos.tarjetas.length && a.datos.insumos.length && a.datos.equipo.some((e) => e.cargo === 'barra'));
+  for (const x of ['ana', 'beto']) assert.ok(id[x] && !t.includes(id[x]), 'no salen personas de la app'); assert.ok(!/telefono|denuncia|mensaje|match/i.test(Object.keys(a.datos).join()));
+  await db.query('update locales set ia_tope = 1 where id = $1', [id.local]); await falla(rpc(S.admin, 'ia_abrir', { p_noche: id.noche }), /Ya se usaron las 1 preguntas/);
+  await db.query(`update ia_usos set creado = now() - interval '40 days' where local_id = $1`, [id.local]); assert.equal((await rpc(S.admin, 'ia_abrir', { p_noche: id.noche })).usadas, 1, 'el mes nuevo parte de cero');
+  assert.ok((await S.admin.from('locales').update({ ia_tope: 9999 }).eq('id', id.local).select()).error, 'el tope no se cambia desde el portal'); assert.ok((await S.admin.from('ia_usos').select('*')).error);
+  const f = a.datos.tarjetas[0]; await db.query(`update plan_tarjetas set cambiada = now() - interval '9 days' where id = $1`, [f.id]); await S.admin.from('plan_tarjetas').update({ orden: 7 }).eq('id', f.id); const cuando = async () => (await uno(`select now() - cambiada < interval '1 minute' as recien from plan_tarjetas where id = $1`, [f.id])).recien;
+  assert.equal(await cuando(), false, 'moverla no es un cambio'); await S.admin.from('plan_tarjetas').update({ detalle: 'Otro' }).eq('id', f.id); assert.equal(await cuando(), true);
+});
+
 test('cierre: se apaga todo, se reembolsa lo pendiente y las fotos quedan por borrar', async () => {
   const ruta = (await uno(`select ruta from fotos where user_id=$1 and tipo='espejo' and retirada_en is null`, [id.ana])).ruta;
   await falla(rpc(S.barra, 'cerrar_noche', { p_noche: id.noche }), /rol/);

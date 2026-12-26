@@ -24,7 +24,7 @@ const ok = async (p) => { const { data, error } = await p; if (error) throw new 
 async function preparar() {
   const bloque = (t, o) => console.log(`\n${t}\n` + Object.entries(o).map(([k, v]) => `  ${k}=${v}`).join('\n'));
   bloque('Variables del sitio de la APP (carpeta apps/movil):', { EXPO_PUBLIC_SUPABASE_URL: e.SUPABASE_URL, EXPO_PUBLIC_SUPABASE_KEY: e.SUPABASE_PUBLISHABLE_KEY, EXPO_PUBLIC_PAGO_SIMULADO: e.PAGO_SIMULADO });
-  bloque('Variables del sitio del PORTAL (carpeta apps/portal):', { NEXT_PUBLIC_SUPABASE_URL: e.SUPABASE_URL, NEXT_PUBLIC_SUPABASE_KEY: e.SUPABASE_PUBLISHABLE_KEY, NEXT_PUBLIC_APP_URL: e.APP_URL, SUPABASE_SECRET_KEY: '(la de .env.publicacion)', CRON_SECRET: '(el de .env.publicacion)' });
+  bloque('Variables del sitio del PORTAL (carpeta apps/portal):', { NEXT_PUBLIC_SUPABASE_URL: e.SUPABASE_URL, NEXT_PUBLIC_SUPABASE_KEY: e.SUPABASE_PUBLISHABLE_KEY, NEXT_PUBLIC_APP_URL: e.APP_URL, SUPABASE_SECRET_KEY: '(la de .env.publicacion)', CRON_SECRET: '(el de .env.publicacion)', ANTHROPIC_API_KEY: '(opcional, para el asistente: ver docs/PUBLICAR.md)' });
   await ok(root.rpc('configurar_publicacion', { p_portal: e.PORTAL_URL, p_secreto: e.CRON_SECRET, p_pagos_simulados: e.PAGO_SIMULADO === 'si' }))
     .catch((x) => salir(`La base no respondió como se esperaba (${x.message}). ¿Ya corriste "npx supabase db push --remote"?`));
   console.log('\n✓ Tareas automáticas programadas cada 10 minutos');
