@@ -24,6 +24,11 @@ await q(`insert into noches_base (local_id, nombre, fecha, asistentes, ventas_ba
 // Códigos de ejemplo, uno de cada tipo.
 await q(`update locales set instagram = 'clubdemo', pista_sin_grabar = true where id = $1`, [local]);
 await q(`update noches set descripcion = 'Trap y reggaetón en la pista central, electrónica en la terraza y pachanga para cerrar. Entrada con cédula, mayores de 18.' where id = $1`, [noche]);
+// Artistas inventados: quién toca se ve en la app cuando está confirmado.
+for (const [nombre, genero, valor, pide, toca] of [['DJ Marea', 'Trap y reguetón', 350000, 'Controlador, dos monitores y agua', [['Viernes de lanzamiento', '23:30', '01:30', true]]], ['Luz Norte', 'Electrónica', 420000, 'Mezclador y luces bajas', [['Viernes de lanzamiento', '01:30', '03:30', true]]], ['Los del Muelle', 'Pachanga y cumbia', 900000, 'Prueba de sonido, seis micrófonos y camarín', [['Noche de cumbia', '00:00', '01:30', true]]], ['DJ Coral', 'Corridos y pachanga', 280000, '', [['Noche de cumbia', '01:30', '04:00', false]]]]) {
+  const [{ id: artista }] = await q(`insert into artistas (local_id, nombre, genero, valor, pide, contacto, correo) values ($1,$2,$3,$4,$5,'Representante de ejemplo','contacto@artista.test') returning id`, [local, nombre, genero, valor, pide]);
+  for (const [evento, hora, termina, si] of toca) await q(`insert into presentaciones (local_id, noche_id, artista_id, llega, hora, termina, monto, estado) select $1, id, $2, '21:00', $3, $4, $5, $6 from noches where local_id = $1 and nombre = $7`, [local, artista, hora, termina, valor, si ? 'confirmado' : 'conversando', evento]);
+}
 await q(`update noches set descripcion = 'Banda en vivo desde la medianoche y pista de cumbia toda la noche.' where local_id = $1 and nombre = 'Noche de cumbia'`, [local]);
 await q(`insert into codigos (local_id, noche_id, codigo, nombre, tipo, aplica, descuento_pct, cupo) values
   ($1,$2,'CUMPLEFRAN','Cumpleaños de Fran','cortesia','entrada',0,15), ($1,null,'AMIGOS20','Amigos del local','descuento','entrada',20,200),

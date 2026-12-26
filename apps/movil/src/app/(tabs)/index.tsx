@@ -30,6 +30,13 @@ function Acceso({ icono, titulo, texto, onPress, fondo, tinta = c.tinta }: { ico
   return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flex: 1, minHeight: 138, borderRadius: 22, padding: 16, backgroundColor: fondo, justifyContent: 'space-between', transform: [{ scale: pressed ? 0.97 : 1 }] })}><Icono n={icono} s={28} color={tinta} /><View><T t="sub" color={tinta}>{titulo}</T><T t="chico" color={tinta} style={{ opacity: 0.8 }}>{texto}</T></View></Pressable>;
 }
 
+type Toca = { nombre: string; genero: string; hora: string };
+/** Quién toca y a qué hora. Si el local no lo anotó, no aparece nada. */
+function Cartel({ noche }: { noche: string }) {
+  const [l, setL] = useState<Toca[]>([]); useEffect(() => { let vale = true; rpc<Toca[]>('cartel_noche', { p_noche: noche }).then((x) => { if (vale) setL(x); }).catch(() => {}); return () => { vale = false; }; }, [noche]);
+  return l.length ? <View style={{ gap: 8 }}><T fuerte>Quién toca</T>{l.map((x) => <Fila key={x.nombre + x.hora} style={{ gap: 14 }}><T fuerte color={c.lila2} style={{ width: 48 }}>{x.hora}</T><View style={{ flex: 1 }}><T fuerte color={c.claro}>{x.nombre}</T>{!!x.genero && <T t="chico" color={c.suave}>{x.genero}</T>}</View></Fila>)}</View> : null;
+}
+
 /** Lo primero que aparece cuando la puerta confirma la entrada. Decir que no deja usar todo lo demás. */
 const Pregunta = ({ n }: { n: Noche }) => <View style={{ borderRadius: 26, padding: 22, gap: 16, backgroundColor: '#3A2A78' }}>
   <Fila style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}><View style={{ flex: 1, gap: 6 }}><T fuerte color={c.menta}>La puerta confirmó tu entrada</T><T t="gigante">¿Quieres usar el espejo mágico?</T></View><Icono n="espejo" s={52} color={c.lila2} /></Fila>
@@ -74,6 +81,7 @@ export default function Entrada() {
       {n.sin_grabar && <SinGrabar>Baila sin preocuparte. El local pide no grabar ni sacar fotos a otras personas.</SinGrabar>}
       {verQr ? <><Boleto n={n} /><Boton tono="texto" onPress={() => setVerQr(false)}>Ocultar mi código</Boton></> : <Boton tono="linea" icono="qr" onPress={() => setVerQr(true)}>Mostrar mi código de entrada</Boton>}</>}
     {mesas?.reservas.map((r) => <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`Tu mesa ${r.mesa} en ${r.noche}`} onPress={() => router.push({ pathname: '/mesa/[id]', params: { id: r.noche_id } })} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, padding: 18, backgroundColor: c.lilaFondo, opacity: pressed ? 0.8 : 1 })}><Icono n="mesa" s={28} color={c.lila2} /><View style={{ flex: 1 }}><T t="sub">{r.mesa}, {r.sector}</T><T color={c.claro}>{r.noche_id === n?.noche_id ? 'Tu mesa de esta noche' : `${r.noche}, ${fecha(r.abre)}`}. {r.entradas > r.usadas ? `Quedan ${r.entradas - r.usadas} entradas para tu grupo` : `${r.personas} personas`}</T></View><T fuerte color={c.lila2}>Ver</T></Pressable>)}
+    {n && <Cartel noche={n.noche_id} />}
     {n && quedan(n.noche_id) && reservarMesa(n.noche_id)}
     {n === null && <View style={{ gap: 16 }}><View style={{ gap: 6 }}><T t="gigante">Conoce a quien está en la misma fiesta</T><T color={c.suave} style={{ fontSize: 17, lineHeight: 25 }}>Desvelo se enciende cuando entras al local y se apaga cuando termina la noche.</T></View>
       {([['boleto', 'Entras con tu código', 'Eliges una noche y muestras tu entrada en la puerta.'], ['espejo', 'Te sacas la foto de hoy', 'Todos aparecen como vinieron esta noche, con la edad revisada.'], ['corazon', 'Das like a quien te gusta', 'Si es mutuo, conversan, se invitan a bailar o a tomar algo.']] as const).map(([i, t, d]) => <Fila key={t} style={{ gap: 14, alignItems: 'flex-start' }}><View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.lilaFondo, alignItems: 'center', justifyContent: 'center' }}>{i === 'corazon' ? <Corazon s={22} /> : <Icono n={i === 'boleto' ? 'qr' : 'espejo'} s={24} color={c.lila2} />}</View><View style={{ flex: 1 }}><T t="sub">{t}</T><T color={c.suave}>{d}</T></View></Fila>)}</View>}
@@ -82,6 +90,7 @@ export default function Entrada() {
       <View style={{ height: n ? 120 : 176 }}><Portada ruta={d.imagen} clave={d.nombre} style={{ flex: 1 }} /></View>
       <View style={{ padding: 18, gap: 12 }}><View style={{ gap: 3 }}><T t="titulo">{d.nombre}</T><T color={c.suave}>{d.local}{d.direccion ? `, ${d.direccion}` : ''}</T><T fuerte color={c.claro}>{fecha(d.abre)}, de {hora(d.abre)} a {hora(d.cierra)}</T></View>
         {!!d.descripcion && <T color={c.claro}>{d.descripcion}</T>}
+        <Cartel noche={d.id} />
         {d.sin_grabar && <SinGrabar>El local pide no grabar ni sacar fotos en la pista.</SinGrabar>}
         {d.en_lista && <T fuerte color={c.menta}>Estás en la lista: tu entrada es liberada.</T>}
         {d.cortesia && <T fuerte color={c.menta}>Tienes una entrada de cortesía.</T>}

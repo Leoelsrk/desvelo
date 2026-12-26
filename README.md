@@ -84,7 +84,16 @@ Una misma cuenta administra todos los lugares de la empresa. **Mis locales** los
 
 ## Planificador y papeles
 
-**Planificador** arma cada evento en un lienzo de seis zonas: permisos, artistas, personal, proveedores, difusión y público. Parte de un modelo o de una copia, suma los costos, dice cuánta gente se necesita para no perder y, desde que abre, compara lo esperado con lo que pasó en la caja. **Papeles del local** guarda patentes, resoluciones y fotos de seguridad en un espacio privado y avisa antes de que venzan. Ninguno de los dos impide abrir, vender ni publicar. Los avisos se ven dentro del portal; para que avise el teléfono, cada fecha se puede llevar al calendario.
+**Planificador** arma cada evento en un lienzo de seis zonas: permisos, artistas, personal, proveedores, difusión y público. Parte de un modelo o de una copia, suma los costos, dice cuánta gente se necesita para no perder y, desde que abre, compara lo esperado con lo que pasó en la caja. **Documentos** guarda patentes, contratos, liquidaciones, boletas y facturas en un espacio privado y avisa antes de que venzan. Ninguno de los dos impide abrir, vender ni publicar. Los avisos se ven dentro del portal; para que avise el teléfono, cada fecha se puede llevar al calendario.
+
+### Personal, proveedores y artistas
+
+- **Personal y turnos.** Se pide gente para un evento por puesto y cantidad, y se elige a quién. El aviso queda escrito para mandarlo por correo o WhatsApp. Quien tiene cuenta ve sus turnos en el portal y responde ahí. Después se marca quién llegó y se anota lo pagado.
+- **Proveedores y pedidos.** El pedido arma el correo al proveedor. Al llegar, lo que se cuenta entra al inventario; si hubo un error, se deshace.
+- **Artistas.** Horario, monto, lo que piden y contrato por evento. Quien está confirmado aparece en la app en **Quién toca**, sin montos.
+- **Por revisar** junta en una lista lo que vence, falta, se debe o no llegó. Cada persona ve solo lo de sus permisos: quien cuida las patentes no ve contratos ni liquidaciones.
+
+Desvelo anota los pagos, no los hace. Tampoco calcula sueldos ni impuestos: eso lo confirma el contador.
 
 ### Asistente
 

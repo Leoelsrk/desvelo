@@ -12,7 +12,7 @@ export const ROLES: Record<string, [string, string]> = {
 /** Lo que administración puede sumar a cualquier persona, además de su rol. */
 export const PERMISOS: [string, [string, string, string][]][] = [
   ['Puestos', [['recepcion', 'Puerta', 'Escanear entradas y ver el aforo'], ['barra', 'Barra', 'Pedidos, venta manual e inventario'], ['caja', 'Caja y ventanilla', 'Vender entradas y cobrar pedidos'], ['seguridad', 'Seguridad', 'Recibir y atender avisos de ayuda']]],
-  ['Mantenedores', [['carta', 'Carta y recetas', 'Productos, precios y fotos'], ['inventario', 'Inventario', 'Compras, mermas y ajustes'], ['eventos', 'Eventos', 'Crear y publicar noches'], ['planificar', 'Planificador', 'Tareas, costos y horarios de cada evento'], ['papeles', 'Papeles del local', 'Patentes, resoluciones y vencimientos'], ['mesas', 'Mesas y reservas', 'Anotar reservas, abonos y precios'], ['cortesias', 'Cortesías y códigos', 'Regalar entradas y crear descuentos'], ['promos', 'Promociones', 'Descuentos por horario y campañas'], ['instagram', 'Instagram', 'Imágenes y enlaces para publicar'], ['numeros', 'Números', 'Ventas, caja y resultados']]],
+  ['Mantenedores', [['carta', 'Carta y recetas', 'Productos, precios y fotos'], ['inventario', 'Inventario', 'Compras, mermas y ajustes'], ['eventos', 'Eventos', 'Crear y publicar noches'], ['planificar', 'Planificador', 'Tareas, costos y horarios de cada evento'], ['papeles', 'Papeles del local', 'Patentes, resoluciones y vencimientos'], ['personal', 'Personal', 'Turnos, contratos, liquidaciones y pagos al equipo'], ['proveedores', 'Proveedores', 'Pedidos, recepción, facturas y pagos'], ['artistas', 'Artistas', 'Presentaciones, contratos y pagos'], ['mesas', 'Mesas y reservas', 'Anotar reservas, abonos y precios'], ['cortesias', 'Cortesías y códigos', 'Regalar entradas y crear descuentos'], ['promos', 'Promociones', 'Descuentos por horario y campañas'], ['instagram', 'Instagram', 'Imágenes y enlaces para publicar'], ['numeros', 'Números', 'Ventas, caja y resultados']]],
 ];
 export const nombrePermiso = (p: string) => PERMISOS.flatMap((g) => g[1]).find((x) => x[0] === p)?.[1] ?? p;
 
@@ -37,14 +37,20 @@ export const GRUPOS: [string, Seccion[]][] = [
     ['resultados', 'Resultados', ['admin', 'numeros'], 'subida'],
     ['reembolsos', 'Reembolsos', ['admin'], 'vuelta'],
   ]],
+  ['Operación', [
+    ['pendientes', 'Por revisar', ['admin', 'papeles', 'personal', 'proveedores', 'artistas', 'planificar'], 'lista'],
+    ['planificar', 'Planificador', ['admin', 'planificar'], 'lienzo'],
+    ['personal', 'Personal y turnos', ['admin', 'personal'], 'turno'],
+    ['proveedores', 'Proveedores y pedidos', ['admin', 'proveedores'], 'camion'],
+    ['artistas', 'Artistas', ['admin', 'artistas'], 'nota'],
+    ['papeles', 'Documentos', ['admin', 'papeles', 'personal', 'proveedores', 'artistas'], 'papel'],
+    ['inventario', 'Inventario', ['admin', 'barra', 'inventario'], 'cajas'],
+  ]],
   ['Preparar', [
     ['noches', 'Eventos', ['admin', 'eventos'], 'luna'],
-    ['planificar', 'Planificador', ['admin', 'planificar'], 'lienzo'],
-    ['papeles', 'Papeles del local', ['admin', 'papeles'], 'papel'],
     ['codigos', 'Cortesías y códigos', ['admin', 'cortesias'], 'boleto'],
     ['instagram', 'Instagram', ['admin', 'instagram'], 'instagram'],
     ['carta', 'Carta y recetas', ['admin', 'carta'], 'carta'],
-    ['inventario', 'Inventario', ['admin', 'barra', 'inventario'], 'cajas'],
     ['promos', 'Promociones y campañas', ['admin', 'promos'], 'promo'],
     ['likes', 'Reglas de likes', ['admin'], 'corazon'],
     ['acceso', 'QR de acceso', ['admin'], 'qr'],
@@ -53,7 +59,7 @@ export const GRUPOS: [string, Seccion[]][] = [
     ['equipo', 'Equipo y permisos', ['admin'], 'equipo'],
     ['local', 'Datos del local', ['admin'], 'local'],
     ['conexiones', 'Conexiones', ['admin'], 'enchufe'],
-    ['mi-acceso', 'Mi acceso', ['admin', 'recepcion', 'barra', 'caja', 'seguridad', 'oficina'], 'llave'],
+    ['mi-acceso', 'Mis turnos y acceso', ['admin', 'recepcion', 'barra', 'caja', 'seguridad', 'oficina'], 'llave'],
   ]],
 ];
 export const gruposDe = (rol: string, permisos: string[] = []) => GRUPOS.map(([t, s]) => [t, s.filter((x) => x[2].includes(rol) || x[2].some((p) => permisos.includes(p)))] as [string, Seccion[]]).filter((g) => g[1].length);

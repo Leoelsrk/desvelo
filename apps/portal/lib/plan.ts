@@ -46,6 +46,7 @@ export const desdeAbre = (hora: string, abre: string, cierra: string) => { const
 
 /** Un papel listo puede estar por vencer: entonces también hay que verlo. */
 export const estadoPapel = (p: Fila, al = iso(new Date())): [string, string, number] => {
+  if (['liquidacion', 'boleta', 'factura'].includes(p.tipo)) return p.pagado ? [`Pagada el ${corta(p.pagado)}`, 'ok', 3] : p.vence && p.vence < al ? [`Pago atrasado desde el ${corta(p.vence)}`, 'mal', 0] : ['Por pagar', 'ojo', 2];
   if (p.estado === 'listo' && p.vence) { const d = entre(al, p.vence); if (d < 0) return [`Venció el ${corta(p.vence)}`, 'mal', 0]; if (d <= (p.avisar_dias ?? 30)) return [d ? `Vence en ${dias(d)}` : 'Vence hoy', 'ojo', 2]; }
   return p.estado === 'falta' ? ['Falta', 'mal', 1] : p.estado === 'tramite' ? ['En trámite', 'ojo', 2] : ['Al día', 'ok', 3];
 };
