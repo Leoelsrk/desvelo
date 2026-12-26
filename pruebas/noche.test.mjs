@@ -619,6 +619,14 @@ test('ventanilla: el boleto entra una vez, pasa a la app sin pagar y no cuenta d
   const t = await rpc(S.caja, 'ventanilla_vender', { ...venta, p_cantidad: 3, p_medio: 'efectivo', p_clave: randomUUID(), p_entran: true }); assert.equal(await van(), base + 5);
   await rpc(S.caja, 'ventanilla_anular', { p_venta: t.venta_id, p_motivo: 'Se arrepintió' }); assert.equal(await van(), base + 2); await falla(rpc(S.caja, 'ventanilla_anular', { p_venta: t.venta_id, p_motivo: 'Se arrepintió' }), /ya está anulada/);
   assert.equal((await uno(`select estado from pagos where venta_entrada_id = $1`, [t.venta_id])).estado, 'reembolsado');
+  // Se arrepiente una sola persona: las otras dos entradas y su plata siguen.
+  const w = await rpc(S.caja, 'ventanilla_vender', { ...venta, p_cantidad: 3, p_clave: randomUUID() }), [malo] = await rpc(S.caja, 'ventanilla_anular', { p_venta: w.venta_id, p_motivo: 'Se arrepintió', p_cuantas: 1 });
+  assert.equal(Number((await uno(`select sum(monto) m from pagos where venta_entrada_id = $1 and estado = 'pagado'`, [w.venta_id])).m), 18000); assert.equal((await rpc(S.caja, 'ventanilla_estado', { p_local: id.local })).ventas.find((x) => x.id === w.venta_id).cantidad, 2);
+  assert.ok(w.codigos.includes(malo)); await falla(rpc(S.recepcion, 'puerta_boleto', { p_local: id.local, p_codigo: malo }), /anul/i); await falla(rpc(S.caja, 'ventanilla_anular', { p_venta: w.venta_id, p_motivo: 'Se arrepintió', p_cuantas: 5 }), /tiene 2/);
+  await rpc(S.caja, 'ventanilla_anular', { p_venta: w.venta_id, p_motivo: 'Se arrepintió' }); assert.equal(await van(), base + 2);
+  const c = await rpc(S.admin, 'cierre_previo', { p_noche: id.noche }); assert.equal(c.dentro, base + 2); await falla(rpc(S.caja, 'cierre_previo', { p_noche: id.noche }), /rol/);
+  assert.ok((await rpc(S.gina, 'mis_entradas')).some((x) => x.noche_id === id.noche)); await falla(rpc(S.gina, 'retirar_invitacion', { p_pedido: randomUUID() }), /ya no está/);
+  await falla(rpc(S.admin, 'central_correo_libre', { p_correo: 'a@b.cl' }), /central/i);
 });
 
 test('caja: el pedido de la app se paga en el local, y lo vendido sin app llega a la barra', async () => {

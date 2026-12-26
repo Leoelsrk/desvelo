@@ -24,8 +24,9 @@ function Copiar({ t }: { t: string }) { const [r, setR] = useState('Copiar texto
 
 /** Un mensaje escrito. El correo y el teléfono se buscan aquí: la IA no los ve. */
 function Carta({ m, o }: { m: Borrador & { listo?: Paso }; o: Oficio }) {
-  const [ver, setVer] = useState(false), [listo, setListo] = useState(false), { datos: f } = useDatos(async () => (ver && m.a ? o.contacto(m.a).catch(() => ({}) as Fila) : null), [ver]);
-  return <div className="propuesta lista"><h3>{listo ? 'Quedó como enviado' : `Mensaje${m.nombre ? ` para ${m.nombre}` : ''}`}</h3>{!ver ? <><p className="suave recorta">{m.texto}</p>{!listo && <div className="fila"><button className="b p chico" onClick={() => setVer(true)}>Revisar y enviar</button></div>}</>
+  const [ver, setVer] = useState(false), [listo, setListo] = useState(false), aqui = useRef<HTMLDivElement>(null), { datos: f } = useDatos(async () => (ver && m.a ? o.contacto(m.a).catch(() => ({}) as Fila) : null), [ver]);
+  useEffect(() => { if (ver) aqui.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [ver, f]); // al abrirlo, que se vean sus botones
+  return <div ref={aqui} className="propuesta lista"><h3>{listo ? 'Quedó como enviado' : `Mensaje${m.nombre ? ` para ${m.nombre}` : ''}`}</h3>{!ver ? <><p className="suave recorta">{m.texto}</p>{!listo && <div className="fila"><button className="b p chico" onClick={() => setVer(true)}>Revisar y enviar</button></div>}</>
     : (!m.a || f) && <Enviar m={m} correo={f?.correo} telefono={f?.telefono} cerrar={() => setVer(false)} listo={m.listo && (() => { m.listo!().then(() => { setListo(true); setVer(false); }, () => {}); })} />}</div>;
 }
 
@@ -35,11 +36,12 @@ function Cambios({ l, o, en, mano, nota }: { l: Propuesta[]; o: Oficio; en: Resp
     setVa(true); setError(''); const listos: Hecho[] = [], devolver = async () => { for (const h of [...listos].reverse()) await h.deshacer(); };
     try {
       await o.aplicar(elegidos, listos, en);
-      setHechos(listos); setVolver(() => devolver); const t = n === 1 ? 'Cambio aplicado' : `${n} cambios aplicados`; setFin(t); nota(`(La persona aplicó: ${elegidos.map((x) => x.que).join('; ')}.)`); dispatchEvent(new Event('desvelo-cambio')); return `${t}.`;
+      setHechos(listos); setVolver(() => devolver); const t = n === 1 ? 'Cambio aplicado' : `${n} cambios aplicados`; setFin(t + (listos.some((h) => h.codigo) ? '. Muestra este código' : '')); nota(`(La persona aplicó ${n === l.length ? 'todo' : `${n} de ${l.length}`}${n > 12 ? '' : `: ${elegidos.map((x) => x.que).join('; ')}`}.)`); dispatchEvent(new Event('desvelo-cambio')); return `${t}.`;
     } catch (e) { await devolver().catch(() => {}); const t = `${mensaje(e)} No se aplicó nada.`; setError(t); return t; } finally { setVa(false); }
   };
   const deshacer = async (): Promise<string> => { setVa(true); setError(''); try { await volver!(); setFin('Cambios deshechos'); setVolver(null); setHechos([]); nota('(La persona deshizo esos cambios.)'); dispatchEvent(new Event('desvelo-cambio')); return 'Cambios deshechos.'; } catch (e) { setError(mensaje(e)); return mensaje(e); } finally { setVa(false); } }, lugares = [...new Set(hechos.map((h) => h.ir).filter((x): x is string => !!x && x !== 'planificar'))];
   const descartar = () => { setFin('Propuesta descartada'); nota('(La persona descartó la propuesta.)'); };
+  const sale = useRef<HTMLDivElement>(null), trae = !!volver && hechos.some((h) => h.codigo || h.mensajes?.length); useEffect(() => { if (trae) sale.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [trae]); // el código o el correo que quedó listo
   // Dar accesos o borrar algo se confirma con un toque: por voz se puede oír mal.
   useEffect(() => { if (mano) mano.current = { fase: volver ? 'hecha' : fin || !n || va ? 'nada' : 'propuesta', toque: elegidos.some((x) => x.quita || String(x.pon?.accion).startsWith('acceso_')), aplicar, descartar, deshacer }; });
   return <><div className={`propuesta ${fin ? 'lista' : ''}`}><h3>{fin || (l.length === 1 ? 'Propone 1 cambio' : `Propone ${l.length} cambios`)}</h3>
@@ -47,8 +49,8 @@ function Cambios({ l, o, en, mano, nota }: { l: Propuesta[]; o: Oficio; en: Resp
     {error && <p className="aviso mal" role="alert">{error}</p>}
     {!fin ? <div className="fila"><button className="b p chico" disabled={!n || va} onClick={() => void aplicar()}>{va ? 'Aplicando...' : n === 1 ? 'Aplicar 1 cambio' : `Aplicar ${n} cambios`}</button><button className="b chico" disabled={va} onClick={descartar}>Descartar</button></div>
       : volver && <div className="fila">{lugares.map((x) => <button key={x} className="b chico" onClick={() => o.ir(x, en?.id)}>{o.rotulo(x)}</button>)}<button className="b chico" disabled={va} onClick={() => void deshacer()}>Deshacer</button></div>}</div>
-    {volver && hechos.flatMap((h) => (h.codigo ? [h.codigo] : [])).map((c) => <Inscribir key={c.enlace} {...c} />)}
-    {volver && hechos.flatMap((h) => h.mensajes ?? []).map((m, i) => <Carta key={i} m={m} o={o} />)}</>;
+    <div ref={sale} className="resultado-ia" hidden={!trae}>{volver && hechos.flatMap((h) => (h.codigo ? [h.codigo] : [])).map((c) => <Inscribir key={c.enlace} {...c} />)}
+    {volver && hechos.flatMap((h) => h.mensajes ?? []).map((m, i) => <Carta key={i} m={m} o={o} />)}</div></>;
 }
 
 /** La conversación con el asistente. Queda montada aunque se cierre o pase de la portada al costado, para no perder lo hablado. */
@@ -69,8 +71,8 @@ export default function Charla({ o, abierto, centro, cerrar, mando }: { o: Ofici
     setL((v) => [...v, { de: 'yo', t: p }]); setT(''); if (x.que === 'aplicar' && m.toque && dicho) { contesta('Esto se confirma con un toque. Revísalo y toca Aplicar.'); return true; }
     if (x.que === 'descartar') { m.descartar(); contesta('Descartado.'); } else contesta(await (x.que === 'aplicar' ? m.aplicar() : m.deshacer())); return true; };
   const enviar = async (x: string, lugar?: string) => { const p = x.trim(); if (!p || vivo.current) return; voz.parar(); if (!lugar && await mandar(p)) return; const c = new AbortController(); vivo.current = c; setVa(c); setT(''); setL((v) => [...v, { de: 'yo', t: p }]); charla.current.push({ de: 'yo', t: p });
-    try { const r = await o.preguntar(charla.current, c.signal, lugar), hizo = [...r.propuestas.map((q) => q.que), ...r.mensajes.map((m) => `mensaje para ${m.nombre || 'enviar'}`), ...(r.calculos ?? []).map((c) => `cálculo para ${c.m.personas} personas, sin guardar`)]; if (r.propuestas.length) mano.current = null;
-      charla.current.push({ de: 'ia', t: (o.varios && r.en ? `(Sobre ${r.en.nombre}.) ` : '') + r.texto + (hizo.length ? `\n\nPropuse: ${hizo.join('; ')}.` : '') }); setCupo(r); vivo.current = null; contesta(r.texto + (r.omitidas ? `\n\n${r.omitidas === 1 ? 'Dejé fuera 1 cosa que no calzaba' : `Dejé fuera ${r.omitidas} cosas que no calzaban`} con los datos.` : ''), r); }
+    try { const r = await o.preguntar(charla.current, c.signal, lugar), hizo = [...r.propuestas.map((q) => q.que), ...r.mensajes.map((m) => `mensaje para ${m.nombre || 'enviar'}`), ...(r.calculos ?? []).map((c) => `cálculo para ${c.m.personas} personas, sin guardar`)], lista = hizo.length > 12 ? [...hizo.slice(0, 12), `y ${hizo.length - 12} más`] : hizo; if (r.propuestas.length) mano.current = null;
+      charla.current.push({ de: 'ia', t: (o.varios && r.en ? `(Sobre ${r.en.nombre}.) ` : '') + r.texto + (hizo.length ? `\n\nPropuse: ${lista.join('; ')}.` : '') }); setCupo(r); vivo.current = null; contesta(r.texto + (r.omitidas ? `\n\n${r.omitidas === 1 ? 'Dejé fuera 1 cosa que no calzaba' : `Dejé fuera ${r.omitidas} cosas que no calzaban`} con los datos.` : ''), r); }
     catch (e) { charla.current.pop(); setT((v) => v || p); vivo.current = null; if (manos.current) soltar(); contesta(c.signal.aborted ? 'Lo paré.' : mensaje(e), undefined, !c.signal.aborted && !(e as { calma?: boolean }).calma); } finally { vivo.current = null; setVa(null); } };
   const donde = useRef(o.lugar); useEffect(() => { if (donde.current === o.lugar) return; donde.current = o.lugar; if (!l.length) return; const t = `Ahora miras ${o.lugar}`; setL((v) => [...(v.at(-1)?.de === 'paso' ? v.slice(0, -1) : v), { de: 'paso', t }]); charla.current.push({ de: 'nota', t: `(${t}.)` }); }, [o.lugar]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (mando) mando.current = (x, lugar) => { void enviar(x, lugar); final.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; });

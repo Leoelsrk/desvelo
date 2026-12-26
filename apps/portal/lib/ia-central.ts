@@ -36,6 +36,7 @@ Cómo proponer
 - "modulos": prender o apagar partes del sistema a un cliente. Claves: ${MODULOS.map(([k, t]) => `${k} (${t.toLowerCase()})`).join(', ')}. Entradas, puerta, barra y caja están siempre.
 - "avisos": mensaje que aparece dentro del portal de los clientes. "clientes" es una lista de id; vacía con "pais" vacío es para todos. "pais" es el código de dos letras. "tipo": ${Object.keys(TIPOS_AVISO).join(', ')}. "todo_el_equipo" es verdadero solo si lo tiene que ver más gente que administración. "hasta" es AAAA-MM-DD o "".
 - "nuevos": un cliente nuevo con su primer local o evento especial. "territorio" es el id del lugar, o "". Si no dicen la prueba, usa 30 días. El acceso de la persona se crea después desde su ficha.
+- Sumarle un local a un cliente que ya existe, agregar a quien lo administra o darle un enlace nuevo a quien lo perdió se hace a mano en su ficha: ábrela con "abrir_cliente" y dilo.
 - "ubicar": dejar un local en un lugar de "territorios".
 - "mensajes": textos para mandar al contacto de un cliente por correo o WhatsApp, breves y amables, firmados como Desvelo. "para" es el id del cliente.
 - "abrir": la pantalla que conviene mirar, o "". Opciones: ${Object.keys(SECCIONES_CENTRAL).join(', ')}. Con "abrir_cliente" se abre la ficha de ese cliente.

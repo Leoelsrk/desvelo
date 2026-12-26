@@ -50,7 +50,7 @@ export default function ReservarMesa() {
     await Promise.all([cargarMesas(), recargar()]);
   });
   const sectores = [...new Set(d.mesas.map((x) => x.sector))];
-  return <Pantalla volver titulo="Reservar mesa" pie={m && <View style={{ padding: 18, paddingTop: 10, gap: 8 }}>{m.abono ? <Pago formato={d.formato} local={d.local_id} total={m.abono} texto="Pagar abono de" ocupado={ocupado} onPagar={reservar} /> : <Boton tono="coral" disabled={ocupado} onPress={() => reservar('webpay')}>Confirmar reserva</Boton>}</View>}>
+  return <Pantalla volver titulo="Reservar mesa" subirCon={m?.id ?? ''} pie={m && <View style={{ padding: 18, paddingTop: 10, gap: 8 }}>{m.abono ? <Pago formato={d.formato} local={d.local_id} total={m.abono} texto="Pagar abono de" ocupado={ocupado} onPagar={reservar} /> : <Boton tono="coral" disabled={ocupado} onPress={() => reservar('webpay')}>Confirmar reserva</Boton>}</View>}>
     {!m && <Cabeza d={d} titulo="Elige tu mesa" />}
     {m ? <><Caja style={{ gap: 11 }}><Fila style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><T t="titulo">{m.nombre}</T><T color={c.suave}>{m.sector}, {d.noche}</T></View><Boton tono="linea" onPress={() => setSel('')}>Cambiar</Boton></Fila>{!!m.descripcion && <T color={c.claro}>{m.descripcion}</T>}
         {m.abono > 0 && <Dato t="Abono ahora" v={clp(m.abono, d.formato)} />}{m.minimo > 0 && <Dato t="Consumo mínimo" v={clp(m.minimo, d.formato)} />}<Dato t="Entradas incluidas" v={m.entradas ? String(Math.min(m.entradas, personas)) : 'Ninguna'} /></Caja>

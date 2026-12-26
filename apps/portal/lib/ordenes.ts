@@ -4,7 +4,7 @@ const llano = (t: string) => t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,
 const FIJAS: [Extract<Orden, { que: string }>['que'] & ('aplicar' | 'descartar' | 'deshacer'), RegExp][] = [
   ['aplicar', /^(si |ya |ok |dale |bueno )*(aplica(lo|la|los|las|r)?|confirm(o|a|ar|alo|ado))( todos?| todo| los cambios| el cambio)?( por favor)?$/],
   ['descartar', /^(no )?(descarta(lo|la|los|las|r)?|no (lo |los |la |las )?apliques( nada| eso)?)( todo| los cambios| la propuesta)?( por favor)?$/],
-  ['deshacer', /^(deshace?(lo|la|los|las|r)?|deshaz(lo|la|los|las)?)( todo| eso| los cambios| el cambio)?( por favor)?$/],
+  ['deshacer', /^((no|mejor|uy|perdon|oye|ya|me arrepenti|me equivoque) )*(deshace?(lo|la|los|las|r)?|deshaz(lo|la|los|las)?)( todo| eso| esto| lo ultimo| lo anterior| los cambios| el cambio| el ultimo cambio| los ultimos cambios)?( que (hiciste|aplicaste|hice|aplique))?( por favor)?$/],
 ];
 const IR = /^(?:abre|abrir|abreme|ve a|anda a|vamos a|ir a|llevame a|muestrame|quiero ver|entra a) (?:(?:la|el|los|las|mi|mis|seccion|pantalla|de) )*(.+)$/;
 /** Entiende una orden solo si es inequívoca. Lo demás se le pregunta a la inteligencia artificial. */

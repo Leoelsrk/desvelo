@@ -39,7 +39,8 @@ function Persona({ p, abierto, abrir }: { p: Tarjeta; abierto: boolean; abrir: (
   </View>;
 }
 
-const Mensaje = ({ t, d, children }: { t: string; d: string; children?: React.ReactNode }) => <View style={{ flex: 1, justifyContent: 'center', padding: 28, gap: 14 }}><T t="gigante">{t}</T><T color={c.suave} style={{ fontSize: 17, lineHeight: 25 }}>{d}</T>{children}</View>;
+/** Centrado si cabe; si el teléfono es chico, se desplaza. `pie` queda siempre a la vista. */
+const Mensaje = ({ t, d, children, pie }: { t: string; d: string; children?: React.ReactNode; pie?: React.ReactNode }) => <View style={{ flex: 1, minHeight: 0 }}><ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 28, paddingVertical: 20, gap: 14 }}><T t="gigante">{t}</T><T color={c.suave} style={{ fontSize: 17, lineHeight: 25 }}>{d}</T>{children}</ScrollView>{pie && <View style={{ paddingHorizontal: 28, paddingVertical: 12 }}>{pie}</View>}</View>;
 
 export default function Explorar() {
   const { noche: n, perfil, recargar } = useDesvelo(); const { ocupado, correr } = useAccion();
@@ -82,9 +83,8 @@ export default function Explorar() {
       : perfil?.invisible ? <Mensaje t="Estás invisible" d="Nadie te ve en Explorar. Tus matches siguen pudiendo escribirte."><Boton disabled={ocupado} onPress={() => correr(async () => { await rpc('guardar_perfil', { p: { invisible: false } }); await recargar(); })}>Volver a mostrarme</Boton></Mensaje>
       : !n.match_activo && n.discreta ? <Mensaje t="Esta noche es discreta" d="Aquí solo aparece quien lo elige. ¿Cómo quieres aparecer tú?"><ComoAparecer n={n} /></Mensaje>
       : !n.match_activo ? <Mensaje t="Activa el match con tu foto" d="Aquí todos aparecen con su foto de esta noche, tomada en el espejo mágico de la entrada. Tómate la tuya y empieza."><Boton tono="coral" icono="camara" onPress={() => router.push('/espejo')}>Usar el espejo mágico</Boton></Mensaje>
-      : explica && p ? <Mensaje t={`Tienes ${n.likes} likes para esta noche`} d="Úsalos en quien de verdad te gustaría conocer.">
-          {[['Dar like gasta 1', 'Toca el corazón o desliza a la derecha.'], ['Pasar no gasta nada', 'Toca la cruz o desliza a la izquierda. Nadie se entera.'], ['Si el like es de los dos, es match', 'Recién ahí se abre un chat. Si no es mutuo, la otra persona no lo sabe.'], ['Puedes sumar más', `Cada pedido que retiras en la barra suma ${n.reglas.pedido}, también si es agua.`]].map(([t, d]) => <View key={t}><T t="sub">{t}</T><T color={c.suave}>{d}</T></View>)}
-          <Boton tono="coral" onPress={entendi}>Entendido, ver quién está</Boton></Mensaje>
+      : explica && p ? <Mensaje t={`Tienes ${n.likes} likes para esta noche`} d="Úsalos en quien de verdad te gustaría conocer." pie={<Boton tono="coral" onPress={entendi}>Entendido, ver quién está</Boton>}>
+          {[['Dar like gasta 1', 'Toca el corazón o desliza a la derecha.'], ['Pasar no gasta nada', 'Toca la cruz o desliza a la izquierda. Nadie se entera.'], ['Si el like es de los dos, es match', 'Recién ahí se abre un chat. Si no es mutuo, la otra persona no lo sabe.'], ['Puedes sumar más', `Cada pedido que retiras en la barra suma ${n.reglas.pedido}, también si es agua.`]].map(([t, d]) => <View key={t}><T t="sub">{t}</T><T color={c.suave}>{d}</T></View>)}</Mensaje>
       : p ? <><View style={{ flex: 1, minHeight: 0, marginHorizontal: 12, marginTop: 6 }}>
           {sigue && <Animated.View aria-hidden importantForAccessibility="no-hide-descendants" style={{ ...LLENO, borderRadius: 28, overflow: 'hidden', transform: [{ scale: x.interpolate({ inputRange: [-220, 0, 220], outputRange: [1, 0.94, 1], extrapolate: 'clamp' }) }] }}><Retrato p={sigue} letra={170} style={LLENO} /><Sombra alto="58%" /></Animated.View>}
           <Animated.View key={p.user_id} {...pan.panHandlers} style={{ flex: 1, ...(Platform.OS === 'web' && { touchAction: 'pan-y' }), transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [-400, 400], outputRange: ['-9deg', '9deg'] }) }] }}><Persona p={p} abierto={abierto} abrir={setAbierto} />{sello(true)}{sello(false)}</Animated.View></View>

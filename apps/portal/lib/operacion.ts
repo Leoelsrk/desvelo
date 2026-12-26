@@ -22,4 +22,5 @@ export const mensajeArtista = (s: Fila, local: string) => ({ asunto: `Presentaci
 /** Cómo trabaja, con el nombre que le dan ahí a la boleta. */
 export const trato = (k: string) => (k === 'honorarios' ? `Con ${palabra('honorarios')}` : TRATOS[k]);
 /** El teléfono como lo pide WhatsApp: solo números y con el código del país. En Chile se puede escribir sin el 56. */
-export const wa = (t: string) => { const n = t.replace(/\D/g, '').replace(/^00/, ''); return n.length === 9 && formato().zona === 'America/Santiago' ? `56${n}` : n; };
+/** Número para WhatsApp. Sin código de país no se adivina: queda vacío y WhatsApp pide elegir a quién mandarlo. En Chile el código se completa. */
+export const wa = (t: string, pais = formato().zona === 'America/Santiago' ? 'CL' : '') => { const s = t.trim(), n = s.replace(/\D/g, ''); return /^(\+|00)/.test(s) ? n.replace(/^00/, '') : pais === 'CL' ? (n.length === 9 ? `56${n}` : n.length === 11 && n.startsWith('56') ? n : '') : ''; };

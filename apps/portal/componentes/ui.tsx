@@ -70,16 +70,16 @@ export function AbrirArchivo({ ruta }: { ruta: string }) { const [u, setU] = use
 
 /** Un botón que dice qué va a pasar antes de hacerlo. */
 export function Confirmar({ texto, pregunta, si, ocupado, onHacer, clase = 'b chico', rojo }: { texto: string; pregunta: React.ReactNode; si: string; ocupado?: boolean; onHacer: () => void; clase?: string; rojo?: boolean }) {
-  const [abierto, setAbierto] = useState(false);
+  const [abierto, setAbierto] = useState(false), aqui = useRef<HTMLDivElement>(null); useEffect(() => { if (abierto) aqui.current?.scrollIntoView({ block: 'nearest' }); }, [abierto]);
   if (!abierto) return <button type="button" className={clase} disabled={ocupado} onClick={() => setAbierto(true)}>{texto}</button>;
-  return <div className="pila con-motivo" role="group" aria-label={texto}><p>{pregunta}</p><div className="fila"><button type="button" className={`b ${rojo ? 'rojo' : 'p'}`} disabled={ocupado} onClick={() => { setAbierto(false); onHacer(); }}>{si}</button><button type="button" className="b" onClick={() => setAbierto(false)}>Volver</button></div></div>;
+  return <div ref={aqui} className="pila con-motivo" role="group" aria-label={texto}><p>{pregunta}</p><div className="fila"><button type="button" className={`b ${rojo ? 'rojo' : 'p'}`} disabled={ocupado} onClick={() => { setAbierto(false); onHacer(); }}>{si}</button><button type="button" className="b" onClick={() => setAbierto(false)}>Volver</button></div></div>;
 }
 
 /** Un botón que pide el motivo antes de actuar: un toque en un motivo frecuente, o escribirlo. */
 export function ConMotivo({ texto, pregunta = '¿Por qué?', motivos, ocupado, onHacer, clase = 'b chico rojo' }: { texto: string; pregunta?: string; motivos: string[]; ocupado?: boolean; onHacer: (motivo: string) => void; clase?: string }) {
-  const [abierto, setAbierto] = useState(false), [otro, setOtro] = useState('');
+  const [abierto, setAbierto] = useState(false), [otro, setOtro] = useState(''), aqui = useRef<HTMLDivElement>(null); useEffect(() => { if (abierto) aqui.current?.scrollIntoView({ block: 'nearest' }); }, [abierto]); // en una tablet el motivo puede quedar bajo el borde
   if (!abierto) return <button type="button" className={clase} disabled={ocupado} onClick={() => setAbierto(true)}>{texto}</button>;
   const hacer = (m: string) => { setAbierto(false); setOtro(''); onHacer(m); };
-  return <div className="pila con-motivo"><b>{pregunta}</b><div className="fila">{motivos.map((m) => <button type="button" key={m} className="b chico" disabled={ocupado} onClick={() => hacer(m)}>{m}</button>)}</div>
+  return <div ref={aqui} className="pila con-motivo"><b>{pregunta}</b><div className="fila">{motivos.map((m) => <button type="button" key={m} className="b chico" disabled={ocupado} onClick={() => hacer(m)}>{m}</button>)}</div>
     <div className="fila"><input aria-label="Otro motivo" placeholder="Otro motivo" maxLength={160} value={otro} onChange={(e) => setOtro(e.target.value)} /><button type="button" className={clase} disabled={ocupado || otro.trim().length < 3} onClick={() => hacer(otro.trim())}>{texto}</button><button type="button" className="enlace" onClick={() => setAbierto(false)}>Volver</button></div></div>;
 }

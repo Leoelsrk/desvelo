@@ -15,7 +15,7 @@ export function ComoAparecer({ n }: { n: Noche }) {
 }
 
 /** La otra entrada de quien compró para dos. */
-export function EntradaDos({ n }: { n: Noche }) {
+export function EntradaDos({ n }: { n: Pick<Noche, 'dos' | 'noche' | 'discreta'> }) {
   const { avisar } = useDesvelo(), { ocupado, correr } = useAccion(); if (!n.dos) return null; const enlace = enlaceDe(n.dos.codigo);
   if (n.dos.nombre) return <Fila style={{ gap: 14 }}><Icono n="listo" color={c.menta} /><T fuerte style={{ flex: 1 }}>{n.dos.nombre} ya tiene la entrada de tu acompañante.</T></Fila>;
   return <Caja style={{ gap: 12 }}><T t="sub">Envía la otra entrada</T><T color={c.suave}>Tu compra es para dos. Quien te acompaña abre este enlace, ingresa con su teléfono y queda con la suya. Sirve una sola vez.</T><Boton icono="enviar" disabled={ocupado} onPress={() => correr(async () => { const x = await compartirEnlace(n.discreta ? 'Aquí está tu entrada para acompañarme:' : `Vamos a ${n.noche}. Aquí está tu entrada:`, enlace); if (x) avisar({ texto: x }); })}>Compartir entrada</Boton><T t="chico" color={c.suave} style={{ userSelect: 'text' } as object}>{enlace.replace(/^https?:\/\//, '')}</T></Caja>;

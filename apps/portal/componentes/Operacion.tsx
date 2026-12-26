@@ -7,11 +7,11 @@ import { Fila, rpc, useDatos } from '@/lib/supabase';
 
 export type Mensaje = { asunto: string; texto: string };
 /** Mensaje listo para mandar desde el correo o el WhatsApp de la persona. Desvelo no lo envía solo. */
-export function Enviar({ m, correo, telefono, listo, rotulo, cerrar }: { m: Mensaje; correo?: string; telefono?: string; listo?: () => void; rotulo?: string; cerrar: () => void }) {
+export function Enviar({ m, correo, telefono, pais, listo, rotulo, cerrar }: { m: Mensaje; correo?: string; telefono?: string; pais?: string; listo?: () => void; rotulo?: string; cerrar: () => void }) {
   const [t, setT] = useState(m.texto), [c, setC] = useState('Copiar texto');
   return <div className="mensaje pila"><label>Mensaje<textarea rows={Math.min(14, t.split('\n').length + 1)} value={t} onChange={(e) => setT(e.target.value)} /></label>
-    <div className="fila"><a className="b p" href={`mailto:${encodeURIComponent(correo ?? '')}?subject=${encodeURIComponent(m.asunto)}&body=${encodeURIComponent(t)}`} target="_blank" rel="noreferrer">Abrir en mi correo</a><a className="b" href={`https://wa.me/${wa(telefono ?? '')}?text=${encodeURIComponent(t)}`} target="_blank" rel="noreferrer">Abrir WhatsApp</a><button type="button" className="b" onClick={() => navigator.clipboard.writeText(t).then(() => setC('Copiado'), () => setC('Selecciona y copia a mano'))}>{c}</button></div>
-    <p className="suave">{!correo && !telefono ? 'No hay correo ni teléfono guardado: elige a quién mandarlo al abrirlo. ' : ''}Sale de tu propio correo o WhatsApp, y ahí lo revisas antes de enviar.</p>
+    <div className="fila"><a className="b p" href={`mailto:${encodeURIComponent(correo ?? '')}?subject=${encodeURIComponent(m.asunto)}&body=${encodeURIComponent(t)}`} target="_blank" rel="noreferrer">Abrir en mi correo</a><a className="b" href={`https://wa.me/${wa(telefono ?? '', pais)}?text=${encodeURIComponent(t)}`} target="_blank" rel="noreferrer">Abrir WhatsApp</a><button type="button" className="b" onClick={() => navigator.clipboard.writeText(t).then(() => setC('Copiado'), () => setC('Selecciona y copia a mano'))}>{c}</button></div>
+    <p className="suave">{!correo && !telefono ? 'No hay correo ni teléfono guardado: elige a quién mandarlo al abrirlo. ' : telefono && !wa(telefono, pais) ? 'Al teléfono le falta el código del país, así que WhatsApp te pedirá elegir a quién mandarlo. ' : ''}Sale de tu propio correo o WhatsApp, y ahí lo revisas antes de enviar.</p>
     <div className="fila">{listo && <button type="button" className="b si" onClick={listo}>{rotulo ?? 'Ya lo envié'}</button>}<button type="button" className="b" onClick={cerrar}>Cerrar</button></div></div>;
 }
 

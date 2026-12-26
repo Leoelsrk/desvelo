@@ -13,7 +13,7 @@ function MisTurnos() {
 }
 
 /** Huella o rostro en los equipos de cada persona, y su propia clave. */
-export default function MiAcceso(_: Ctx) {
+export default function MiAcceso(_: Partial<Ctx>) {
   const [bio, setBio] = useState<boolean | null>(null); const { datos, recargar } = useDatos(listar, []); const a = useAccion(), b = useAccion();
   useEffect(() => { disponible().then(setBio); }, []);
   return <><MisTurnos /><div className="caja pila"><div><h3>Huella o rostro</h3><p className="suave">La próxima vez entras con un toque, y al bloquearse la pantalla vuelves igual de rápido. Tu huella no sale del equipo: nosotros no la recibimos.</p><p className="suave">Hazlo en tu propio teléfono. En una tablet compartida, quien pueda desbloquearla también podría usar tu acceso.</p></div>

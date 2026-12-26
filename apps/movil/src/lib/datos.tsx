@@ -34,7 +34,7 @@ export type Aviso = { texto: string; ir?: string; mal?: boolean };
 
 type Ctx = {
   uid: string | null | undefined; perfil: Perfil | null | undefined; noche: Noche | null | undefined; matches: Match[]; pedidos: Pedido[];
-  aviso: Aviso | null; avisar: (a: Aviso | null) => void; recargar: () => Promise<void>; ayuda: Ayuda | null; verAyuda: () => Promise<void>; error: string;
+  aviso: Aviso | null; avisar: (a: Aviso | null | ((x: Aviso | null) => Aviso | null)) => void; recargar: () => Promise<void>; ayuda: Ayuda | null; verAyuda: () => Promise<void>; error: string;
 };
 const C = createContext<Ctx>(null!);
 export const useDesvelo = () => useContext(C);
@@ -125,7 +125,7 @@ export function useAccion() {
   const curso = useRef(false);
   const correr = useCallback(async (f: () => Promise<unknown>) => {
     if (curso.current) return;
-    curso.current = true; setOcupado(true);
+    curso.current = true; setOcupado(true); avisar((x) => (x?.mal ? null : x)); // el error anterior ya no viene al caso
     try { await f(); } catch (e) { avisar({ texto: mensaje(e), mal: true }); } finally { curso.current = false; setOcupado(false); }
   }, [avisar]);
   return { ocupado, correr };

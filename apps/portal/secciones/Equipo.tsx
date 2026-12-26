@@ -1,6 +1,6 @@
 'use client';
 import { fecha, hora } from 'comun';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Icono } from '@/componentes/iconos';
 import Inscribir from '@/componentes/Inscribir';
 import { Ctx, Error_, leer, useAccion } from '@/componentes/ui';
@@ -49,9 +49,11 @@ export default function Equipo({ local, yo, porEvento, lugares, ir }: Ctx) {
   const mio = sel?.user_id === yo, soyTitular = !!datos?.some((m) => m.user_id === yo && m.titular), [pasa, setPasa] = useState(false), puedo = (m: Fila) => jefe || (m.rol !== 'admin' && m.rol !== 'totem' && !reparo({ rol: m.rol, permisos: m.permisos, noches: null }, tengo));
   const varios = jefe && lugares.filter((l) => l.rol === 'admin').length > 1, plantilla = (p: (typeof PLANTILLAS)[number]) => { setRol(p[2]); setPermisos(p[3]); setNoches(p[4] ? noches ?? uno() : null); }, uno = () => (proximos.length === 1 ? [proximos[0].id] : []);
 
+  /** La ficha se abre arriba de la tabla: se lleva la vista hasta ella. */
+  const traer = useCallback((f: HTMLFormElement | null) => f?.scrollIntoView({ block: 'start', behavior: 'smooth' }), []);
   return <><Error_ t={error || estados.error} />{!sel && !qr && <div className="fila entre"><button className="b p" onClick={() => abrir({})}>Inscribir a una persona</button>{varios && <div className="opciones" role="group" aria-label="Qué ver"><button aria-pressed={!todos} onClick={() => setTodos(false)}>Este lugar</button><button aria-pressed={todos} onClick={() => setTodos(true)}>Todos mis lugares</button></div>}</div>}{a.aviso}
     {qr && <Inscribir {...qr} cerrar={() => { setQr(null); listo(); }} />}
-    {sel && <form className="caja pila" key={sel.id ?? 'nuevo'} onSubmit={(e) => { e.preventDefault(); guardar(leer(e.currentTarget)); }}><h3>{sel.id ? `Ficha de ${sel.nombre}` : 'Persona nueva'}</h3>
+    {sel && <form className="caja pila" ref={traer} key={sel.id ?? 'nuevo'} onSubmit={(e) => { e.preventDefault(); guardar(leer(e.currentTarget)); }}><h3>{sel.id ? `Ficha de ${sel.nombre}` : 'Persona nueva'}</h3>
       <div className="form"><label>Nombre<input name="nombre" required maxLength={80} defaultValue={sel.nombre} /></label>{sel.id ? <label>Correo<input value={estados.datos?.[sel.id]?.correo ?? ''} readOnly /></label> : <label>Correo, para ingresar<input name="correo" type="email" required autoComplete="off" /></label>}</div>
       {PLANTILLAS.some((p) => p[3].every(da)) && <div className="pila"><b>Partir de un ejemplo</b><div className="fila">{PLANTILLAS.filter((p) => p[3].every(da) && !(porEvento && !p[4]) && !(p[4] && !proximos.length)).map((p) => <button type="button" key={p[0]} className="b chico" title={p[1]} onClick={() => plantilla(p)}>{p[0]}</button>)}</div></div>}
       <fieldset className="roles"><legend>Rol</legend>{Object.entries(ROLES).filter(([k]) => k === 'oficina' || da(k)).map(([k, [t, d]]) => <label key={k} className="opcion"><input type="radio" name="rol" checked={rol === k} onChange={() => setRol(k)} /><span><b>{t}</b><small>{d}</small></span></label>)}</fieldset>

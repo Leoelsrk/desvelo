@@ -63,6 +63,8 @@ export const estadoPapel = (p: Fila, al = iso(new Date())): [string, string, num
 /** Lo que cuesta cada zona. Si ya se comprometió más de lo anotado en el lienzo, vale lo comprometido: turnos, pedidos y artistas de verdad. */
 export const costosPorZona = (tarjetas: Fila[], ya?: Fila | null): Record<string, number> => Object.fromEntries(ZONAS.map(([z]) => [z, Math.max(tarjetas.reduce((s, t) => s + (t.zona === z ? t.cantidad * t.costo : 0), 0), Number(ya?.[z] ?? 0))]));
 export const cuentas = (p: Fila, tarjetas: Fila[], ya?: Fila | null) => { const costos = Object.values(costosPorZona(tarjetas, ya)).reduce((s, x) => s + x, 0), fijo = p.mesas + p.auspicio, cada = p.precio + p.gasto; return { costos, entra: p.personas * cada + fijo, minimo: cada ? Math.max(0, Math.ceil((costos - fijo) / cada)) : costos > fijo ? null : 0 }; };
+/** Artistas, personal o proveedores con tareas y ningún costo anotado. Difusión, público y permisos pueden no costar nada. Mientras quede alguna, lo que sobra no es ganancia y no se muestra como tal. */
+export const sinCosto = (tarjetas: Fila[], ya?: Fila | null): string[] => { const c = costosPorZona(tarjetas, ya); return ZONAS.filter(([z]) => ['artistas', 'personal', 'proveedores'].includes(z) && !c[z] && tarjetas.some((t) => t.zona === z)).map(([, n]) => n); };
 /** Avisos con reglas fijas, sin inteligencia artificial. Ninguno bloquea nada. */
 export function revisar(d: Fila, plata: (n: number) => string): { t: string; tarjeta?: Fila; ir?: 'papeles' | 'plata'; n: number }[] {
   const hoy = iso(new Date()), fin = iso(d.noche.cierra), l: ReturnType<typeof revisar> = [], c = cuentas(d.plan, d.tarjetas, d.comprometido), sinFirmar = d.tarjetas.filter((t: Fila) => t.zona === 'permisos' && t.estado < 2);
@@ -76,8 +78,8 @@ export function revisar(d: Fila, plata: (n: number) => string): { t: string; tar
 }
 /** Resumen en texto, para pegar en WhatsApp o en un correo. */
 export function informe(d: Fila, plata: (n: number) => string) {
-  const c = cuentas(d.plan, d.tarjetas, d.comprometido), listas = d.tarjetas.filter((t: Fila) => t.estado === 2).length, l = revisar(d, plata), pend = d.tarjetas.filter((t: Fila) => t.estado < 2).sort((a: Fila, b: Fila) => a.para.localeCompare(b.para));
-  return [`${d.noche.nombre}, ${corta(iso(d.noche.abre))}`, `Van ${listas} de ${d.tarjetas.length} tareas listas.`, `Esperamos ${cifra(d.plan.personas)} personas. Entra ${plata(c.entra)}, sale ${plata(c.costos)}.${c.minimo === null ? '' : ` Para no perder se necesitan ${cifra(c.minimo)}.`}`,
+  const c = cuentas(d.plan, d.tarjetas, d.comprometido), faltan = sinCosto(d.tarjetas, d.comprometido), listas = d.tarjetas.filter((t: Fila) => t.estado === 2).length, l = revisar(d, plata), pend = d.tarjetas.filter((t: Fila) => t.estado < 2).sort((a: Fila, b: Fila) => a.para.localeCompare(b.para));
+  return [`${d.noche.nombre}, ${corta(iso(d.noche.abre))}`, `Van ${listas} de ${d.tarjetas.length} tareas listas.`, `Esperamos ${cifra(d.plan.personas)} personas. Entra ${plata(c.entra)}, sale ${plata(c.costos)}.${faltan.length ? ` Faltan costos en ${faltan.join(', ').toLowerCase()}.` : c.minimo === null ? '' : ` Para no perder se necesitan ${cifra(c.minimo)}.`}`,
     ...(l.length ? ['', 'Para revisar:', ...l.map((x) => `- ${x.t}`)] : []), ...(pend.length ? ['', 'Pendiente:', ...pend.map((t: Fila) => `- ${corta(t.para)}: ${t.titulo}${t.a_cargo ? `, ${t.a_cargo}` : ''}`)] : [])].join('\n');
 }
 /** Recordatorio para el calendario del teléfono, porque Desvelo solo avisa cuando está abierto. */

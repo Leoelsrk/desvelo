@@ -1,14 +1,14 @@
 // Lo que la inteligencia artificial puede leer y proponer en el planificador. El resto del local está en ia-local.ts.
 // La IA nunca escribe: de aquí salen propuestas revisadas, y una persona las aplica con sus propios permisos.
 import { cifra, clp, enLocal } from 'comun';
-import { corta, cuentas, entre, ESTADOS, iso, MODELOS, revisar, ZONAS } from './plan';
+import { corta, cuentas, entre, ESTADOS, iso, MODELOS, revisar, sinCosto, ZONAS } from './plan';
 import type { Calculo } from './dimension';
 import type { Fila } from './supabase';
 
 export type Turno = { de: 'yo' | 'ia' | 'nota'; t: string };
 /** `pon` son los datos nuevos. Con `id` cambia algo que existe; sin `id` lo crea. */
 export type DelPlan = 'tarjetas' | 'horas' | 'plan';
-export type Propuesta = { que: string; mas: string; en: DelPlan | 'pedido' | 'llegada' | 'turnos' | 'persona' | 'documento' | 'pago' | 'conteo' | 'informe' | 'gestion' | `c_${'pago' | 'anular' | 'cobro' | 'estado' | 'ficha' | 'aviso' | 'cliente' | 'lugar'}`; id?: string; pon?: Fila; quita?: true; ojo?: string; necesita?: [id: string, nombre: string][]; calculo?: Calculo };
+export type Propuesta = { que: string; mas: string; en: DelPlan | 'pedido' | 'llegada' | 'turnos' | 'persona' | 'documento' | 'pago' | 'papel_pagado' | 'conteo' | 'informe' | 'gestion' | `c_${'pago' | 'anular' | 'cobro' | 'estado' | 'ficha' | 'aviso' | 'cliente' | 'lugar'}`; id?: string; pon?: Fila; quita?: true; ojo?: string; necesita?: [id: string, nombre: string][]; calculo?: Calculo };
 /** Mensaje escrito para mandar por correo o WhatsApp. `a` dice de dónde sacar el contacto, que la IA no ve. */
 export type Borrador = { nombre: string; a?: [tabla: string, id: string]; asunto: string; texto: string };
 /** `lugar`: lo que piden es de otro lugar de la misma persona, y hay que preguntar allá. `en`: de qué lugar es esta respuesta. */
@@ -21,6 +21,7 @@ export const corto = (id: string) => id.slice(0, 8);
 
 /** Lo que se suma a las reglas cuando la persona tiene abierto un evento en el planificador. */
 export const REGLAS_PLAN = `El planificador
+- Si "sin_ningun_costo_en" trae partes, lo que queda no es la ganancia ni sirve el número de personas para no perder: di qué costos faltan.
 - La persona tiene abierto en el planificador el evento que viene en "plan". Las tareas, los momentos y los números esperados son de ese evento.
 - "agregar" son tareas nuevas. No repitas las que ya existen: esas se corrigen en "cambiar" con su id. "para" es la fecha límite, AAAA-MM-DD, entre hoy y el evento. "a_cargo" va vacío si nadie lo dijo. "costo" es de cada unidad y va en 0 si no se sabe.
 - "cambiar" sirve para tareas y para momentos de la noche. Manda solo los campos que cambian, siempre como texto. Tareas: zona, titulo, detalle, a_cargo, para, estado (0 por hacer, 1 en curso, 2 lista), cantidad, costo. Momentos: hora, que, a_cargo.
@@ -43,7 +44,7 @@ export const ahi = (t: string | Date) => enLocal(t).replace('T', ' ');
 export function datosPlan(d: Fila) {
   const c = cuentas(d.plan, d.tarjetas, d.comprometido), p = d.plan;
   return { evento: { id: corto(d.noche.id), nombre: d.noche.nombre, tipo: MODELOS[p.tipo as keyof typeof MODELOS]?.nombre ?? 'Copia de otro evento', abre: ahi(d.noche.abre), cierra: ahi(d.noche.cierra), dias_que_quedan: entre(iso(new Date()), iso(d.noche.abre)), publicado_en_la_app: d.noche.publicada, terminado: d.noche.cerrada },
-    medidas_del_evento: Object.keys(p.medidas ?? {}).length ? p.medidas : 'sin calcular', supuestos: { personas: p.personas, precio: p.precio, gasto: p.gasto, mesas: p.mesas, auspicio: p.auspicio }, cuentas: { entra: c.entra, sale: c.costos, queda: c.entra - c.costos, personas_para_no_perder: c.minimo }, gasto_por_persona_en_noches_anteriores: d.gasto_habitual, lo_que_paso_de_verdad: d.real,
+    medidas_del_evento: Object.keys(p.medidas ?? {}).length ? p.medidas : 'sin calcular', supuestos: { personas: p.personas, precio: p.precio, gasto: p.gasto, mesas: p.mesas, auspicio: p.auspicio }, cuentas: { entra: c.entra, sale: c.costos, queda: c.entra - c.costos, personas_para_no_perder: c.minimo, sin_ningun_costo_en: sinCosto(d.tarjetas, d.comprometido) }, gasto_por_persona_en_noches_anteriores: d.gasto_habitual, lo_que_paso_de_verdad: d.real,
     avisos: revisar(d, clp).map((x) => x.t), papeles_pendientes: d.papeles,
     tareas: d.tarjetas.map((t: Fila) => ({ id: corto(t.id), zona: t.zona, titulo: t.titulo, detalle: t.detalle, a_cargo: t.a_cargo, para: t.para, estado: t.estado, cantidad: t.cantidad, costo: t.costo, ultimo_cambio: iso(t.cambiada) })),
     minuto_a_minuto: d.horas.map((h: Fila) => ({ id: corto(h.id), hora: h.hora, que: h.que, a_cargo: h.a_cargo, hecho: h.hecho })), equipo: d.equipo };

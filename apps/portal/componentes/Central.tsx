@@ -7,6 +7,7 @@ import { Error_ } from '@/componentes/ui';
 import { useBloqueo } from '@/lib/bloqueo';
 import { Fila, rpc, sb, useDatos } from '@/lib/supabase';
 import AsistenteCentral from '@/secciones/central/Asistente';
+import MiAcceso from '@/secciones/MiAcceso';
 import Avisos from '@/secciones/central/Avisos';
 import Clientes from '@/secciones/central/Clientes';
 import Cobros from '@/secciones/central/Cobros';
@@ -15,7 +16,7 @@ import Resumen from '@/secciones/central/Resumen';
 import Territorios from '@/secciones/central/Territorios';
 
 export type CtxCentral = { clientes: Fila[]; lugares: Fila[]; que: string; ir: (seccion: string, que?: string) => void; recargar: () => Promise<void> };
-const SECCIONES: [string, string, React.ComponentProps<typeof Icono>['n'], React.ComponentType<CtxCentral>][] = [['resumen', 'Resumen', 'tablero', Resumen], ['clientes', 'Clientes', 'lugares', Clientes], ['cobros', 'Cobros', 'caja', Cobros], ['paises', 'Países y reglas', 'escudo', Territorios], ['avisos', 'Avisos', 'promo', Avisos], ['equipo', 'Actividad', 'lista', Equipo]];
+const SECCIONES: [string, string, React.ComponentProps<typeof Icono>['n'], React.ComponentType<CtxCentral>][] = [['resumen', 'Resumen', 'tablero', Resumen], ['clientes', 'Clientes', 'lugares', Clientes], ['cobros', 'Cobros', 'caja', Cobros], ['paises', 'Países y reglas', 'escudo', Territorios], ['avisos', 'Avisos', 'promo', Avisos], ['equipo', 'Actividad', 'lista', Equipo], ['acceso', 'Mi acceso', 'llave', () => <MiAcceso />]];
 
 /** La central: desde aquí quien vende la plataforma ve a sus clientes, qué usa cada uno, qué debe y qué reglas corren en cada lugar. */
 export default function Central({ ejemplo }: { ejemplo?: { titulo: string; correo: string; clave: string } }) {
@@ -35,6 +36,6 @@ export default function Central({ ejemplo }: { ejemplo?: { titulo: string; corre
     <aside className="nav"><div className="marca"><Icono n="luna" s={28} /><span>Desvelo <small>central</small></span></div><nav aria-label="Secciones"><div className="grupo"><p>Central</p>{SECCIONES.map(boton)}</div></nav><div className="pie"><button onClick={salir}>Salir</button></div></aside>
     <main><div className="cab"><h1>{actual[1]}</h1>{!ia && <button className="b p abre-ia" onClick={() => setIa(true)}><Icono n="chispa" s={18} />Asistente</button>}<button className="b chico solo-movil" style={{ color: 'inherit', borderColor: 'var(--linea2)' }} onClick={salir}>Salir</button></div><Error_ t={d.error} />{d.datos ? <Vista {...d.datos} que={ruta[1]} ir={ir} recargar={d.recargar} /> : <div className="caja hueco" />}
       {d.datos && <AsistenteCentral clientes={d.datos.clientes} abierto={ia} cerrar={() => setIa(false)} ir={(x) => { const [a, b] = x.split('/'); ir(a, b); if (matchMedia('(max-width:1000px)').matches) setIa(false); }} />}</main>
-    <nav className="inferior" aria-label="Secciones">{SECCIONES.filter((x) => x[0] !== 'equipo').map(([k, t, i]) => <button key={k} aria-current={k === actual[0] ? 'page' : undefined} onClick={() => ir(k)}><Icono n={i} />{t.split(' ')[0]}</button>)}</nav>
+    <nav className="inferior" aria-label="Secciones">{SECCIONES.filter((x) => !['equipo', 'acceso'].includes(x[0])).map(([k, t, i]) => <button key={k} aria-current={k === actual[0] ? 'page' : undefined} onClick={() => ir(k)}><Icono n={i} />{t.split(' ')[0]}</button>)}</nav>
   </div>;
 }

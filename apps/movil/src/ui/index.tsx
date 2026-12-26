@@ -1,5 +1,5 @@
 import type { Foto as FotoT } from 'comun';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { ComponentRef, ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, TextStyle, Vibration, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -62,25 +62,27 @@ export const Luna = ({ s = 26 }: { s?: number }) => <Svg width={s} height={s} vi
 export const BotonIcono = ({ n, etiqueta, onPress, style, color }: { n: NombreIcono; etiqueta: string; onPress: () => void; style?: StyleProp<ViewStyle>; color?: string }) => <Pressable accessibilityRole="button" accessibilityLabel={etiqueta} onPress={onPress} hitSlop={4} style={({ pressed }) => [e.icono, { opacity: pressed ? 0.6 : 1 }, style]}><Icono n={n} s={22} color={color} /></Pressable>;
 
 export function Cabecera({ volver, titulo }: { volver?: boolean; titulo?: ReactNode }) {
-  const { noche } = useDesvelo();
+  const { noche, perfil } = useDesvelo();
   return <View style={e.cab}>
     <Fila style={{ flex: 1, minWidth: 0 }}>{volver && <BotonIcono n="volver" etiqueta="Volver" style={{ marginLeft: -8, backgroundColor: 'transparent' }} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
       {typeof titulo === 'string' ? <T t="titulo" style={[{ flexShrink: 1 }, volver && { fontSize: 21, lineHeight: 25 }]}>{titulo}</T> : titulo ?? (!volver && <Fila style={{ gap: 6 }}><Luna s={24} /><T t="titulo" style={{ fontSize: 24 }}>Desvelo</T></Fila>)}</Fila>
     <Fila>{noche?.adentro && <View style={e.likes} accessible accessibilityLabel={`${noche.likes} likes disponibles`}><Corazon /><Text style={{ color: c.tinta, fontFamily: 'Inter_700Bold', fontSize: 15 }}>{noche.likes}</Text></View>}
       {noche?.adentro && (!titulo || typeof titulo === 'string') ? <Pressable accessibilityRole="button" accessibilityLabel="Ayuda y seguridad" onPress={() => router.push('/ayuda')} hitSlop={4} style={({ pressed }) => [e.likes, { opacity: pressed ? 0.6 : 1 }]}><Icono n="escudo" s={20} color={c.alerta} /><T fuerte color={c.alerta}>Ayuda</T></Pressable>
-        : <BotonIcono n="escudo" etiqueta="Ayuda y seguridad" onPress={() => router.push('/ayuda')} />}</Fila></View>;
+        : perfil ? <BotonIcono n="escudo" etiqueta="Ayuda y seguridad" onPress={() => router.push('/ayuda')} /> : null}</Fila></View>;
 }
 
 /** Pantalla con cabecera. Los avisos flotan arriba, sin mover el contenido. Con `fija`, el contenido ocupa el alto exacto y no se desplaza. */
 export function Pantalla({ children, volver, titulo, pie, sinCabecera, fija, alFinal, subirCon }: { subirCon?: string; children: ReactNode; volver?: boolean; titulo?: ReactNode; pie?: ReactNode; sinCabecera?: boolean; fija?: boolean; alFinal?: boolean }) {
   const { aviso, avisar, error, ayuda } = useDesvelo(); const lista = useRef<ComponentRef<typeof ScrollView>>(null), antes = useRef(subirCon);
   useEffect(() => { if (antes.current !== subirCon) { antes.current = subirCon; lista.current?.scrollTo({ y: 0, animated: false }); } }, [subirCon]); // algo importante cambió arriba: que se vea
-  const mal = !aviso || aviso.mal, a = ayuda?.ayuda, pide = !!a && a.estado !== 'atendida' && titulo !== 'Ayuda' && !sinCabecera;
+  const ruta = usePathname(), a = ayuda?.ayuda, pide = !!a && a.estado !== 'atendida' && titulo !== 'Ayuda' && !sinCabecera;
+  // No se repite lo que ya está en la pantalla, y mientras alguien pide ayuda nada más se pone encima.
+  const nuevo = aviso && !(aviso.ir && (aviso.ir === ruta || (aviso.ir === '/ayuda' && pide) || ruta === '/ayuda')) ? aviso : null, mal = !nuevo || nuevo.mal;
   return <SafeAreaView edges={volver || sinCabecera ? ['top', 'bottom'] : ['top']} style={{ flex: 1, backgroundColor: c.fondo }}><View style={e.ancho}>
     {!sinCabecera && <Cabecera volver={volver} titulo={titulo} />}
     {pide && <Pressable accessibilityRole="button" onPress={() => router.push('/ayuda')} style={e.pide}><Icono n="escudo" s={22} color="#2A0E0A" /><T fuerte color="#2A0E0A" style={{ flex: 1 }}>{a!.estado === 'llego' ? 'Seguridad está contigo' : a!.estado === 'en_camino' ? `Va ${a!.va ?? 'seguridad'} hacia ti` : a!.visto ? 'Seguridad vio tu aviso' : 'Aviso enviado a seguridad'}</T><T fuerte color="#2A0E0A">Ver</T></Pressable>}
     {fija ? <View style={{ flex: 1, minHeight: 0 }}>{children}</View> : <ScrollView ref={lista} onContentSizeChange={alFinal ? () => lista.current?.scrollToEnd({ animated: false }) : undefined} style={{ flex: 1 }} contentContainerStyle={e.cont} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>}{pie}
-    {(aviso || error) ? <Pressable accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => { const ir = aviso?.ir; avisar(null); if (ir === '/explorar') router.dismissTo(ir); else if (ir) router.push(ir as never); }} style={[e.aviso, !mal && !fija && !pie ? { bottom: 12 } /* una buena noticia no tapa lo que se está leyendo */ : { top: sinCabecera ? 8 : 72 } /* bajo la cabecera: nunca tapa el botón Ayuda. Solo uno de los dos: con ambos se estira a toda la pantalla */, mal && { backgroundColor: '#5B1F2A' }]}><Icono n={mal ? 'info' : 'listo'} s={20} color={mal ? '#FFD9D2' : '#B8F2D6'} /><T fuerte t="chico" style={{ flex: 1 }} color={mal ? '#FFD9D2' : '#D6FBE8'}>{aviso?.texto ?? error}</T>{aviso?.ir && <T t="chico" fuerte color={c.tinta}>Ver</T>}</Pressable> : null}
+    {(nuevo || error) ? <Pressable accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => { const ir = nuevo?.ir; avisar(null); if (ir === '/explorar') router.dismissTo(ir); else if (ir) router.push(ir as never); }} style={[e.aviso, !mal && !fija && !pie ? { bottom: 12 } /* una buena noticia no tapa lo que se está leyendo */ : { top: sinCabecera ? 8 : 72 } /* bajo la cabecera: nunca tapa el botón Ayuda. Solo uno de los dos: con ambos se estira a toda la pantalla */, mal && { backgroundColor: '#5B1F2A' }]}><Icono n={mal ? 'info' : 'listo'} s={20} color={mal ? '#FFD9D2' : '#B8F2D6'} /><T fuerte t="chico" style={{ flex: 1 }} color={mal ? '#FFD9D2' : '#D6FBE8'}>{nuevo?.texto ?? error}</T>{nuevo?.ir && <T t="chico" fuerte color={c.tinta}>Ver</T>}{nuevo && (nuevo.ir || mal) && <Pressable accessibilityRole="button" accessibilityLabel="Cerrar aviso" hitSlop={12} onPress={(x) => { x.stopPropagation(); avisar(null); }}><Icono n="cerrar" s={20} color={mal ? '#FFD9D2' : '#B8F2D6'} /></Pressable>}</Pressable> : null}
   </View></SafeAreaView>;
 }
 
