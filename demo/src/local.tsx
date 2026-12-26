@@ -1,4 +1,5 @@
 // Demo de administración: lo que usa el equipo del local, cada puesto en su equipo. La noche avanza sola: llega gente y entran pedidos.
+import { clasificar } from '../../apps/portal/lib/redes';
 import './reloj';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -62,7 +63,23 @@ async function llenar(noche: string) {
   for (let i = 0; i < 3; i++) await pedido(true);
   const agua = await uno(`select id from productos where nombre = 'Mojito'`); await llamar(cajera, 'venta_manual', { p_local: local, p_items: JSON.stringify([{ producto_id: agua.id, cantidad: 2 }]), p_medio: 'efectivo', p_clave: crypto.randomUUID(), p_a_barra: true });
   const barra = await equipo('barra'), cola = await root(`select id from pedidos where estado = 'pagado' order by codigo`); for (const i of [0, 0, 1, 1, 2]) await llamar(barra, 'barra_avanzar', { p_pedido: cola[i].id });
-  await leyes(local); await planear(local, noche, prox.id); await operar(local, noche, prox.id); await alDia(local, 5); await correos(local, noche); await reservados(local); await otros(local);
+  await leyes(local); await planear(local, noche, prox.id); await operar(local, noche, prox.id); await alDia(local, 5); await correos(local, noche); await reservados(local); await instagram(local); await otros(local);
+}
+/** Mensajes, comentarios y publicaciones de un Instagram inventado. Las ventas de cada enlace salen de compras de la demo. */
+async function instagram(local: string) {
+  await root(`insert into insta_cuentas (local_id, ig_id, usuario, llave, vence, medido) values ($1, 'demo', 'clubdemo', '-', now() + interval '50 days', now() - interval '18 minutes')`, [local]);
+  const jefe = await equipo('admin'), [hoy] = await root(`select id from noches where nombre = 'Viernes de lanzamiento' limit 1`), adentro = await root(`select e.id, e.user_id from entradas e where e.noche_id = $1 and e.estado = 'usada' and not exists (select 1 from codigo_usos u where u.entrada_id = e.id) order by e.creado`, [hoy.id]); let i = 0;
+  for (const [ref, tipo, texto, horas, alcance, comp, guard, mide, trae] of [['p1', 'historia', 'Quedan 40 entradas para el viernes', 20, 2100, 18, 0, true, 9], ['p2', 'video', 'Así suena la pachanga en vivo', 74, 18400, 640, 212, true, 3], ['p3', 'publicacion', 'Viernes de lanzamiento. Trap, reguetón y pachanga hasta las 5', 146, 6300, 210, 96, true, 5], ['p4', 'publicacion', 'Las fotos del sábado', 290, 4100, 35, 12, false, 0]] as const) {
+    const cod = mide ? await llamar(jefe, 'insta_anotar', { p_local: local, p_tipo: tipo, p_texto: texto.slice(0, 40), p_noche: hoy.id }) : null; await root(`delete from insta_publicaciones where codigo_id = (select id from codigos where codigo = $1)`, [cod]);
+    await root(`insert into insta_publicaciones (local_id, ref, tipo, texto, creada, codigo_id, alcance, vistas, likes, comentarios, compartidas, guardadas, medida) values ($1, $2, $3, $4, now() - make_interval(hours => $5), (select id from codigos where codigo = $6), $7, $7::int * 2, $7::int / 14, $7::int / 160, $8, $9, now())`, [local, ref, tipo, texto, horas, cod, alcance, comp, guard]);
+    for (let k = 0; k < trae && i < adentro.length; k++, i++) await root(`insert into codigo_usos (codigo_id, user_id, entrada_id) select id, $2, $3 from codigos where codigo = $1 on conflict do nothing`, [cod, adentro[i].user_id, adentro[i].id]);
+  }
+  const M: [string, string, 'mensaje' | 'comentario', number, string?, string?][] = [['fer.mdz', 'Un tipo no dejó tranquila a mi amiga en la pista el sábado y nadie nos ayudó', 'mensaje', 0.2], ['cumple.de.vale', 'Hola! somos 9 para un cumple el viernes, tienen mesa?', 'mensaje', 2.4], ['nacho_bm', 'hasta que hora puedo entrar?', 'mensaje', 19.5], ['dani.rios', 'cuánto cuesta la entrada?', 'comentario', 3, 'p3'], ['cata.pv', 'Una hora de fila para entrar el sábado, pésimo', 'comentario', 26, 'p4'], ['tomi.dj', 'la cagó la fiesta', 'comentario', 9, 'p4'], ['isi.fuentes', 'La mejor pachanga de Concepción 🔥', 'comentario', 50, 'p2'],
+    ['m1', 'Muy larga la fila, 40 minutos', 'comentario', 170, 'p4', 'Tienes razón. Este viernes abrimos otra fila.'], ['m2', 'nunca mas espero dos horas de fila', 'comentario', 240, 'p4', 'Lamentamos la espera. Ya hay una segunda fila.'], ['m3', 'pésimo el trato del guardia de la entrada', 'mensaje', 200, '', 'Gracias por contarnos. Lo hablamos con el equipo de la puerta.'], ['m4', 'temazo el del final 🔥', 'comentario', 90, 'p2', '¡Gracias! Suena de nuevo este viernes.'], ['m5', 'increible la musica, vuelvo', 'comentario', 95, 'p2', '¡Te esperamos!'], ['m6', 'el mejor ambiente 💜', 'comentario', 300, 'p4', '¡Gracias!'], ['m7', 'muy caro el trago, me cobraron 9 lucas', 'mensaje', 260, '', 'Te leemos. Los precios están en la app antes de pedir.'], ['m8', 'excelente la barra y los precios de la preventa', 'comentario', 130, 'p3', '¡Gracias!'], ['m9', 'buenisima la dj', 'comentario', 118, 'p3', '¡Se lo contamos!'], ['m10', 'la fila avanzo rapido, gracias', 'comentario', 75, 'p3', '¡Qué bueno leer eso!']];
+  for (const [de, texto, tipo, horas, pub, resp] of M) {
+    const c = clasificar(texto), [m] = await root(`insert into insta_mensajes (local_id, refs, tipo, de_id, de, texto, publicacion_id, creado, ultimo, clase, tema, favor) values ($1, array[$2], $3, $2, $4, $5, (select id from insta_publicaciones where ref = $6 and local_id = $1), now() - make_interval(secs => $7), now() - make_interval(secs => $7), $8, $9, $10) returning id`, [local, de, tipo, resp ? '' : de, texto, pub || '', horas * 3600, c.clase, c.tema, c.favor]);
+    if (resp) await root(`update insta_mensajes set estado = 'respondido', respuesta = $2, por = $3, resuelto_en = creado + interval '100 minutes', de = 'persona.' || substr(de_id, 2) where id = $1`, [m.id, resp, jefe]);
+  }
 }
 /** Quienes piden acceso al evento privado y los miembros del local. Todos inventados. */
 async function reservados(local: string) {

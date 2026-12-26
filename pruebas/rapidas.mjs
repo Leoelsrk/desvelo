@@ -27,5 +27,5 @@ await build({ entryPoints: [join(raiz, 'pruebas/noche.test.mjs')], outfile: sal,
   b.onLoad({ filter: /.*/, namespace: 'f' }, (a) => (a.path === 'virtual:sql' ? { contents: sql, loader: 'text' } : { contents: a.path === 'pg' ? pg : falso, loader: 'js', resolveDir: join(raiz, 'pruebas') }));
 } }] });
 const correr = (f, env = {}) => new Promise((si) => spawn('node', ['--test', '--test-reporter=spec', f], { stdio: 'inherit', env: { ...process.env, ...env } }).on('exit', (c) => si(c ?? 1)));
-const r = await Promise.all([correr(sal, { SUPABASE_URL: 'http://localhost', SUPABASE_PUBLISHABLE_KEY: 'publica', SUPABASE_SECRET_KEY: 'secreta', SUPABASE_DB_URL: '-' }), correr(join(raiz, 'pruebas/asistente.mjs')), correr(join(raiz, 'pruebas/documentos.mjs'))]);
+const r = await Promise.all([correr(sal, { SUPABASE_URL: 'http://localhost', SUPABASE_PUBLISHABLE_KEY: 'publica', SUPABASE_SECRET_KEY: 'secreta', SUPABASE_DB_URL: '-' }), correr(join(raiz, 'pruebas/asistente.mjs')), correr(join(raiz, 'pruebas/documentos.mjs')), correr(join(raiz, 'pruebas/redes.mjs'))]);
 rmSync(sal, { force: true }); process.exit(Math.max(...r));

@@ -1,76 +1,86 @@
 'use client';
-import { clp, fecha, formato, hora, palabra } from 'comun';
-import { useEffect, useRef, useState } from 'react';
-import { Ctx, Error_, useAccion, Vacio } from '@/componentes/ui';
-import { bajar } from '@/lib/bajar';
-import { urlPublica } from '@/lib/imagenes';
+import { clp, fecha, formato, hace, hora } from 'comun';
+import { useState } from 'react';
+import { Ctx, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
+import { conectarInsta, leerInsta, responderInsta } from '@/lib/insta-cliente';
+import { CLASES, type Clase, type Datos, plantilla, quedan, TEMAS } from '@/lib/redes';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
-import { APP, azar, enlaceDe } from './Codigos';
+import { enlaceDe } from './Codigos';
+import InstagramCrear from './InstagramCrear';
 
-const FORMATOS = { historia: ['Historia', 1080, 1920], publicacion: ['Publicación', 1080, 1350] } as const;
-type Formato = keyof typeof FORMATOS;
+const TIPO: Record<string, string> = { historia: 'Historia', publicacion: 'Publicación', video: 'Video' }, ETI: Record<Clase, string> = { grave: 'mal', compra: 'ok', duda: 'lila', reclamo: 'ojo', celebra: '', dudoso: '' };
+const VUELTA: Record<string, [string, boolean]> = { si: ['Tu Instagram quedó conectado. Los mensajes nuevos llegan aquí al momento.', false], ocupada: ['Esa cuenta de Instagram ya está conectada en otro local.', true], no: ['No se completó la conexión. Prueba otra vez y acepta los permisos.', true] };
+const n = (v: number | null) => (v == null ? '' : v.toLocaleString(formato().idioma));
 
-/** Parte un texto en líneas que caben en el ancho dado. */
-function lineas(x: CanvasRenderingContext2D, t: string, ancho: number) {
-  const r: string[] = []; let l = '';
-  for (const p of t.split(/\s+/)) { if (l && x.measureText(`${l} ${p}`).width > ancho) { r.push(l); l = p; } else l = l ? `${l} ${p}` : p; }
-  return l ? [...r, l] : r;
+/** Primero lo grave, después lo que está por perder su plazo, y al final los elogios. */
+const turno = (m: Fila) => (m.clase === 'grave' ? 0 : m.tipo === 'mensaje' && quedan(m.ultimo) > 0 && quedan(m.ultimo) < 6 ? 1 : m.clase === 'celebra' ? 4 : m.clase === 'dudoso' ? 3 : 2);
+
+/** Instagram del local: contestar, saber qué publicación vende y armar la próxima. */
+export default function Instagram(c: Ctx) {
+  const { local, rol, permisos, modulos } = c, jefe = rol === 'admin', [vista, setVista] = useState(''), a = useAccion(), [vuelta] = useState(() => VUELTA[new URLSearchParams(location.search).get('instagram') ?? '']);
+  const { datos: d, error, recargar } = useDatos(() => rpc<Fila>('redes_local', { p_local: local }), [local], 15000);
+  const base = useDatos(async () => { const [l, ns] = await Promise.all([ok(sb.from('locales').select('direccion').eq('id', local).single()), ok(sb.from('noches').select('*').eq('local_id', local).order('abre'))]); return { l: l as Fila, ns: (ns as Fila[]).filter((x) => !x.cerrada_en && +new Date(x.cierra) > Date.now()) }; }, [local]);
+  if (!d || !base.datos) return <Error_ t={error || base.error} />;
+  const espera = (d.mensajes as Fila[]).filter((m) => m.estado === 'pendiente' || m.estado === 'enviando').sort((x, y) => turno(x) - turno(y) || x.creado.localeCompare(y.creado)), ver = vista || (d.cuenta || espera.length ? 'responder' : 'crear'), ev = base.datos.ns.find((x) => x.publicada && x.acceso === 'abierto' && !x.nombre_publico && !x.lugar_desde), suyo = ev && (d.enlaces as Fila[]).find((x) => x.evento === ev.nombre && !(d.publicaciones as Fila[]).some((p) => p.codigo_id === x.id));
+  const datos: Datos = { edad: Math.max(18, formato().edad), direccion: base.datos.l.direccion, ...(ev && { evento: ev.nombre, dia: fecha(ev.abre), abre: hora(ev.abre), cierra: hora(ev.cierra), precio: ev.precio_entrada ? clp(ev.precio_entrada) : undefined, enlace: suyo && enlaceDe(suyo.codigo) }) };
+  const conectar = () => a.correr(async () => { await conectarInsta(local); }), lee = !!d.cuenta && (!modulos || modulos.includes('asistente')) && (jefe || permisos.includes('asistente'));
+  return <><Error_ t={error} />{vuelta && <p className={`aviso ${vuelta[1] ? 'mal' : 'bien'}`} role="status">{vuelta[0]}</p>}{d.cuenta?.aviso && <div className="aviso ojo fila entre"><span>{d.cuenta.aviso}</span>{jefe && <button className="b chico" disabled={a.ocupado} onClick={conectar}>Conectar otra vez</button>}</div>}
+    <div className="opciones" role="group" aria-label="Qué ver">{([['responder', `Por responder${espera.length ? ` (${espera.length})` : ''}`], ['ventas', 'Publicaciones'], ...(d.temas ? [['temas', 'Lo que se dice']] : []), ['crear', 'Crear']] as [string, string][]).map(([k, t]) => <button key={k} aria-pressed={ver === k} onClick={() => setVista(k)}>{t}</button>)}</div>
+    {!d.cuenta && ver !== 'crear' && <section className="caja pila"><div><h2>Conecta el Instagram del local</h2><p className="suave">Los mensajes y comentarios llegan a una sola lista, con una respuesta preparada. También trae el alcance de cada publicación. Sirve con una cuenta profesional, de empresa o de creador. Tu clave de Instagram nunca pasa por Desvelo.</p></div>
+      {jefe ? <div><button className="b p" disabled={a.ocupado} onClick={conectar}>Conectar Instagram</button></div> : <p>La conecta administración.</p>}{ver === 'ventas' && <p className="suave">Sin conectarla igual puedes saber cuánto vendió cada publicación, con un enlace propio.</p>}</section>}
+    {a.aviso}
+    {ver === 'responder' && <Responder {...{ d, espera, datos, jefe, recargar }} leer={lee && espera.some((m) => m.lectura === 'reglas') ? () => a.correr(async () => { const x = await leerInsta(local); recargar(); return x === 1 ? 'Leyó 1 mensaje. Revisa la respuesta antes de enviarla.' : `Leyó ${x} mensajes. Revisa cada respuesta antes de enviarla.`; }) : null} leyendo={a.ocupado} />}
+    {ver === 'ventas' && <Publicaciones {...{ d, local, recargar }} eventos={base.datos.ns} />}
+    {ver === 'temas' && <Temas d={d} local={local} />}
+    {ver === 'crear' && <InstagramCrear {...c} />}
+    {jefe && d.cuenta && ver !== 'crear' && <p className="suave">Conectado como @{d.cuenta.usuario}.{d.cuenta.medido && ` Números al día hace ${hace(d.cuenta.medido).replace('recién', 'un momento')}.`} <button className="enlace" disabled={a.ocupado} onClick={() => confirm('Se borran de Desvelo los mensajes guardados. En Instagram no cambia nada. ¿Desconectar?') && a.correr(async () => { await rpc('insta_desconectar', { p_local: local }); recargar(); return 'Cuenta desconectada.'; })}>Desconectar</button></p>}</>;
 }
 
-async function dibujar(c: HTMLCanvasElement, n: Fila, l: Fila, f: Formato, precio: boolean) {
-  const [, W, H] = FORMATOS[f], x = c.getContext('2d')!, letra = (p: number, s: number, t = false) => `${p} ${s}px ${t ? "'Bricolage Grotesque Variable'" : "'Inter Variable'"}, sans-serif`;
-  await Promise.all([document.fonts.load(letra(800, 100, true)), document.fonts.load(letra(600, 40))]).catch(() => {});
-  let img: HTMLImageElement | null = null;
-  if (n.imagen) { img = new Image(); img.crossOrigin = 'anonymous'; img.src = urlPublica(n.imagen); await img.decode().catch(() => { img = null; }); }
-  c.width = W; c.height = H; x.fillStyle = '#1B1429'; x.fillRect(0, 0, W, H);
-  if (img) { const e = Math.max(W / img.width, H / img.height); x.drawImage(img, (W - img.width * e) / 2, (H - img.height * e) / 2, img.width * e, img.height * e); }
-  else { // sin afiche: la luna de Desvelo con los focos de la pista
-    const cx = W * 0.6, cy = H * 0.29, r = W * 0.36;
-    for (const [i, k] of [1.75, 1.42, 1.16].entries()) { x.globalAlpha = 0.09 + i * 0.05; x.fillStyle = '#C4B5FD'; x.beginPath(); x.arc(cx, cy, r * k, 0, 7); x.fill(); }
-    x.globalAlpha = 1; const g = x.createLinearGradient(cx - r, cy - r, cx + r, cy + r); g.addColorStop(0, '#C4B5FD'); g.addColorStop(1, '#FF7A7A'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
-    x.fillStyle = '#33254F'; x.beginPath(); x.arc(cx - r * 0.42, cy - r * 0.27, r * 0.83, 0, 7); x.fill();
-  }
-  const s = x.createLinearGradient(0, H * 0.32, 0, H); s.addColorStop(0, 'rgba(12,9,20,0)'); s.addColorStop(0.5, 'rgba(12,9,20,.82)'); s.addColorStop(1, 'rgba(12,9,20,.97)'); x.fillStyle = s; x.fillRect(0, 0, W, H);
-  // Instagram tapa arriba y abajo de una historia: el texto queda dentro de la zona segura.
-  const m = 84; let y = H - (f === 'historia' ? 330 : 96); x.textBaseline = 'alphabetic';
-  x.font = letra(700, 42); const boton = f === 'historia' ? 'Entradas en el enlace' : 'Entradas en el enlace del perfil', ab = x.measureText(boton).width + 88; x.fillStyle = '#FF7A7A'; x.beginPath(); x.roundRect(m, y - 104, ab, 104, 52); x.fill(); x.fillStyle = '#2A0A10'; x.fillText(boton, m + 44, y - 37); y -= 158;
-  x.fillStyle = '#E9E3F7'; x.font = letra(600, 40); for (const t of [precio && (n.precio_entrada ? `Entrada ${clp(n.precio_entrada)}` : 'Entrada liberada'), `${fecha(n.abre)}, desde las ${hora(n.abre)}`].filter(Boolean) as string[]) { x.fillText(t, m, y); y -= 60; }
-  let tam = 132, ls: string[] = []; for (; tam > 60; tam -= 8) { x.font = letra(800, tam, true); ls = lineas(x, n.nombre, W - m * 2); if (ls.length <= 3 && ls.every((t) => x.measureText(t).width <= W - m * 2)) break; }
-  y -= 24; x.fillStyle = '#fff'; for (const t of ls.reverse()) { x.fillText(t, m, y); y -= tam * 0.98; }
-  x.font = letra(700, 40); x.fillStyle = '#C4B5FD'; x.fillText(l.instagram ? `@${l.instagram}` : l.nombre, m, y - 6);
-  x.fillStyle = '#B9B1CD'; x.font = letra(500, 28); x.fillText(`Solo mayores de ${Math.max(18, formato().edad)} años`, m, H - (f === 'historia' ? 270 : 46));
+function Responder({ d, espera, datos, jefe, recargar, leer: pedirLeer, leyendo }: { d: Fila; espera: Fila[]; datos: Datos; jefe: boolean; recargar: () => void; leer: (() => void) | null; leyendo: boolean }) {
+  const [hechos, setHechos] = useState(false), listos = (d.mensajes as Fila[]).filter((m) => m.estado === 'respondido' || m.estado === 'archivado').sort((x, y) => y.resuelto.localeCompare(x.resuelto)), t = d.tiempos;
+  return <>{(pedirLeer || t.respondidos > 0) && <div className="fila entre"><p className="suave">{t.respondidos > 0 && `En 30 días se ${t.respondidos === 1 ? 'respondió 1' : `respondieron ${t.respondidos}`}. La mitad, en menos de ${t.horas < 1 ? '1 hora' : `${n(Math.ceil(t.horas))} horas`}.`}</p>{pedirLeer && <button className="b" disabled={leyendo} onClick={pedirLeer}>{leyendo ? 'Leyendo…' : 'Preparar respuestas con el asistente'}</button>}</div>}
+    {!espera.length && d.cuenta && <Vacio>Nadie espera respuesta. Lo que llegue a Instagram aparece aquí.</Vacio>}
+    {espera.map((m) => <Mensaje key={m.id} {...{ m, datos, jefe, recargar }} />)}
+    {!!listos.length && <div><button className="enlace" aria-expanded={hechos} onClick={() => setHechos(!hechos)}>{hechos ? 'Ocultar los resueltos' : 'Ver los resueltos'}</button></div>}
+    {hechos && <ul className="caja lista-papeles">{listos.map((m) => <Listo key={m.id} m={m} recargar={recargar} />)}</ul>}</>;
+}
+function Listo({ m, recargar }: { m: Fila; recargar: () => void }) {
+  const a = useAccion();
+  return <li><div className="fila entre"><div className="crece"><b>{m.de ? `@${m.de}` : 'Alguien'}</b><p>{m.texto}</p>{m.estado === 'respondido' && <p className="suave">{m.por ?? 'Desde Instagram'}: {m.respuesta}</p>}</div>{m.estado === 'archivado' ? <button className="b chico" disabled={a.ocupado} onClick={() => a.correr(async () => { await rpc('insta_cambiar', { p_id: m.id, p_archivar: false }); recargar(); })}>Volver a la lista</button> : <span className="eti ok">Respondido</span>}</div>{a.aviso}</li>;
+}
+function Mensaje({ m, datos, jefe, recargar }: { m: Fila; datos: Datos; jefe: boolean; recargar: () => void }) {
+  const clase = m.clase as Clase, idea = m.propuesta || plantilla(clase, m.tema, datos), [escrito, setEscrito] = useState<string | null>(null), [privado, setPrivado] = useState(false), a = useAccion(), texto = escrito ?? idea, h = quedan(m.ultimo), tarde = m.tipo === 'mensaje' && h <= 0, suya = clase !== 'grave' || jefe, quien = m.de ? `@${m.de}` : 'Alguien';
+  const cambiar = (p: object, r: string) => a.correr(async () => { await rpc('insta_cambiar', { p_id: m.id, ...p }); setEscrito(null); recargar(); return r; });
+  return <article className="caja pila" aria-label={`${m.tipo === 'mensaje' ? 'Mensaje' : 'Comentario'} de ${quien}`}><div className="fila entre"><div className="crece"><h3>{quien}</h3><p className="suave">{m.tipo === 'mensaje' ? 'Mensaje' : `Comentario${m.publicacion ? ` en “${m.publicacion}”` : ''}`}, hace {hace(m.creado).replace('recién', 'un momento')}{m.tipo === 'mensaje' && !tarde && h < 6 && `. Quedan ${Math.max(1, Math.floor(h))} h para contestar`}</p></div><span className={`eti ${ETI[clase]}`}>{CLASES[clase][0]}</span></div>
+    <p style={{ whiteSpace: 'pre-line' }}>{m.texto}</p>
+    {clase === 'grave' && <p className="aviso grave">{jefe ? 'Contesta tú, con calma y sin prometer. Si pasa ahora, avisa a seguridad. Si alguien corre peligro, llama a emergencias.' : 'Este lo contesta administración. Ya le avisamos.'}</p>}
+    {suya && (tarde ? <p className="suave">Pasaron más de 24 horas y Instagram pide contestar desde su app. Cuando lo hagas, sale solo de esta lista. <a href="https://www.instagram.com/direct/inbox/" target="_blank" rel="noreferrer">Abrir mensajes de Instagram</a></p>
+      : <label>Respuesta{m.lectura === 'ia' && m.propuesta && escrito === null && ' preparada por el asistente. Revísala'}<textarea rows={3} maxLength={900} value={texto} placeholder={clase === 'grave' ? '' : 'Escribe tu respuesta'} onChange={(e) => setEscrito(e.target.value)} /></label>)}
+    {suya && <div className="fila">{!tarde && <button className="b p" disabled={a.ocupado || m.estado === 'enviando' || !texto.trim()} onClick={() => a.correr(async () => { await responderInsta(m.id, texto, privado); recargar(); return 'Respuesta enviada.'; })}>{a.ocupado || m.estado === 'enviando' ? 'Enviando…' : privado && m.tipo === 'comentario' ? 'Enviar por mensaje' : 'Responder'}</button>}
+      <button className="b" disabled={a.ocupado} onClick={() => cambiar({ p_archivar: true }, 'Archivado.')}>Archivar</button>
+      {m.tipo === 'comentario' && +new Date(m.creado) > Date.now() - 7 * 864e5 && <label className="lin"><input type="checkbox" checked={privado} onChange={(e) => setPrivado(e.target.checked)} />Por mensaje privado</label>}
+      <label className="lin">Etiqueta<select aria-label={`Etiqueta del mensaje de ${quien}`} value={clase} onChange={(e) => cambiar({ p_clase: e.target.value }, 'Etiqueta cambiada.')}>{(Object.keys(CLASES) as Clase[]).map((k) => <option key={k} value={k}>{CLASES[k][0]}</option>)}</select></label></div>}{a.aviso}</article>;
 }
 
-/** Un evento privado o con dirección por revelar muestra solo el barrio. */
-const donde = (n: Fila, l: Fila) => (n.acceso !== 'abierto' || n.lugar_desde ? n.lugar_zona : n.lugar || l.direccion);
+function Publicaciones({ d, local, recargar, eventos }: { d: Fila; local: string; recargar: () => void; eventos: Fila[] }) {
+  const a = useAccion(), [anota, setAnota] = useState(false), [abierta, setAbierta] = useState(''), ps = d.publicaciones as Fila[], barra = ps.some((p) => p.barra != null), alcance = ps.some((p) => p.alcance != null), total = (p: Fila) => (p.venta ?? 0) + (p.barra ?? 0), nombre = (p: Fila) => p.texto.split('\n')[0].slice(0, 60) || TIPO[p.tipo];
+  const vio = [...ps].sort((x, y) => (y.alcance ?? 0) - (x.alcance ?? 0))[0], vendio = [...ps].sort((x, y) => total(y) - total(x))[0], copiar = (k: string) => a.correr(async () => { await navigator.clipboard.writeText(enlaceDe(k)); return 'Enlace copiado. Pégalo en la publicación.'; });
+  return <><div className="fila entre">{ps.length > 1 && total(vendio) > 0 ? <p>{alcance && vio.alcance && vio.id !== vendio.id ? `“${nombre(vio)}” la vio más gente. La que más vendió fue “${nombre(vendio)}”.` : `La que más vendió fue “${nombre(vendio)}”.`}</p> : <span />}<button className="b" aria-expanded={anota} onClick={() => setAnota(!anota)}>Medir una publicación</button></div>
+    {anota && <form className="caja pila" onSubmit={(e) => { e.preventDefault(); const f = leer(e.currentTarget); a.correr(async () => { const k = await rpc<string>('insta_anotar', { p_local: local, p_tipo: f.tipo, p_texto: f.texto, p_noche: f.noche }); recargar(); setAnota(false); return `Enlace listo: ${enlaceDe(k)}. Pégalo en la publicación y aquí verás cuánto vende.`; }); }}><p className="suave">Creamos un enlace solo para ella. Quien entre por ahí queda contado.</p>{!eventos.length ? <p>Primero crea un evento.</p> : <><div className="fila abajo"><label className="crece">Cómo la vas a reconocer<input name="texto" required maxLength={200} placeholder="Historia, quedan 40 entradas" /></label><label>Qué es<select name="tipo">{Object.entries(TIPO).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label><label>Evento<select name="noche">{eventos.map((x) => <option key={x.id} value={x.id}>{x.nombre}, {fecha(x.abre)}</option>)}</select></label></div><div><button className="b p" disabled={a.ocupado}>Crear enlace</button></div></>}</form>}{a.aviso}
+    {!ps.length ? <Vacio>Aquí aparece cada publicación con la gente que trajo y lo que vendió.</Vacio> : <div className="caja tabla ancha"><table><thead><tr><th>Publicación</th>{alcance && <><th className="num">La vieron</th><th className="num">Compartida</th></>}<th className="num">Entradas</th><th className="num">Entraron</th><th className="num">En entradas</th>{barra && <th className="num">En la barra</th>}<th /></tr></thead>
+      <tbody>{ps.map((p) => [<tr key={p.id}><td><b>{nombre(p)}</b><br /><span className="suave">{TIPO[p.tipo]}, {fecha(p.creada)}{p.evento && `, para ${p.evento}`}</span></td>{alcance && <><td className="num">{n(p.alcance)}</td><td className="num">{n(p.compartidas)}</td></>}
+          {p.codigo ? <><td className="num">{p.entradas}</td><td className="num">{p.entraron}</td><td className="num">{clp(p.venta)}</td>{barra && <td className="num">{clp(p.barra ?? 0)}</td>}</> : <td className="suave" colSpan={barra ? 4 : 3}>Sin enlace para medir</td>}
+          <td><button className="b chico" aria-expanded={abierta === p.id} aria-label={`${p.codigo ? 'Enlace' : 'Medir'}: ${nombre(p)}`} onClick={() => setAbierta(abierta === p.id ? '' : p.id)}>{p.codigo ? 'Enlace' : 'Medir'}</button></td></tr>,
+        abierta === p.id && <tr key={`${p.id}x`}><td colSpan={9}><div className="fila">{p.codigo && <button className="b chico" onClick={() => copiar(p.codigo)}>Copiar enlace</button>}{p.enlace && <a className="b chico" href={p.enlace} target="_blank" rel="noreferrer">Ver en Instagram</a>}
+          {(!p.codigo || p.ref) && <label className="lin">Enlace que lleva<select value={p.codigo_id ?? ''} onChange={(e) => a.correr(async () => { await rpc('insta_medir', { p_id: p.id, p_codigo: e.target.value || null }); recargar(); return 'Guardado.'; })}><option value="">Ninguno</option>{(d.enlaces as Fila[]).map((x) => <option key={x.id} value={x.id}>{x.nombre}{x.evento && `, ${x.evento}`}</option>)}</select></label>}
+          {!p.ref && <button className="b chico" onClick={() => a.correr(async () => { await rpc('insta_medir', { p_id: p.id, p_borrar: true }); recargar(); return 'Quitada de la lista. Su enlace sigue sirviendo.'; })}>Quitar de la lista</button>}</div></td></tr>])}</tbody></table></div>}
+    <p className="suave">Cuenta a quien llegó por el enlace de esa publicación. Quien la vio y entró por otro lado no aparece aquí.{alcance && ' Instagram puede tardar hasta dos días en actualizar sus números.'}</p></>;
+}
 
-export default function Instagram({ local }: Ctx) {
-  const l = useDatos(() => ok(sb.from('locales').select('nombre, direccion, instagram').eq('id', local).single()), [local]);
-  const noches = useDatos(async () => (await ok(sb.from('noches').select('*').eq('local_id', local).order('abre'))).filter((n: Fila) => !n.cerrada_en && n.publicada && n.acceso !== 'invitacion' && +new Date(n.cierra) > Date.now()).map((n: Fila) => (n.nombre_publico ? { ...n, nombre: n.nombre_publico, descripcion: '', imagen: null } : n)), [local]);
-  const codigos = useDatos(() => rpc<Fila[]>('codigos_local', { p_local: local }), [local], 20000);
-  const [cual, setCual] = useState(''), [f, setF] = useState<Formato>('historia'), [precio, setPrecio] = useState(true), [texto, setTexto] = useState(''); const lienzo = useRef<HTMLCanvasElement>(null); const a = useAccion(), b = useAccion();
-  const n: Fila | undefined = noches.datos?.find((x: Fila) => x.id === cual) ?? noches.datos?.[0], c = codigos.datos?.find((x) => x.noche_id === n?.id && x.tipo === 'enlace' && x.nombre === 'Instagram' && x.vale);
-  const clave = JSON.stringify(n), claveLocal = JSON.stringify(l.datos);
-  useEffect(() => {
-    if (!n || !l.datos) return; // la dirección solo sirve en la biografía o en el sticker: en el texto de una publicación no se puede tocar
-    setTexto([`${n.nombre}`, n.descripcion, `${fecha(n.abre)}, de ${hora(n.abre)} a ${hora(n.cierra)}.${donde(n, l.datos) ? ` ${donde(n, l.datos)}.` : ''}`, `${n.precio_entrada ? `Entrada ${clp(n.precio_entrada)}` : 'Entrada liberada'}. ${n.acceso === 'solicitud' ? 'Pide tu acceso' : 'Consíguela'} en el enlace del perfil.`, `Solo mayores de ${Math.max(18, formato().edad)} años, con ${palabra('documento')}.`].filter(Boolean).join('\n\n'));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clave, claveLocal]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (n && l.datos && lienzo.current) dibujar(lienzo.current, n, { ...l.datos, direccion: donde(n, l.datos) }, f, precio).catch(() => {}); }, [clave, claveLocal, f, precio]);
-  if (!APP) return <Error_ t="Falta configurar la dirección de la app web (NEXT_PUBLIC_APP_URL) en el servidor del portal." />;
-  const copiar = (t: string, r: string) => a.correr(async () => { await navigator.clipboard.writeText(t); return r; });
-
-  return <><Error_ t={noches.error || l.error} />{noches.datos?.length === 0 && <Vacio>Primero publica un evento en la sección Eventos. Aquí se arma su historia y su publicación.</Vacio>}
-    {n && <><div className="fila"><label className="crece">Evento<select value={n.id} onChange={(e) => setCual(e.target.value)}>{noches.datos?.map((x: Fila) => <option key={x.id} value={x.id}>{x.nombre}, {fecha(x.abre)}</option>)}</select></label></div>
-      <div className="insta"><div className="pila"><div className="opciones" role="group" aria-label="Formato">{(Object.keys(FORMATOS) as Formato[]).map((k) => <button key={k} aria-pressed={f === k} onClick={() => setF(k)}>{FORMATOS[k][0]}</button>)}</div>
-          <canvas ref={lienzo} className="previa" role="img" aria-label={`Vista previa de la ${FORMATOS[f][0].toLowerCase()} de ${n.nombre}`} /><label className="lin"><input type="checkbox" checked={precio} onChange={(e) => setPrecio(e.target.checked)} />Mostrar el precio</label></div>
-        <div className="pila"><div className="caja pila"><h3>Súbela en tres pasos</h3>
-            <ol><li>Descarga la imagen{f === 'publicacion' && ' y copia el texto'}.</li><li>Copia el enlace.</li><li>{f === 'historia' ? 'En Instagram crea la historia y pega el enlace con el sticker “Enlace”.' : 'En Instagram crea la publicación, pega el texto y pon el enlace en la biografía del perfil.'}</li></ol>
-            <div className="fila"><button className="b p" onClick={() => a.correr(async () => { const x = await new Promise<Blob | null>((si) => lienzo.current!.toBlob(si, 'image/jpeg', 0.93)); if (!x) throw new Error('No se pudo crear la imagen.'); await bajar(x, `${f}-${n.nombre.toLowerCase().replace(/[^a-z0-9]+/gi, '-')}.jpg`); })}>Descargar imagen</button>
-              {c ? <button className="b" onClick={() => copiar(enlaceDe(c.codigo), 'Enlace copiado. Pégalo en Instagram.')}>Copiar enlace</button> : <button className="b" disabled={a.ocupado || !codigos.datos} onClick={() => a.correr(async () => { await ok(sb.from('codigos').insert({ local_id: local, noche_id: n.id, codigo: azar(), nombre: 'Instagram', tipo: 'enlace', cupo: 5000 }).select()); await codigos.recargar(); return 'Enlace creado. Ahora cópialo.'; })}>Crear enlace de este evento</button>}
-              {l.datos?.instagram && <a className="b" target="_blank" rel="noreferrer" href={`https://www.instagram.com/${l.datos.instagram}/`}>Abrir mi Instagram</a>}</div>{a.aviso}
-            {l.datos && !l.datos.instagram && <p className="suave">Agrega tu usuario en Datos del local para que aparezca en la imagen y en la app.</p>}</div>
-          {c && <div className="caja pila"><h3>Lo que trajo Instagram</h3><div className="cuentas"><div><b>{c.usos}</b><span>abrieron el enlace con su cuenta</span></div><div><b>{c.entradas}</b><span>sacaron entrada</span></div><div><b>{c.entraron}</b><span>entraron</span></div><div><b>{clp(c.venta)}</b><span>en entradas</span></div></div></div>}
-          <div className="caja pila"><label>Texto de la publicación<textarea rows={9} value={texto} onChange={(e) => setTexto(e.target.value)} /></label><div><button className="b" onClick={() => b.correr(async () => { await navigator.clipboard.writeText(texto); return 'Texto copiado.'; })}>Copiar texto</button></div>{b.aviso}</div></div></div></>}</>;
+function Temas({ d, local }: { d: Fila; local: string }) {
+  const [tema, setTema] = useState(''), ts = d.temas as Fila[], max = Math.max(1, ...ts.map((t) => Math.max(t.bien, t.mal))), peor = ts[0], { datos: ms } = useDatos(() => (tema ? rpc<Fila[]>('insta_tema', { p_local: local, p_tema: tema }) : Promise.resolve([])), [local, tema]);
+  if (!ts.length) return <Vacio>Cuando lleguen mensajes y comentarios, aquí verás de qué habla la gente y si está contenta.</Vacio>;
+  return <section className="caja pila"><div><h2>{peor.mal > 0 ? `De lo que más se quejan: ${TEMAS[peor.tema].toLowerCase()}` : 'Este mes nadie se quejó'}</h2><p className="suave">Últimos 30 días. Toca un tema para leer los mensajes que lo forman.</p></div>
+    <div className="opina" role="group" aria-label="Temas"><span /><span className="suave">Se quejan</span><span className="suave">Les gusta</span>{ts.map((t) => <button key={t.tema} aria-expanded={tema === t.tema} aria-label={`${TEMAS[t.tema]}: ${t.mal} se quejan, ${t.bien} contentos, ${t.total} en total`} onClick={() => setTema(tema === t.tema ? '' : t.tema)}><b>{TEMAS[t.tema]}</b><span className="mal"><em>{t.mal}</em><i style={{ width: `${(t.mal / max) * 82}%` }} /></span><span><i style={{ width: `${(t.bien / max) * 82}%` }} /><em>{t.bien}</em></span></button>)}</div>
+    {tema && ms && <div><h3>{TEMAS[tema]}</h3><ul className="lista-papeles" style={{ padding: 0 }}>{ms.map((m) => <li key={m.id}><div className="fila entre"><div className="crece"><p>{m.texto}</p><p className="suave">{m.de ? `@${m.de}` : 'Alguien'}, hace {hace(m.creado).replace('recién', 'un momento')}</p></div><span className={`eti ${ETI[m.clase as Clase]}`}>{CLASES[m.clase as Clase][0]}</span></div></li>)}</ul></div>}</section>;
 }

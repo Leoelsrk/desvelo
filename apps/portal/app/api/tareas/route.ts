@@ -1,7 +1,9 @@
+import { tareaInstagram } from '@/lib/instagram';
 import { localesAdmin, root } from '@/lib/servidor';
 
 // Cierra las noches vencidas y borra los archivos de fotos que ya no corresponde guardar.
 // La llama la base de datos cada 10 minutos (migración 6) con CRON_SECRET, y el portal al cerrar una noche.
+export const maxDuration = 300;
 async function correr() {
   const sb = root();
   const cierre = await sb.rpc('tarea_cerrar_vencidas');
@@ -19,7 +21,8 @@ async function correr() {
     borradas += fotos.length;
   }
   const { data: viejos } = await sb.rpc('tarea_recibidos_por_borrar'); if (viejos?.length) await sb.storage.from('papeles').remove(viejos as string[]);
-  return Response.json({ cerradas: cierre.data, borradas });
+  const instagram = await tareaInstagram().catch((e) => { console.error('Instagram:', (e as Error).name); return 0; }); // que falle Instagram no detiene lo demás
+  return Response.json({ instagram, cerradas: cierre.data, borradas });
 }
 
 export async function GET(req: Request) {

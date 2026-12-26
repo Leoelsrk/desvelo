@@ -12,7 +12,7 @@ export const ROLES: Record<string, [string, string]> = {
 /** Lo que administración puede sumar a cualquier persona, además de su rol. */
 export const PERMISOS: [string, [string, string, string][]][] = [
   ['Puestos', [['recepcion', 'Puerta', 'Escanear entradas y ver el aforo'], ['barra', 'Barra', 'Pedidos, venta manual e inventario'], ['caja', 'Caja y ventanilla', 'Vender entradas y cobrar pedidos'], ['seguridad', 'Seguridad', 'Recibir y atender avisos de ayuda']]],
-  ['Mantenedores', [['carta', 'Carta y recetas', 'Productos, precios y fotos'], ['inventario', 'Inventario', 'Compras, mermas y ajustes'], ['eventos', 'Eventos', 'Crear y publicar noches'], ['planificar', 'Planificador', 'Tareas, costos y horarios de cada evento'], ['papeles', 'Papeles del local', 'Patentes, resoluciones y vencimientos'], ['personal', 'Personal', 'Turnos, contratos, liquidaciones y pagos al equipo'], ['proveedores', 'Proveedores', 'Pedidos, recepción, facturas y pagos'], ['artistas', 'Artistas', 'Presentaciones, contratos y pagos'], ['mesas', 'Mesas y reservas', 'Anotar reservas, abonos y precios'], ['cortesias', 'Cortesías y códigos', 'Regalar entradas y crear descuentos'], ['promos', 'Promociones', 'Descuentos por horario y campañas'], ['instagram', 'Instagram', 'Imágenes y enlaces para publicar'], ['numeros', 'Números', 'Ventas, caja, resultados e informes'], ['asistente', 'Asistente', 'Pedirle cosas a la inteligencia artificial, solo sobre lo que ya puede ver']]],
+  ['Mantenedores', [['carta', 'Carta y recetas', 'Productos, precios y fotos'], ['inventario', 'Inventario', 'Compras, mermas y ajustes'], ['eventos', 'Eventos', 'Crear y publicar noches'], ['planificar', 'Planificador', 'Tareas, costos y horarios de cada evento'], ['papeles', 'Papeles del local', 'Patentes, resoluciones y vencimientos'], ['personal', 'Personal', 'Turnos, contratos, liquidaciones y pagos al equipo'], ['proveedores', 'Proveedores', 'Pedidos, recepción, facturas y pagos'], ['artistas', 'Artistas', 'Presentaciones, contratos y pagos'], ['mesas', 'Mesas y reservas', 'Anotar reservas, abonos y precios'], ['cortesias', 'Cortesías y códigos', 'Regalar entradas y crear descuentos'], ['promos', 'Promociones', 'Descuentos por horario y campañas'], ['instagram', 'Instagram', 'Contestar mensajes, medir y publicar'], ['numeros', 'Números', 'Ventas, caja, resultados e informes'], ['asistente', 'Asistente', 'Pedirle cosas a la inteligencia artificial, solo sobre lo que ya puede ver']]],
 ];
 export const nombrePermiso = (p: string) => PERMISOS.flatMap((g) => g[1]).find((x) => x[0] === p)?.[1] ?? p;
 
@@ -39,7 +39,7 @@ export const GRUPOS: [string, Seccion[]][] = [
     ['reembolsos', 'Reembolsos', ['admin'], 'vuelta'],
   ]],
   ['Operación', [
-    ['pendientes', 'Por revisar', ['admin', 'papeles', 'personal', 'proveedores', 'artistas', 'planificar'], 'lista'],
+    ['pendientes', 'Por revisar', ['admin', 'papeles', 'personal', 'proveedores', 'artistas', 'planificar', 'eventos', 'instagram'], 'lista'],
     ['planificar', 'Planificador', ['admin', 'planificar'], 'lienzo'],
     ['personal', 'Personal y turnos', ['admin', 'personal'], 'turno'],
     ['proveedores', 'Proveedores y pedidos', ['admin', 'proveedores'], 'camion'],

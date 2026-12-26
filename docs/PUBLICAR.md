@@ -81,6 +81,18 @@ Cada local tiene una dirección propia, por ejemplo `boletas+a1b2c3d4e5f6@correo
 
 Las facturas electrónicas en XML se leen sin costo. Los PDF y las fotos usan la llave del asistente y cuentan contra su tope mensual. Sin llave, llegan igual y los datos se completan a mano. Si el servicio de correo no es Cloudflare, `CORREO_SERVIDOR` lleva el nombre con que firma la cabecera `Authentication-Results`; sin esa comprobación, nada se registra solo.
 
+### Instagram del local (opcional)
+
+Trae los mensajes y comentarios a una sola lista, permite contestarlos y mide las publicaciones. Sin esto, cada publicación se puede medir igual con un enlace propio.
+
+1. En [Meta para desarrolladores](https://developers.facebook.com/) crea una aplicación de tipo Empresa y agrega **Instagram**, con inicio de sesión de Instagram.
+2. En la configuración del inicio de sesión agrega la dirección de vuelta: `https://tu-portal/api/instagram/volver`.
+3. En **Webhooks** pon `https://tu-portal/api/instagram`, inventa una palabra de verificación larga y activa `comments` y `messages`.
+4. En Vercel, en el proyecto del **portal**, agrega `INSTAGRAM_ID` e `INSTAGRAM_SECRETO` (los que muestra la configuración de Instagram de esa aplicación) y `INSTAGRAM_AVISOS` (la palabra del paso 3). Vuelve a desplegar.
+5. En el portal, en **Instagram**, administración toca **Conectar Instagram**. La cuenta del local tiene que ser profesional.
+
+Mientras Meta no apruebe la aplicación solo funciona con cuentas agregadas como probadoras. Para ofrecerlo a todos los clientes hay que pasar la revisión de la aplicación y verificar la empresa.
+
 ### Huella y rostro
 
 En Supabase → **Authentication → Passkeys**, activa las passkeys y escribe el dominio del portal (`local.tudominio.cl`) y su dirección completa (`https://local.tudominio.cl`). Hazlo con el dominio definitivo: si después cambia, todas las huellas dejan de servir y hay que activarlas de nuevo. En **Authentication → URL Configuration** agrega `https://local.tudominio.cl/inscripcion`. Es una función nueva de Supabase, todavía en etapa beta; la clave siempre queda como alternativa.
