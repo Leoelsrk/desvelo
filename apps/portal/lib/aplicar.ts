@@ -1,5 +1,5 @@
 // Lleva a la base lo que propuso el asistente y la persona aceptó, con los permisos de esa persona. Cada paso sabe cómo deshacerse.
-import { apiEquipo } from './accesos';
+import { apiEquipo } from './api-equipo';
 import { armarPlan, dimensionar, haciaPlan, tipoDe } from './dimension';
 import type { Borrador, Propuesta } from './ia';
 import { azar } from './codigo';

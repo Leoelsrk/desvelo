@@ -1,12 +1,8 @@
 // Accesos del equipo: lo que comparten la pantalla de permisos y el asistente.
 import { desdeLocal, enLocal, fecha } from 'comun';
 import { nombrePermiso, PERMISOS, POR_EVENTO, ROLES } from './permisos';
-import { type Fila, sb } from './supabase';
+import type { Fila } from './supabase';
 
-export const apiEquipo = async <T,>(method: string, c?: object, q = ''): Promise<T> => {
-  const { data } = await sb.auth.getSession(), r = await fetch(`/api/equipo${q}`, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token}` }, ...(c && { body: JSON.stringify(c) }) });
-  const x = await r.json().catch(() => ({})); if (!r.ok) throw new Error(x.error ?? 'No se pudo completar.'); return x;
-};
 export const TODOS = PERMISOS.flatMap((g) => g[1].map((x) => x[0]));
 /** Combinaciones que se repiten, para no marcar permiso por permiso: nombre, qué es, rol, permisos y si conviene para un solo evento. */
 export const PLANTILLAS: [string, string, string, string[], boolean][] = [

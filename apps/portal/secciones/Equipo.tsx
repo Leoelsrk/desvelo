@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Icono } from '@/componentes/iconos';
 import Inscribir from '@/componentes/Inscribir';
 import { Ctx, Error_, leer, useAccion } from '@/componentes/ui';
-import { apiEquipo as api, contar, diaDe, finDe, PLANTILLAS, reparo, terminado } from '@/lib/accesos';
+import { contar, diaDe, finDe, PLANTILLAS, reparo, terminado } from '@/lib/accesos';
+import { apiEquipo as api } from '@/lib/api-equipo';
 import { gruposDe, PERMISOS, POR_EVENTO, ROLES } from '@/lib/permisos';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
