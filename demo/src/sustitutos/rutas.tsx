@@ -16,6 +16,7 @@ export const router = {
 };
 const useLugar = () => { const p = useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f); }; }, () => pila); return p[p.length - 1]; };
 export function useLocalSearchParams<T>() { const l = useLugar(); return { ...pantalla(l.ruta)[1], ...l.params } as T; }
+export const usePathname = () => useLugar().ruta;
 export function Redirect({ href }: { href: Dest }) { useEffect(() => router.replace(href), [JSON.stringify(href)]); return null; }
 
 let vistas: Record<string, ComponentType> = {}; export const registrar = (v: Record<string, ComponentType>) => { vistas = v; };

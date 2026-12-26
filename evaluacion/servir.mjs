@@ -27,8 +27,8 @@ const acc = {
   async lab(s, k, [codigo]) { return JSON.stringify(await s.p.evaluate(async (c) => { try { return await new (Object.getPrototypeOf(async () => {}).constructor)('lab', c)(window.lab); } catch (e) { return { rechazado: String(e.message ?? e) }; } }, codigo), null, 1); },
   async cerrar(s, k) { await s.c.close(); delete S[k]; return 'cerrada'; },
 };
-setTimeout(() => process.exit(0), 90 * 60e3); // se apaga solo a la hora y media
+setTimeout(() => process.exit(0), 170 * 60e3); // se apaga solo a la casi tres horas
 createServer(async (q, r) => {
-  if (q.method === 'POST') { let t = ''; for await (const x of q) t += x; const { sesion, accion, datos } = JSON.parse(t); let sale; try { if (!acc[accion]) throw new Error(`Acciones: ${Object.keys(acc).join(', ')}`); if (accion !== 'abrir' && !S[sesion]) throw new Error('Primero abre: abrir app|local'); sale = await acc[accion](S[sesion], sesion, datos); } catch (e) { sale = '✗ ' + String(e.message).slice(0, 700); } r.end(String(sale)); return; }
+  if (q.method === 'POST') { let t = ''; for await (const x of q) t += x; const { sesion, accion, datos } = JSON.parse(t); let sale; try { if (!acc[accion]) throw new Error(`Acciones: ${Object.keys(acc).join(', ')}`); if (accion !== 'abrir' && !S[sesion]) throw new Error('Primero abre: abrir app|local|central'); sale = await acc[accion](S[sesion], sesion, datos); } catch (e) { sale = '✗ ' + String(e.message).slice(0, 700); } r.end(String(sale)); return; }
   let u = q.url.split('?')[0]; if (u.endsWith('/')) u += 'index.html'; try { const x = await readFile(join(dist, u)); r.writeHead(200, { 'content-type': tipo[u.split('.').pop()] ?? 'application/octet-stream' }); r.end(x); } catch { r.writeHead(404); r.end(); }
 }).listen(PUERTO, '127.0.0.1', () => console.log('Listo'));

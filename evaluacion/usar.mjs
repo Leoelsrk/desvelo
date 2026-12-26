@@ -1,2 +1,2 @@
-// node evaluacion/usar.mjs <tu-nombre> <acción> [datos]. Acciones: abrir app|local [celular|pequeno|tablet|pc], ver, foto, tocar <texto o número>, escribir <etiqueta o número> <texto>, bajar [px], esperar [segundos], cuenta, lab <código>, cerrar.
+// node evaluacion/usar.mjs <tu-nombre> <acción> [datos]. Acciones: abrir app|local|central [celular|pequeno|tablet|pc], ver, foto, tocar <texto o número>, escribir <etiqueta o número> <texto>, bajar [px], esperar [segundos], cuenta, lab <código>, cerrar.
 const [sesion, accion, ...datos] = process.argv.slice(2); console.log(await (await fetch('http://127.0.0.1:4599', { method: 'POST', body: JSON.stringify({ sesion, accion, datos }) })).text());

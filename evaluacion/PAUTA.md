@@ -1,6 +1,6 @@
 # Pauta para evaluar Desvelo
 
-Desvelo es una app web para discotecas chilenas y un portal para el local. Está en etapa de demostración: hay pocos usuarios de prueba, ningún local real todavía y los pagos son simulados.
+Desvelo es una plataforma para discotecas y productoras de eventos: una app web para los clientes, un portal para administrar cada local o evento, y una central para quien vende y opera la plataforma. Está en etapa de demostración: hay pocos usuarios de prueba, ningún local real todavía y los pagos son simulados.
 
 Vas a usar las pantallas reales con una base de datos real que corre dentro del navegador. Tu sesión es solo tuya: nadie más la ve y puedes romperla.
 
@@ -10,6 +10,7 @@ Desde `/home/user/desvelo`:
 
     node evaluacion/usar.mjs <tu-sesión> abrir app            la app de clientes, en un celular
     node evaluacion/usar.mjs <tu-sesión> abrir local [celular|tablet|pc]   el portal, con botones arriba para cambiar de puesto
+    node evaluacion/usar.mjs <tu-sesión> abrir central [celular|tablet|pc] la central del proveedor, con varios clientes
     node evaluacion/usar.mjs <tu-sesión> ver                  lo que hay en pantalla, con un número por control y su tamaño
     node evaluacion/usar.mjs <tu-sesión> foto                 guarda una captura y te da la ruta para abrirla con Read
     node evaluacion/usar.mjs <tu-sesión> tocar "<texto o número>" [cuál]
@@ -19,13 +20,15 @@ Desde `/home/user/desvelo`:
     node evaluacion/usar.mjs <tu-sesión> cuenta               toques, tiempo y errores internos
     node evaluacion/usar.mjs <tu-sesión> cerrar
 
-Los números cambian cada vez que la pantalla cambia. `abrir` empieza todo de cero. Puedes tener varias sesiones agregando un número al nombre. En celular la app deja arriba una franja de guía ("Usar perfil de ejemplo", "Compra tu entrada"): es de la demostración, no de la app.
+`ver` y `foto` muestran solo lo que cabe en pantalla: usa `bajar`. El menú del portal también se desplaza; `tocar "Artistas"` lo encuentra aunque no se vea. Los números cambian cada vez que la pantalla cambia. `abrir` empieza todo de cero. Puedes tener varias sesiones agregando un número al nombre. En celular la app deja arriba una franja de guía ("Usar perfil de ejemplo", "Compra tu entrada"): es de la demostración, no de la app.
 
 Solo para los evaluadores a los que se les indique, `lab '<código JavaScript con return>'` llama a la base con los permisos reales: `lab.llamar(uid, 'funcion', {datos})` y `lab.como(uid, 'select …')` actúan como esa persona, y `lab.root('select …')` lo ve todo y sirve para preparar el caso o comprobar.
 
 ## Lo que es de la demostración y no cuenta como falla
 
-El código 123456, el pago simulado, la cámara y la huella dibujadas, las claves ya escritas, las personas que responden solas, los botones para cambiar de puesto o de equipo, la carga inicial y que todo se borre al recargar. La app y el portal corren en bases separadas, así que lo que haces en uno no aparece en el otro.
+El código 123456, el pago simulado, la cámara y la huella dibujadas, las claves ya escritas, las personas que responden solas, los botones para cambiar de puesto o de equipo, la carga inicial y que todo se borre al recargar. La app, el portal y la central corren en bases separadas, así que lo que haces en uno no aparece en los otros.
+
+El asistente de IA aquí responde con reglas locales y no con Claude, porque no hay internet: entiende pedidos frecuentes escritos de forma simple y lo demás lo rechaza. No evalúes su inteligencia. Sí evalúa dónde está, qué propone, cómo se confirma y se deshace, y qué pasa cuando no entiende. El micrófono no funciona en este ambiente.
 
 ## Reglas
 
