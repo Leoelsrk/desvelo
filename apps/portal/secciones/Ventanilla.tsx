@@ -1,8 +1,8 @@
 'use client';
-import { clp, fecha, hora } from 'comun';
+import { clp, fecha, formato, hora, palabra, simbolo } from 'comun';
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState } from 'react';
-import { Ctx, Error_, useAccion, Vacio } from '@/componentes/ui';
+import { aUnidad, Ctx, deUnidad, Error_, useAccion, Vacio } from '@/componentes/ui';
 import { Fila, rpc, useDatos } from '@/lib/supabase';
 import { APP, enlaceDe } from './Codigos';
 import { MEDIOS } from './Cobrar';
@@ -23,7 +23,7 @@ export default function Ventanilla({ local }: Ctx) {
   const noches: Fila[] = d?.noches ?? [], n = noches.find((x) => x.id === cual) ?? noches.find((x) => x.abierta) ?? noches[0];
   const cambia = () => { clave.current = crypto.randomUUID(); };
   if (error && !d) return <Error_ t={error} />; if (!d) return null; if (!n) return <Vacio>No hay eventos por venir. Administración los crea en Eventos.</Vacio>;
-  const valor = precio === null ? n.precio : Number(precio || 0), pasan = n.abierta && entran, falta = n.abierta ? d.aforo - n.ingresados : null;
+  const valor = precio === null ? n.precio : Number(aUnidad(precio || '0')) || 0, pasan = n.abierta && entran, falta = n.abierta ? d.aforo - n.ingresados : null;
   const vender = (medio: string) => a.correr(async () => {
     const r = await rpc('ventanilla_vender', { p_local: local, p_noche: n.id, p_cantidad: k, p_precio: valor, p_medio: medio, p_clave: clave.current, p_entran: pasan });
     cambia(); setK(1); setPrecio(null); setBoletos(pasan ? null : { codigos: r.codigos, noche: n.nombre }); recargar();
@@ -35,9 +35,9 @@ export default function Ventanilla({ local }: Ctx) {
     <div className="venta"><section className="caja pila vende" aria-label="Vender entradas">
         {noches.length > 1 && <label>Evento<select value={n.id} onChange={(e) => { cambia(); setCual(e.target.value); setPrecio(null); }}>{noches.map((x) => <option key={x.id} value={x.id}>{x.nombre}, {x.abierta ? 'abierto ahora' : fecha(x.abre)}</option>)}</select></label>}
         <div className="fila entre"><h2>¿Cuántas entradas?</h2><div className="fila"><button className="b grande" aria-label="Una menos" disabled={k < 2} onClick={() => { cambia(); setK(k - 1); }}>−</button><b className="cifra" style={{ minWidth: 54, textAlign: 'center' }} aria-live="polite">{k}</b><button className="b grande" aria-label="Una más" disabled={k >= 50} onClick={() => { cambia(); setK(k + 1); }}>+</button></div></div>
-        <label>Precio de cada una ($)<input inputMode="numeric" value={precio ?? n.precio} onChange={(e) => { cambia(); setPrecio(e.target.value.replace(/\D/g, '')); }} /></label>
+        <label>Precio de cada una ({simbolo()})<input inputMode={formato().dec ? 'decimal' : 'numeric'} value={precio ?? String(deUnidad(n.precio))} onChange={(e) => { cambia(); setPrecio(formato().dec ? e.target.value.replace(',', '.').replace(/[^\d.]/g, '') : e.target.value.replace(/\D/g, '')); }} /></label>
         {n.abierta && <div className="opciones" role="group" aria-label="Cuándo entran"><button aria-pressed={entran} onClick={() => { cambia(); setEntran(true); }}>Entran ahora</button><button aria-pressed={!entran} onClick={() => { cambia(); setEntran(false); }}>Entregar códigos</button></div>}
-        <p className="suave">{pasan ? 'Revisa la cédula de cada persona: solo mayores de 18. Quedan contadas adentro.' : 'Cada persona muestra su código en la puerta, impreso o en su teléfono.'}</p>
+        <p className="suave">{pasan ? `Revisa la ${palabra('documento')} de cada persona${formato().edad ? `: solo mayores de ${formato().edad}` : ''}. Quedan contadas adentro.` : 'Cada persona muestra su código en la puerta, impreso o en su teléfono.'}</p>
         {falta !== null && falta <= d.aforo * 0.1 && <p className="aviso ojo">{falta > 0 ? `Quedan ${falta} para completar el aforo de ${d.aforo}.` : `Se completó el aforo de ${d.aforo}. Puedes seguir vendiendo, el local decide.`}</p>}
         <div className="fila entre total"><b>Total</b><b className="cifra">{clp(valor * k)}</b></div>
         <div className="medios" role="group" aria-label="Cómo pagó">{MEDIOS.map(([m, t]) => <button key={m} className="b p grande" disabled={a.ocupado} onClick={() => vender(m)}>{t}</button>)}</div>

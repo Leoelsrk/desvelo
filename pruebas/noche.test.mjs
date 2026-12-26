@@ -109,7 +109,7 @@ test('sin sesión no hay acceso, y las tablas no se escriben directo', async () 
 test('QR del local: sin sesión muestra solo sus noches vigentes, y nada más', async () => {
   const anon = nuevo(PUB); const { codigo } = await uno('select codigo from locales where id=$1', [id.local]);
   const r = await rpc(anon, 'local_por_codigo', { p_codigo: codigo.toUpperCase() });
-  assert.deepEqual(Object.keys(r).sort(), ['codigo', 'direccion', 'instagram', 'noches', 'nombre']);
+  assert.deepEqual(Object.keys(r).sort(), ['codigo', 'direccion', 'formato', 'instagram', 'noches', 'nombre']);
   assert.deepEqual(r.noches.map((n) => n.id), [id.noche]); assert.deepEqual(Object.keys(r.noches[0]).sort(), ['abre', 'cierra', 'descripcion', 'id', 'imagen', 'nombre', 'precio']);
   assert.equal(await rpc(anon, 'local_por_codigo', { p_codigo: 'noexiste' }), null);
   assert.ok((await anon.rpc('noches_disponibles')).error); assert.ok((await anon.rpc('obtener_entrada', { p_noche: id.noche })).error); assert.ok((await anon.from('locales').select('codigo')).error);
@@ -736,6 +736,21 @@ test('varios locales: se crean copiando, corren la misma noche y nada se mezcla'
   assert.ok((await S.admin.from('locales').update({ grupo: id.otro }).eq('id', id.local).select()).error, 'nadie cambia de empresa un local');
   // Las preguntas del asistente se cuentan para toda la empresa.
   await db.query('insert into ia_usos (local_id) values ($1)', [playa]); await db.query('update locales set ia_tope = 2 where grupo = (select grupo from locales where id = $1)', [id.local]); await falla(rpc(S.admin, 'ia_abrir', { p_local: id.local, p_noche: id.noche }), /las 2 preguntas/);
+});
+
+test('países: un lugar toma la moneda, la hora y la edad de su territorio, y no cambia de moneda con ventas hechas', async () => {
+  const terr = async (d) => (await uno(`insert into territorios (padre, pais, tipo, nombre, moneda, decimales, idioma, zona, edad_entrada, palabras) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`, d)).id;
+  assert.deepEqual(await rpc(S.admin, 'territorios_cargados'), [], 'ningún país viene cargado de antes');
+  const de = await terr([null, 'DE', 'País', 'Alemania', 'EUR', 2, 'de-DE', 'Europe/Berlin', 18, { documento: 'Ausweis' }]), ba = await terr([de, 'XX', 'Land', 'Baviera', null, null, null, null, null, { retencion: 'Steuer' }]), mu = await terr([ba, 'DE', 'Municipio', 'Múnich', null, null, null, null, 21, {}]);
+  await falla(terr([de, 'DE', 'Land', 'Sin hora', null, null, null, 'Marte/Olimpo', null, {}]), /zona horaria/); await falla(db.query('update territorios set padre = $1, tipo = $2 where id = $3', [mu, 'Land', ba]), /dentro de sí/);
+  await falla(rpc(S.barra, 'territorios_cargados'), /administración/); assert.ok((await S.admin.from('territorios').select('id')).error, 'la tabla no se lee directo'); assert.equal((await rpc(S.admin, 'territorios_cargados')).length, 3);
+  const nuevo = await rpc(S.admin, 'crear_local', { p_desde: id.local, p_datos: { nombre: 'Gira Múnich', tipo: 'evento', aforo: 500, territorio_id: mu }, p_copiar: ['carta'] });
+  const f = (await rpc(S.admin, 'mis_locales')).find((x) => x.id === nuevo).formato; assert.deepEqual([f.moneda, f.dec, f.zona, f.edad, f.palabras], ['EUR', 2, 'Europe/Berlin', 21, { documento: 'Ausweis', retencion: 'Steuer' }]);
+  assert.equal((await q('select 1 from productos where local_id = $1 and not pausado', [nuevo])).length, 0, 'los precios copiados en otra moneda esperan revisión');
+  const plata = async (l, n) => (await uno('select privado.plata($1, $2) as t', [l, n])).t; assert.deepEqual([await plata(nuevo, 125050), await plata(nuevo, 300), await plata(id.local, 1250000)], ['1.250,50 EUR', '3 EUR', '$1.250.000']);
+  await falla(db.query('select privado.ubicar($1, $2)', [id.local, de]), /ya tiene movimientos/); assert.ok((await S.admin.from('locales').update({ moneda: 'USD' }).eq('id', id.local).select()).error, 'la moneda no la cambia el local');
+  assert.equal((await S.admin.from('locales').update({ edad_entrada: 25 }).eq('id', nuevo).select('edad_entrada').single()).data.edad_entrada, 25);
+  await rpc(S.admin, 'archivar_local', { p_local: nuevo, p_si: true }); await db.query('update locales set territorio_id = null where id = $1', [nuevo]); await db.query('delete from territorios where id = $1', [de]);
 });
 
 test('cierre: se apaga todo, se reembolsa lo pendiente y las fotos quedan por borrar', async () => {

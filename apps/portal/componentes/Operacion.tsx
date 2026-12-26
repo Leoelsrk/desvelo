@@ -1,7 +1,7 @@
 'use client';
-import { clp, fecha } from 'comun';
+import { clp, fecha, simbolo } from 'comun';
 import { useState } from 'react';
-import { leer, useAccion } from '@/componentes/ui';
+import { enPlata, leer, useAccion } from '@/componentes/ui';
 import { MEDIOS, wa } from '@/lib/operacion';
 import { Fila, rpc, useDatos } from '@/lib/supabase';
 
@@ -22,7 +22,7 @@ export function Pagos({ tipo, id, total, listo, cerrar }: { tipo: 'turno' | 'com
   return <div className="mensaje pila"><p><b>{clp(total)}</b> acordado, <b>{clp(van)}</b> pagado{falta ? <>, faltan <b>{clp(falta)}</b></> : ''}</p>
     {!!datos.length && <ul className="renglones">{datos.map((x) => <li key={x.id}><span>{clp(x.monto)} con {x.medio}, {fecha(x.creado)}{x.por ? `, lo anotó ${x.por}` : ''}{x.nota ? `. ${x.nota}` : ''}</span><button className="enlace" disabled={a.ocupado} onClick={() => a.correr(async () => { await rpc('quitar_pago', { p_pago: x.id }); hecho(); return 'Pago quitado del registro.'; })}>Quitar</button></li>)}</ul>}
     <form className="form" key={van} onSubmit={(e) => { e.preventDefault(); const f = leer(e.currentTarget); a.correr(async () => { await rpc('anotar_pago', { p_tipo: tipo, p_id: id, p_monto: Number(f.monto), p_medio: f.medio, p_clave: clave, p_nota: f.nota }); setClave(crypto.randomUUID()); hecho(); return 'Pago anotado.'; }); }}>
-      <label>Monto pagado ($)<input name="monto" type="number" inputMode="numeric" min={1} required defaultValue={falta || ''} /></label><label>Cómo se pagó<select name="medio">{MEDIOS.map((m) => <option key={m}>{m}</option>)}</select></label><label>Nota (opcional)<input name="nota" maxLength={200} placeholder="Número de transferencia" /></label>
+      <label>Monto pagado ({simbolo()})<input name="monto" {...enPlata(falta || '')} min={enPlata(1).defaultValue} required /></label><label>Cómo se pagó<select name="medio">{MEDIOS.map((m) => <option key={m}>{m}</option>)}</select></label><label>Nota (opcional)<input name="nota" maxLength={200} placeholder="Número de transferencia" /></label>
       <div className="fila"><button className="b p" disabled={a.ocupado}>Anotar pago</button><button type="button" className="b" onClick={cerrar}>Cerrar</button></div></form>{a.aviso}<p className="suave">Desvelo solo lleva la cuenta. La transferencia o el efectivo los haces tú.</p></div>;
 }
 export const contacto = (x: Fila) => [x.contacto, x.telefono, x.correo].filter(Boolean).join(', ');

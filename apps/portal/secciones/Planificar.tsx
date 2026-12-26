@@ -1,22 +1,22 @@
 'use client';
-import { clp, fecha, hora } from 'comun';
+import { cifra, clp, desdeLocal, fecha, formato, hora, simbolo } from 'comun';
 import { useEffect, useRef, useState } from 'react';
-import { Ctx, Error_, leer, paraInput, useAccion, Vacio } from '@/componentes/ui';
+import { aUnidad, Ctx, deUnidad, enPlata, Error_, leer, paraInput, useAccion, Vacio } from '@/componentes/ui';
 import type { Propuesta } from '@/lib/ia';
 import { corta, cuentas, desdeAbre, entre, ESTADOS, informe, iso, mas, MODELOS, revisar, Zona, ZONAS } from '@/lib/plan';
 import { Fila, mensaje, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
 type Tipo = keyof typeof MODELOS;
-const miles = (n: number) => n.toLocaleString('es-CL'), zona = (z: string) => ZONAS.find((x) => x[0] === z)!;
-const CAMPOS: [string, string, number][] = [['personas', 'Personas que esperas', 2e5], ['precio', 'Precio promedio de la entrada ($)', 5e6], ['gasto', 'Lo que gasta cada persona en la barra ($)', 5e6], ['mesas', 'Mesas reservadas, en total ($)', 1e9], ['auspicio', 'Auspicios, en total ($)', 1e9]];
+const miles = (n: number) => cifra(n), zona = (z: string) => ZONAS.find((x) => x[0] === z)!;
+const CAMPOS = (): [string, string, number][] => [['personas', 'Personas que esperas', 2e5], ['precio', `Precio promedio de la entrada (${simbolo()})`, 5e6], ['gasto', `Lo que gasta cada persona en la barra (${simbolo()})`, 5e6], ['mesas', `Mesas reservadas, en total (${simbolo()})`, 1e9], ['auspicio', `Auspicios, en total (${simbolo()})`, 1e9]];
 
 /** Parte un plan: desde un modelo, o copiando el de otro evento con sus costos y personas a cargo. */
 function Empezar({ local, noche, noches, conPlan, puedeCrear, listo, cancelar }: { local: string; noche?: Fila; noches: Fila[]; conPlan: string[]; puedeCrear: boolean; listo: (id: string) => void; cancelar?: () => void }) {
   const [tipo, setTipo] = useState<Tipo | 'copia'>('club'), [personas, setPersonas] = useState(MODELOS.club.personas); const a = useAccion(), copiables = noches.filter((n) => conPlan.includes(n.id) && n.id !== noche?.id);
-  const [sug] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 45); d.setHours(23, 0, 0, 0); return { abre: d.toISOString(), cierra: new Date(+d + 6 * 36e5).toISOString() }; });
+  const [sug] = useState(() => { const d = desdeLocal(`${mas(iso(new Date()), 45)}T23:00`); return { abre: d.toISOString(), cierra: new Date(+d + 6 * 36e5).toISOString() }; });
   const crear = (f: Record<string, string>) => a.correr(async () => {
     let n = noche; // primero se arma todo: si algo falla, no queda un evento a medias
-    const abre = n ? new Date(n.abre) : new Date(f.abre), cierra = n ? new Date(n.cierra) : new Date(f.cierra), dia = iso(abre), hoy = iso(new Date()), para = (d: string) => (d < hoy ? (dia < hoy ? dia : hoy) : d);
+    const abre = n ? new Date(n.abre) : desdeLocal(f.abre), cierra = n ? new Date(n.cierra) : desdeLocal(f.cierra), dia = iso(abre), hoy = iso(new Date()), para = (d: string) => (d < hoy ? (dia < hoy ? dia : hoy) : d);
     if (!n && (cierra <= abre || +cierra - +abre > 14 * 36e5)) throw new Error('Revisa el horario: el cierre va después de la apertura y el evento dura hasta 14 horas.');
     let plata: Fila, tarjetas: Fila[], horas: Fila[];
     if (tipo === 'copia') { const o = await rpc<Fila>('plan_noche', { p_noche: f.origen }), de = iso(o.noche.abre); plata = { ...o.plan, personas, auspicio: 0, mesas: 0, ...(n && { precio: n.precio_entrada }) }; tarjetas = o.tarjetas.map((t: Fila) => ({ ...t, para: para(mas(dia, entre(de, t.para))) })); horas = o.horas; }
@@ -29,7 +29,7 @@ function Empezar({ local, noche, noches, conPlan, puedeCrear, listo, cancelar }:
   return <form className="caja pila" onSubmit={(e) => { e.preventDefault(); crear(leer(e.currentTarget)); }}><div><h2>{noche ? `Planificar ${noche.nombre}` : 'Evento nuevo'}</h2><p className="suave">{noche ? 'Elige un punto de partida. Después cambias todo lo que quieras.' : 'Queda como borrador: nadie lo ve en la app hasta que lo publiques en Eventos.'}</p></div>
     <div className="tipos" role="group" aria-label="Punto de partida">{modelos.map(([k, m]) => <button key={k} type="button" aria-pressed={tipo === k} onClick={() => { setTipo(k); setPersonas(m.personas); }}><b>{m.nombre}</b><span>{m.explica}</span></button>)}{!!copiables.length && <button type="button" aria-pressed={tipo === 'copia'} onClick={() => setTipo('copia')}><b>Copiar otro evento</b><span>Con sus costos y personas a cargo</span></button>}</div>
     <div className="form">{tipo === 'copia' && <label>Copiar desde<select name="origen">{copiables.map((n) => <option key={n.id} value={n.id}>{n.nombre}, {fecha(n.abre)}</option>)}</select></label>}
-      {!noche && <><label>Nombre del evento<input name="nombre" required maxLength={80} /></label><label>Abre<input name="abre" type="datetime-local" required defaultValue={paraInput(sug.abre)} /></label><label>Cierra<input name="cierra" type="datetime-local" required defaultValue={paraInput(sug.cierra)} /></label><label>Entrada ($, 0 es liberada)<input name="precio" type="number" min={0} max={5000000} defaultValue={8000} /></label></>}
+      {!noche && <><label>Nombre del evento<input name="nombre" required maxLength={80} /></label><label>Abre<input name="abre" type="datetime-local" required defaultValue={paraInput(sug.abre)} /></label><label>Cierra<input name="cierra" type="datetime-local" required defaultValue={paraInput(sug.cierra)} /></label><label>Entrada ({simbolo()}, 0 es liberada)<input name="precio" {...enPlata(formato().dec ? 1000 : 8000)} min={0} /></label></>}
       <label>Personas que esperas<input type="number" min={1} max={200000} required value={personas || ''} onChange={(e) => setPersonas(Number(e.target.value))} /></label></div>
     {a.aviso}<div className="fila"><button className="b p" disabled={a.ocupado}>Crear plan</button>{cancelar && <button type="button" className="b" onClick={cancelar}>Cancelar</button>}</div></form>;
 }
@@ -43,7 +43,7 @@ function Ficha({ t, gente, ocupado, guardar, quitar, cerrar }: { t: Fila; gente:
     <label>Nombre<input name="titulo" required maxLength={80} defaultValue={t.titulo} /></label><label>Detalle<textarea name="detalle" rows={3} maxLength={400} defaultValue={t.detalle} /></label>
     <div className="par"><label>Zona<select name="zona" defaultValue={t.zona}>{ZONAS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label><label>Estado<select name="estado" defaultValue={t.estado}>{ESTADOS.map((e, i) => <option key={e} value={i}>{e}</option>)}</select></label></div>
     <div className="par"><label>Persona a cargo<input name="a_cargo" maxLength={40} list="gente" autoComplete="off" defaultValue={t.a_cargo} /></label><datalist id="gente">{gente.map((g) => <option key={g} value={g} />)}</datalist><label>Lista para el<input name="para" type="date" required defaultValue={t.para} /></label></div>
-    <div className="par"><label>Cantidad<input name="cantidad" type="number" min={1} max={100000} required defaultValue={t.cantidad} /></label><label>Costo de cada uno ($)<input name="costo" type="number" min={0} max={1000000000} defaultValue={t.costo} /></label></div>
+    <div className="par"><label>Cantidad<input name="cantidad" type="number" min={1} max={100000} required defaultValue={t.cantidad} /></label><label>Costo de cada uno ({simbolo()})<input name="costo" {...enPlata(t.costo)} min={0} /></label></div>
     <div className="fila"><button className="b p crece" disabled={ocupado}>Guardar</button><button type="button" className="b" onClick={cerrar}>Cancelar</button>{t.id && <button type="button" className="b rojo" onClick={quitar}>Quitar</button>}</div></form></>;
 }
 
@@ -52,9 +52,9 @@ const Barra = ({ n, v, tope, sale }: { n: string; v: number; tope: number; sale?
 function Plata({ d, cambiar }: { d: Fila; cambiar: (x: Fila) => void }) {
   const [p, setP] = useState<Fila>(d.plan), tocado = useRef(false); useEffect(() => { if (!tocado.current) setP(d.plan); }, [d.plan]);
   const c = cuentas(p, d.tarjetas), queda = c.entra - c.costos, tope = Math.max(1, c.entra, c.costos), r = d.real, porZona = ZONAS.map(([k, n]) => [n, d.tarjetas.filter((t: Fila) => t.zona === k).reduce((s: number, t: Fila) => s + t.cantidad * t.costo, 0)] as [string, number]).filter((x) => x[1]).sort((x, y) => y[1] - x[1]);
-  const guardar = () => { tocado.current = false; const x = Object.fromEntries(CAMPOS.filter(([k]) => p[k] !== d.plan[k]).map(([k]) => [k, p[k]])); if (Object.keys(x).length) cambiar(x); };
+  const guardar = () => { tocado.current = false; const x = Object.fromEntries(CAMPOS().filter(([k]) => p[k] !== d.plan[k]).map(([k]) => [k, p[k]])); if (Object.keys(x).length) cambiar(x); };
   const filas: [string, number, number][] | null = r && [['Personas', p.personas, r.personas], ['Entradas', p.personas * p.precio, r.entrada ?? 0], ['Barra', p.personas * p.gasto, (r.barra ?? 0) + r.otra_caja], ['Mesas', p.mesas, r.mesa ?? 0]], entro = filas ? filas.slice(1).reduce((s, x) => s + x[2], 0) + p.auspicio : 0;
-  return <div className="plata"><section className="caja pila"><h3>Lo que esperas</h3>{CAMPOS.map(([k, n, max]) => <label key={k}>{n}<input type="number" min={0} max={max} inputMode="numeric" value={p[k] || ''} placeholder="0" onChange={(e) => { tocado.current = true; setP({ ...p, [k]: Math.min(max, Math.max(0, Math.round(Number(e.target.value) || 0))) }); }} onBlur={guardar} />{k === 'gasto' && d.gasto_habitual && <small>En tus últimas noches fue {clp(d.gasto_habitual)}.</small>}</label>)}</section>
+  return <div className="plata"><section className="caja pila"><h3>Lo que esperas</h3>{CAMPOS().map(([k, n, max]) => <label key={k}>{n}<input type="number" min={0} max={k === 'personas' ? max : deUnidad(max)} step={k === 'personas' ? 1 : enPlata().step} inputMode="decimal" value={p[k] ? (k === 'personas' ? p[k] : deUnidad(p[k])) : ''} placeholder="0" onChange={(e) => { tocado.current = true; setP({ ...p, [k]: Math.min(max, Math.max(0, Math.round(Number(k === 'personas' ? e.target.value : aUnidad(e.target.value)) || 0))) }); }} onBlur={guardar} />{k === 'gasto' && d.gasto_habitual && <small>En tus últimas noches fue {clp(d.gasto_habitual)}.</small>}</label>)}</section>
     <section className="caja pila"><p className={`cifra chica ${queda < 0 ? 'rojo' : ''}`}>{!c.costos ? 'Falta anotar los costos' : queda < 0 ? `Faltan ${clp(-queda)} para pagar todo` : `Quedan ${clp(queda)} si llegan ${miles(p.personas)} personas`}</p>
       <p>{!c.costos ? 'Ponle un costo a cada tarjeta del lienzo y aquí aparece cuánta gente necesitas.' : c.minimo === null ? 'Pon un precio de entrada o un gasto en la barra para saber cuánta gente necesitas.' : c.minimo ? <>Para no perder necesitas <b>{miles(c.minimo)} personas</b>.</> : 'Las mesas y los auspicios ya cubren todo.'}</p>
       <div className="barras-plata"><h3>Entra {clp(c.entra)}</h3><Barra n="Entradas" v={p.personas * p.precio} tope={tope} /><Barra n="Barra" v={p.personas * p.gasto} tope={tope} />{p.mesas > 0 && <Barra n="Mesas" v={p.mesas} tope={tope} />}{p.auspicio > 0 && <Barra n="Auspicios" v={p.auspicio} tope={tope} />}

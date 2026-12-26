@@ -1,8 +1,8 @@
 'use client';
-import { clp, fecha } from 'comun';
+import { clp, fecha, simbolo } from 'comun';
 import { useState } from 'react';
 import { contacto, Enviar, Pagos } from '@/componentes/Operacion';
-import { Ctx, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
+import { Ctx, enPlata, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
 import { correoPedido, dia, ESTADO_COMPRA, MEDIDAS, num, plural, renglon } from '@/lib/operacion';
 import { corta } from '@/lib/plan';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
@@ -27,7 +27,7 @@ function Pedido({ d, local, inicial, cerrar, listo }: { d: Fila; local: string; 
       {!i.insumo_id && i.nombre && <label>¿Qué cosa?<input maxLength={80} required value={i.nombre.trimStart()} onChange={(e) => poner(k, { nombre: e.target.value || ' ' })} placeholder="Vasos, limpieza, sonido" /></label>}<label>Cantidad<input type="number" inputMode="decimal" min={0} step="any" value={i.cantidad} onChange={(e) => poner(k, { cantidad: e.target.value })} /></label>
       {i.insumo_id ? <label>En qué viene<select value={`${i.medida}|${i.rinde}`} onChange={(e) => { const [m, r] = e.target.value.split('|'); poner(k, { medida: m, rinde: Number(r) }); }}>{[...medidas(insumo(i.insumo_id)?.unidad), ...(medidas(insumo(i.insumo_id)?.unidad).some(([m, r]) => m === i.medida && r === i.rinde) ? [] : [[i.medida, i.rinde] as [string, number]])].map(([m, r]) => <option key={m + r} value={`${m}|${r}`}>{m}</option>)}</select></label> : null}
       {items.length > 1 && <button type="button" className="enlace" onClick={() => setItems(items.filter((_, j) => j !== k))}>Quitar</button>}</fieldset>)}<div className="fila"><button type="button" className="b chico" onClick={() => setItems([...items, vacio()])}>Agregar otro producto</button>{!!bajos.length && <button type="button" className="b chico" onClick={faltantes}>Agregar lo que está bajo el mínimo, {bajos.length}</button>}</div></div>
-    <label>Total acordado ($, si lo sabes)<input name="total" type="number" inputMode="numeric" min={0} defaultValue={inicial?.total || ''} /></label><label className="ancho">Nota para el proveedor<input name="nota" maxLength={400} defaultValue={inicial?.nota} placeholder="Entregar por la puerta de atrás, antes de las 18:00" /></label>
+    <label>Total acordado ({simbolo()}, si lo sabes)<input name="total" {...enPlata(inicial?.total || '')} min={0} /></label><label className="ancho">Nota para el proveedor<input name="nota" maxLength={400} defaultValue={inicial?.nota} placeholder="Entregar por la puerta de atrás, antes de las 18:00" /></label>
     <div className="fila ancho"><button className="b p" disabled={a.ocupado}>Guardar pedido</button><button id="llego" className="b" disabled={a.ocupado}>Ya llegó, sumar al inventario</button><button type="button" className="b" onClick={cerrar}>Cancelar</button></div><div className="ancho">{a.aviso}</div></form>;
 }
 
@@ -35,7 +35,7 @@ function Recibir({ c, listo, cerrar }: { c: Fila; listo: (t: string) => void; ce
   const a = useAccion();
   return <form className="mensaje form" onSubmit={(e) => { e.preventDefault(); const f = leer(e.currentTarget); a.correr(async () => { await rpc('recibir_compra', { p_compra: c.id, p_items: c.items.map((i: Fila) => ({ id: i.id, recibido: Number(f[i.id]) })), p_total: Number(f.total || 0), p_vence: f.vence || null }); listo(`Llegó el pedido de ${c.proveedor} y el inventario quedó actualizado.`); }); }}><p className="ancho">Cuenta lo que llegó. Si vino menos, cambia la cantidad: al inventario entra lo que anotes aquí.</p>
     {c.items.map((i: Fila) => <label key={i.id}>{i.nombre}, {plural(i.medida, 2)}<input name={i.id} type="number" inputMode="decimal" min={0} step="any" required defaultValue={Number(i.cantidad)} /></label>)}
-    <label>Total de la factura o boleta ($)<input name="total" type="number" inputMode="numeric" min={0} defaultValue={c.total || ''} /></label><label>Pagar antes del<input name="vence" type="date" /></label><div className="fila ancho"><button className="b si" disabled={a.ocupado}>Sumar al inventario</button><button type="button" className="b" onClick={cerrar}>Cancelar</button></div><div className="ancho">{a.aviso}</div></form>;
+    <label>Total de la factura o boleta ({simbolo()})<input name="total" {...enPlata(c.total || '')} min={0} /></label><label>Pagar antes del<input name="vence" type="date" /></label><div className="fila ancho"><button className="b si" disabled={a.ocupado}>Sumar al inventario</button><button type="button" className="b" onClick={cerrar}>Cancelar</button></div><div className="ancho">{a.aviso}</div></form>;
 }
 
 function Compra({ c, nombreLocal, recargar, editar, avisar, abierta }: { c: Fila; nombreLocal: string; recargar: () => void; editar: () => void; avisar: (t: string) => void; abierta: boolean }) {

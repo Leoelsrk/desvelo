@@ -17,6 +17,6 @@ export default function CrearPerfil() {
   return <Pantalla sinCabecera><View style={{ gap: 6, paddingTop: 56 }}><T t="gigante">¿Cómo te llamas?</T><T color={c.suave} style={{ fontSize: 17, lineHeight: 25 }}>El resto lo completas tocando opciones, cuando quieras.</T></View>
     <Campo etiqueta="Nombre o apodo" value={nombre} onChangeText={setNombre} maxLength={30} autoComplete="given-name" />
     <Campo etiqueta="Fecha de nacimiento (día-mes-año)" value={nac} onChangeText={(t) => setNac(mascara(t))} keyboardType="number-pad" placeholder="15-03-1998" maxLength={10} />
-    <T t="chico" color={c.suave}>Debe ser igual a la de tu cédula: recepción la revisa en la puerta. No se puede cambiar después, y los demás solo ven tu edad.</T>
+    <T t="chico" color={c.suave}>Debe ser igual a la de tu documento de identidad: recepción la revisa en la puerta. No se puede cambiar después, y los demás solo ven tu edad.</T>
     <Boton tono="coral" disabled={ocupado || nombre.trim().length < 2 || nac.length < 10} onPress={crear}>Continuar</Boton><Boton tono="texto" onPress={() => { sb.auth.signOut({ scope: 'local' }); }}>Salir</Boton></Pantalla>;
 }

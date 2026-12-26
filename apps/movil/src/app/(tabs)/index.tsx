@@ -1,4 +1,4 @@
-import { clp, fecha, hora } from 'comun';
+import { clp, fecha, Formato, hora, palabra } from 'comun';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -13,7 +13,7 @@ import { Boton, c, Caja, Campo, Corazon, Fila, Foto, Hueco, Icono, NombreIcono, 
 import { Pago } from '@/ui/pago';
 import { QrEntrada } from '@/ui/qr';
 
-type Disp = { id: string; local_id: string; nombre: string; local: string; local_codigo: string; direccion: string | null; abre: string; cierra: string; precio: number; precio_lista: number; en_lista: boolean; cortesia: boolean; descuento_pct: number; imagen: string | null; descripcion: string; sin_grabar?: boolean };
+type Disp = { formato?: Formato; id: string; local_id: string; nombre: string; local: string; local_codigo: string; direccion: string | null; abre: string; cierra: string; precio: number; precio_lista: number; en_lista: boolean; cortesia: boolean; descuento_pct: number; imagen: string | null; descripcion: string; sin_grabar?: boolean };
 
 /** El boleto: talón con la noche arriba, corte perforado y código abajo. */
 function Boleto({ n }: { n: Noche }) {
@@ -22,7 +22,7 @@ function Boleto({ n }: { n: Noche }) {
     <View style={{ minHeight: 178, justifyContent: 'flex-end' }}><Portada ruta={n.imagen} clave={n.noche} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra alto="85%" fuerza={0.8} />
       <View style={{ padding: 20, paddingBottom: 24, gap: 6 }}><T t="gigante">{n.noche}</T><T fuerte color={c.claro}>{n.local}</T></View></View>
     <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 16, backgroundColor: '#fff' }}><View style={[hueco, { left: -13 }]} /><View style={[hueco, { right: -13 }]} /><View style={{ position: 'absolute', top: 0, left: 22, right: 22, borderTopWidth: 2, borderStyle: 'dashed', borderColor: '#C9BFE0' }} />
-      <Fila style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>{[['Fecha', fecha(n.abre)], ['Abre', hora(n.abre)], ['Cierra', hora(n.cierra)], ['Entrada', n.tipo]].map(([t, v]) => <View key={t}><T t="chico" color="#665C80">{t}</T><T fuerte color={c.negro}>{v}</T></View>)}</Fila>
+      <Fila style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>{[['Fecha', fecha(n.abre, n.formato)], ['Abre', hora(n.abre, n.formato)], ['Cierra', hora(n.cierra, n.formato)], ['Entrada', n.tipo]].map(([t, v]) => <View key={t}><T t="chico" color="#665C80">{t}</T><T fuerte color={c.negro}>{v}</T></View>)}</Fila>
       <QrEntrada id={n.entrada_id} /></View></View>;
 }
 
@@ -68,10 +68,10 @@ export default function Entrada() {
   const gastados = n ? n.reglas.ingreso + n.extra_ganados + (n.espejo_likes_dados ? n.reglas.espejo : 0) : 0, lleno = gastados ? Math.min(1, n!.likes / gastados) : 0;
   return <Pantalla>
     {n && !n.adentro && <><Boleto n={n} />
-      <Fila style={{ alignItems: 'flex-start', gap: 14 }}><Icono n="info" color="#F5C26B" /><View style={{ flex: 1, gap: 2 }}><T fuerte>Falta verificar tu edad en la puerta</T><T color={c.suave}>Muestra este código junto a tu cédula. Al entrar recibes {n.reglas.ingreso} likes. No guardamos foto de tu cédula.</T></View></Fila></>}
+      <Fila style={{ alignItems: 'flex-start', gap: 14 }}><Icono n="info" color="#F5C26B" /><View style={{ flex: 1, gap: 2 }}><T fuerte>Falta verificar tu edad en la puerta</T><T color={c.suave}>Muestra este código junto a tu {palabra('documento', n.formato)}. Al entrar recibes {n.reglas.ingreso} likes. No guardamos foto de tu {palabra('documento', n.formato)}.</T></View></Fila></>}
     {preguntar && <Pregunta n={n!} />}
     {n?.adentro && <><View style={{ borderRadius: 26, overflow: 'hidden', minHeight: 236, justifyContent: 'flex-end' }}><Portada ruta={n.imagen} clave={n.noche} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra alto="96%" />
-        <View style={{ padding: 20, gap: 12 }}><View><T fuerte color={c.menta}>Estás adentro, edad verificada</T><T t="gigante">{n.noche}</T><T color={c.claro}>{n.local}, hasta las {hora(n.cierra)}</T></View>
+        <View style={{ padding: 20, gap: 12 }}><View><T fuerte color={c.menta}>Estás adentro, edad verificada</T><T t="gigante">{n.noche}</T><T color={c.claro}>{n.local}, hasta las {hora(n.cierra, n.formato)}</T></View>
           <View style={{ gap: 7 }}><Fila><Corazon s={18} /><T fuerte>{n.likes === 1 ? 'Te queda 1 like' : `Te quedan ${n.likes} likes`}</T></Fila><View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.18)' }}><View style={{ width: `${lleno * 100}%`, height: 8, borderRadius: 4, backgroundColor: c.coral }} /></View></View></View></View>
       {n.match_activo && <Boton tono="coral" onPress={() => router.navigate('/explorar')}>Ver quién está esta noche</Boton>}
       <Fila style={{ gap: 12, alignItems: 'stretch' }}><Acceso icono="barra" titulo="Pedir en la barra" texto={n.extra_ganados < n.reglas.tope ? `Sin fila, y suma ${n.reglas.pedido} likes` : 'Paga y retira sin fila'} fondo={c.lila} tinta={c.negro} onPress={() => router.navigate('/barra')} />
@@ -80,7 +80,7 @@ export default function Entrada() {
       <Pressable accessibilityRole="button" onPress={() => router.push('/ayuda')} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, padding: 18, backgroundColor: '#3A1C26', opacity: pressed ? 0.8 : 1 })}><Icono n="escudo" s={28} color={c.alerta} /><View style={{ flex: 1 }}><T t="sub" color={c.alerta}>¿Algo te incomoda?</T><T color={c.claro}>Pide ayuda al staff y te van a buscar.</T></View></Pressable>
       {n.sin_grabar && <SinGrabar>Baila sin preocuparte. El local pide no grabar ni sacar fotos a otras personas.</SinGrabar>}
       {verQr ? <><Boleto n={n} /><Boton tono="texto" onPress={() => setVerQr(false)}>Ocultar mi código</Boton></> : <Boton tono="linea" icono="qr" onPress={() => setVerQr(true)}>Mostrar mi código de entrada</Boton>}</>}
-    {mesas?.reservas.map((r) => <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`Tu mesa ${r.mesa} en ${r.noche}`} onPress={() => router.push({ pathname: '/mesa/[id]', params: { id: r.noche_id } })} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, padding: 18, backgroundColor: c.lilaFondo, opacity: pressed ? 0.8 : 1 })}><Icono n="mesa" s={28} color={c.lila2} /><View style={{ flex: 1 }}><T t="sub">{r.mesa}, {r.sector}</T><T color={c.claro}>{r.noche_id === n?.noche_id ? 'Tu mesa de esta noche' : `${r.noche}, ${fecha(r.abre)}`}. {r.entradas > r.usadas ? `Quedan ${r.entradas - r.usadas} entradas para tu grupo` : `${r.personas} personas`}</T></View><T fuerte color={c.lila2}>Ver</T></Pressable>)}
+    {mesas?.reservas.map((r) => <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`Tu mesa ${r.mesa} en ${r.noche}`} onPress={() => router.push({ pathname: '/mesa/[id]', params: { id: r.noche_id } })} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, padding: 18, backgroundColor: c.lilaFondo, opacity: pressed ? 0.8 : 1 })}><Icono n="mesa" s={28} color={c.lila2} /><View style={{ flex: 1 }}><T t="sub">{r.mesa}, {r.sector}</T><T color={c.claro}>{r.noche_id === n?.noche_id ? 'Tu mesa de esta noche' : `${r.noche}, ${fecha(r.abre, r.formato)}`}. {r.entradas > r.usadas ? `Quedan ${r.entradas - r.usadas} entradas para tu grupo` : `${r.personas} personas`}</T></View><T fuerte color={c.lila2}>Ver</T></Pressable>)}
     {n && <Cartel noche={n.noche_id} />}
     {n && quedan(n.noche_id) && reservarMesa(n.noche_id)}
     {n === null && <View style={{ gap: 16 }}><View style={{ gap: 6 }}><T t="gigante">Conoce a quien está en la misma fiesta</T><T color={c.suave} style={{ fontSize: 17, lineHeight: 25 }}>Desvelo se enciende cuando entras al local y se apaga cuando termina la noche.</T></View>
@@ -88,14 +88,14 @@ export default function Entrada() {
     {disp === null && !n && <><Hueco style={{ height: 40, width: '70%' }} /><Hueco style={{ height: 300 }} /></>}
     {!!visibles?.length && <><T t="titulo">{n ? 'Próximas noches' : '¿A qué noche vas?'}</T>{visibles.map((d) => <View key={d.id} style={{ backgroundColor: c.panel, borderRadius: 26, overflow: 'hidden' }}>
       <View style={{ height: n ? 120 : 176 }}><Portada ruta={d.imagen} clave={d.nombre} style={{ flex: 1 }} /></View>
-      <View style={{ padding: 18, gap: 12 }}><View style={{ gap: 3 }}><T t="titulo">{d.nombre}</T><T color={c.suave}>{d.local}{d.direccion ? `, ${d.direccion}` : ''}</T><T fuerte color={c.claro}>{fecha(d.abre)}, de {hora(d.abre)} a {hora(d.cierra)}</T></View>
+      <View style={{ padding: 18, gap: 12 }}><View style={{ gap: 3 }}><T t="titulo">{d.nombre}</T><T color={c.suave}>{d.local}{d.direccion ? `, ${d.direccion}` : ''}</T><T fuerte color={c.claro}>{fecha(d.abre, d.formato)}, de {hora(d.abre, d.formato)} a {hora(d.cierra, d.formato)}</T></View>
         {!!d.descripcion && <T color={c.claro}>{d.descripcion}</T>}
         <Cartel noche={d.id} />
         {d.sin_grabar && <SinGrabar>El local pide no grabar ni sacar fotos en la pista.</SinGrabar>}
         {d.en_lista && <T fuerte color={c.menta}>Estás en la lista: tu entrada es liberada.</T>}
         {d.cortesia && <T fuerte color={c.menta}>Tienes una entrada de cortesía.</T>}
-        {d.descuento_pct > 0 && d.precio_lista > 0 && <T fuerte color={c.menta}>Con tu código pagas {d.descuento_pct}% menos. Antes <T fuerte color={c.suave} style={{ textDecorationLine: 'line-through' }}>{clp(d.precio_lista)}</T></T>}
-        {!d.precio ? <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => obtener(d)}>Obtener mi entrada</Boton> : compra === d.id ? <Pago local={d.local_id} total={d.precio} ocupado={ocupado} onPagar={(m) => obtener(d, m)} /> : <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => setCompra(d.id)}>{`Comprar entrada, ${clp(d.precio)}`}</Boton>}{quedan(d.id) && reservarMesa(d.id)}</View></View>)}</>}
+        {d.descuento_pct > 0 && d.precio_lista > 0 && <T fuerte color={c.menta}>Con tu código pagas {d.descuento_pct}% menos. Antes <T fuerte color={c.suave} style={{ textDecorationLine: 'line-through' }}>{clp(d.precio_lista, d.formato)}</T></T>}
+        {!d.precio ? <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => obtener(d)}>Obtener mi entrada</Boton> : compra === d.id ? <Pago formato={d.formato} local={d.local_id} total={d.precio} ocupado={ocupado} onPagar={(m) => obtener(d, m)} /> : <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => setCompra(d.id)}>{`Comprar entrada, ${clp(d.precio, d.formato)}`}</Boton>}{quedan(d.id) && reservarMesa(d.id)}</View></View>)}</>}
     {disp !== null && (escribe === null ? <Boton tono="texto" onPress={() => setEscribe('')}>Tengo un código o una entrada de papel</Boton> : <Caja style={{ gap: 12 }}><Campo etiqueta="Código de tu entrada, cortesía o descuento" value={escribe} onChangeText={setEscribe} autoCapitalize="characters" autoCorrect={false} maxLength={20} autoFocus />
       <Boton disabled={ocupado || escribe.trim().length < 4} onPress={() => correr(async () => { await canjear(escribe); setEscribe(null); })}>Usar código</Boton></Caja>)}
     {!!otras && <Boton tono="texto" onPress={() => elegirLocal(null)}>{`Ver noches de otros locales (${otras})`}</Boton>}

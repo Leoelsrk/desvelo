@@ -49,17 +49,18 @@ await build({ entryPoints: DEMOS.map((d) => ({ in: join(aqui, `src/${d}.tsx`), o
   resolveExtensions: ['.web.tsx', '.web.ts', '.web.js', '.tsx', '.ts', '.mjs', '.js', '.json'], mainFields: ['browser', 'module', 'main'], conditions: ['browser'],
   define: { ...Object.fromEntries(Object.entries(env).map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)])), __DEV__: 'false', global: 'globalThis' }, plugins: [puente] });
 
+const ZONAS = /timezone\/(UTC|GMT|America\/(Santiago|Punta_Arenas|Lima|Bogota|Guayaquil|La_Paz|Asuncion|Montevideo|Sao_Paulo|Caracas|Panama|Costa_Rica|Guatemala|El_Salvador|Tegucigalpa|Managua|Santo_Domingo|Puerto_Rico|Havana|Mexico_City|Tijuana|New_York|Chicago|Denver|Los_Angeles|Toronto|Vancouver|Argentina\/Buenos_Aires)|Europe\/(Madrid|Lisbon|Paris|Berlin|Rome|London|Dublin|Amsterdam|Brussels|Vienna|Zurich|Prague|Warsaw|Budapest|Athens|Stockholm|Oslo|Copenhagen|Helsinki|Istanbul|Bucharest|Belgrade|Zagreb)|Atlantic\/Canary|Asia\/(Tokyo|Dubai|Seoul|Bangkok|Singapore)|Australia\/Sydney|Pacific\/Auckland)$|\/ucadata\.icu$/;
 const pg = join(dirname(req.resolve('@electric-sql/pglite')));
 for (const f of ['pglite.wasm', 'initdb.wasm']) cada(f, readFileSync(join(pg, f)));
-// PostgreSQL trae sus archivos en un solo paquete. Aquí va solo lo que la demo usa: los textos en postgres.json, los dos módulos como .wasm, y las tablas de Unicode y la zona horaria de Chile en base64.
+// PostgreSQL trae sus archivos en un solo paquete. Aquí va solo lo que la demo usa: los textos en postgres.json, los dos módulos como .wasm, y las tablas de Unicode y las zonas horarias más usadas en base64.
 const paquete = readFileSync(join(pg, 'pglite.data')), archivos = { largo: paquete.length, textos: [], modulos: [], tablas: [] };
 for (const [, n, a, b] of readFileSync(join(pg, 'pglite.js'), 'utf8').matchAll(/filename:\s*"([^"]+)",\s*start:\s*([\d.e]+),\s*end:\s*([\d.e]+)/g)) {
   const x = paquete.subarray(+a, +b), nombre = n.split('/').pop();
   if (/\/(plpgsql|dict_snowball)\.so$/.test(n)) { const f = nombre.replace('.so', '.wasm'); cada(f, x); archivos.modulos.push([+a, f]); }
-  else if (/timezone\/(America\/Santiago|UTC|GMT)$|\/ucadata\.icu$/.test(n)) archivos.tablas.push([+a, x.toString('base64')]);
+  else if (ZONAS.test(n)) archivos.tablas.push([+a, x.toString('base64')]);
   else if (n.startsWith('/pglite/share/') && !n.includes('/timezone/')) archivos.textos.push([+a, x.toString('utf8')]);
 }
-if (archivos.modulos.length !== 2 || archivos.tablas.length !== 4 || archivos.textos.length < 50) throw new Error('Cambió el paquete de PGlite: revisa esta parte.');
+if (archivos.modulos.length !== 2 || archivos.tablas.length < 40 || archivos.textos.length < 50) throw new Error('Cambió el paquete de PGlite: revisa esta parte.');
 cada('postgres.json', JSON.stringify(archivos));
 const letra = (m, f, d) => cpSync(join(raiz, 'node_modules', m, 'files', f), join(sal, d, f));
 for (const p of [400, 600, 700]) letra('@fontsource/inter', `inter-latin-${p}-normal.woff2`, 'app');

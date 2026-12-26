@@ -1,4 +1,5 @@
 'use client';
+import { enLocal, formato } from 'comun';
 import { useEffect, useRef, useState } from 'react';
 import { mensaje, urlFoto } from '@/lib/supabase';
 
@@ -35,10 +36,16 @@ export function FotoPrivada({ ruta, alt, cubo }: { ruta: string; alt: string; cu
   return u ? <img src={u} alt={alt} /> : <div style={{ aspectRatio: '3/4', background: 'var(--tenue)', borderRadius: 14 }} />;
 }
 
+/** Lo que va en un campo de plata: se escribe en pesos o en euros, y se guarda en la unidad más chica. `leer` hace la vuelta. */
+const vale = (v?: number | string | null) => (v === '' || v == null ? '' : Number(v) / 10 ** formato().dec);
+export const enPlata = (v?: number | string | null) => ({ type: 'number', 'data-plata': 1, inputMode: formato().dec ? 'decimal' : 'numeric', step: 1 / 10 ** formato().dec, defaultValue: vale(v) }) as const;
+export const aUnidad = (v: string) => (v === '' ? '' : String(Math.round(Number(v) * 10 ** formato().dec)));
+export const deUnidad = vale;
+
 /** Lee un formulario como objeto; los casilleros quedan en true o false. */
 export function leer(form: HTMLFormElement) {
   const d: Record<string, string | boolean> = {};
-  for (const el of Array.from(form.elements) as HTMLInputElement[]) if (el.name) d[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+  for (const el of Array.from(form.elements) as HTMLInputElement[]) if (el.name) d[el.name] = el.type === 'checkbox' ? el.checked : el.dataset.plata ? aUnidad(el.value) : el.value;
   return d as Record<string, string>;
 }
-export const paraInput = (iso: string | Date) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+export const paraInput = (iso: string | Date) => enLocal(iso);

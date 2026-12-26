@@ -1,7 +1,7 @@
 'use client';
-import { fecha, hora } from 'comun';
+import { enLocal, fecha, hora } from 'comun';
 import { useState } from 'react';
-import { Ctx, Error_, leer, useAccion } from '@/componentes/ui';
+import { Ctx, deUnidad, Error_, leer, useAccion } from '@/componentes/ui';
 import { bajar } from '@/lib/bajar';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
@@ -14,7 +14,7 @@ const PERMISOS: [string, string, string][] = [
 // Excel ejecuta celdas que parten con estos signos: se neutralizan.
 const celda = (x: unknown) => { const t = String(x ?? ''); return `"${(/^[=+\-@\t]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"`; };
 const planilla = (v: Fila[]) => '\ufeff' + [['Fecha', 'Hora', 'Tipo', 'Pedido', 'Canal', 'Medio', 'Estado', 'Código producto', 'Producto', 'Cantidad', 'Precio unitario', 'Total'],
-  ...v.flatMap((g) => (g.productos.length ? g.productos : [{ nombre: 'Entrada', cantidad: 1, precio: g.monto }]).map((p: Fila) => [new Date(g.fecha).toLocaleDateString('es-CL'), hora(g.fecha), g.tipo, g.pedido, g.canal, g.medio, g.estado.replace(/_/g, ' '), p.sku, p.nombre, p.cantidad, p.precio, p.cantidad * p.precio]))].map((f) => f.map(celda).join(';')).join('\r\n');
+  ...v.flatMap((g) => (g.productos.length ? g.productos : [{ nombre: 'Entrada', cantidad: 1, precio: g.monto }]).map((p: Fila) => [enLocal(g.fecha).slice(0, 10), hora(g.fecha), g.tipo, g.pedido, g.canal, g.medio, g.estado.replace(/_/g, ' '), p.sku, p.nombre, p.cantidad, deUnidad(p.precio), deUnidad(p.cantidad * p.precio)]))].map((f) => f.map(celda).join(';')).join('\r\n');
 
 /** De quién es la inteligencia artificial que usa el asistente: la incluida en Desvelo o la cuenta de la propia empresa. */
 function CuentaIa({ local }: { local: string }) {

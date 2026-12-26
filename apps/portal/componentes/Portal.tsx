@@ -1,4 +1,5 @@
 'use client';
+import { formatoDe, hora, usar } from 'comun';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alertas, LlamarSeguridad, useAlertas } from '@/componentes/Alertas';
 import { Icono, Marca } from '@/componentes/iconos';
@@ -54,7 +55,7 @@ const EN_PUESTO: Record<string, string> = { barra: 'Pedidos', cobrar: 'Cobrar', 
 
 function Reloj() {
   const [h, setH] = useState('');
-  useEffect(() => { const f = () => setH(new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })); f(); const i = setInterval(f, 5000); return () => clearInterval(i); }, []);
+  useEffect(() => { const f = () => setH(hora(new Date())); f(); const i = setInterval(f, 5000); return () => clearInterval(i); }, []);
   return <b className="reloj">{h}</b>;
 }
 
@@ -73,7 +74,7 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   useEffect(() => { const { data } = sb.auth.onAuthStateChange((_e, s) => setYo(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); }, []);
   useEffect(() => { const f = () => { setSec(location.hash.slice(1).split('/')[0]); setMenu(false); }; f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const cargar = useCallback(async (id: string) => {
-    const { data, error: e } = await sb.from('equipo').select('local_id, rol, permisos, nombre, locales(nombre, bloqueo_min, tipo, archivado)').eq('user_id', id).eq('activo', true);
+    const { data, error: e } = await sb.from('equipo').select('local_id, rol, permisos, nombre, locales(nombre, bloqueo_min, tipo, archivado, moneda, decimales, idioma, zona_horaria, edad_entrada, edad_alcohol, palabras)').eq('user_id', id).eq('activo', true);
     if (e) return setError(mensaje(e));
     const vivos = (data as Fila[]).filter((x) => !x.locales?.archivado); // si archivó todo, administración igual puede entrar a reactivar
     setCargos((vivos.length ? vivos : (data as Fila[]).filter((x) => x.rol === 'admin')).sort((x, y) => x.locales.tipo.localeCompare(y.locales.tipo) * -1 || x.locales.nombre.localeCompare(y.locales.nombre))); setError('');
@@ -81,6 +82,7 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   useEffect(() => { setCargos(null); setCual(localStorage.getItem(RECORDAR) ?? ''); if (yo) cargar(yo); }, [yo, cargar]);
   // En la dirección de un puesto se ve solo ese puesto, aunque la cuenta tenga más permisos. Quien no lo tiene, no entra.
   const real = cargos?.find((x) => x.local_id === cual) ?? cargos?.[0], c: Fila | undefined = real && puesto && (real.rol === 'admin' || real.rol === puesto || real.permisos.includes(puesto)) ? { ...real, rol: puesto, permisos: [] } : real;
+  usar(formatoDe(c?.locales)); // moneda, hora y palabras del lugar que se mira
   // Un aviso de ayuda se ve desde cualquier puesto y cualquier sección.
   const local = c?.local_id ?? '', deNoche = !!c && (DE_PIE.includes(c.rol) || c.permisos.some((p: string) => DE_PIE.includes(p))), alertas = useAlertas(local, deNoche), avisos = alertas.datos?.avisos ?? [], ayudas = avisos.filter((x) => !x.va).length;
   const turno = useTurno();

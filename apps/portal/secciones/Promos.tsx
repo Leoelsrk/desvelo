@@ -1,5 +1,5 @@
 'use client';
-import { ADVERTENCIA_ALCOHOL, CATEGORIAS, fecha, hora } from 'comun';
+import { advertenciaAlcohol, CATEGORIAS, desdeLocal, fecha, hora } from 'comun';
 import { useState } from 'react';
 import { Ctx, Error_, leer, paraInput, useAccion } from '@/componentes/ui';
 import { Fila, ok, sb, useDatos } from '@/lib/supabase';
@@ -27,7 +27,7 @@ export default function Promos({ local }: Ctx) {
     </tbody></table></div>
     <form className="caja form" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget, f = leer(form); a.correr(async () => {
       const cat = CATEGORIAS.includes(aplica);
-      await ok(sb.from('promociones').insert({ local_id: local, tipo, titulo: f.titulo, descripcion: f.descripcion, marca: tipo === 'campana' ? f.marca : null, desde: new Date(f.desde), hasta: new Date(f.hasta),
+      await ok(sb.from('promociones').insert({ local_id: local, tipo, titulo: f.titulo, descripcion: f.descripcion, marca: tipo === 'campana' ? f.marca : null, desde: desdeLocal(f.desde), hasta: desdeLocal(f.hasta),
         producto_id: aplica && !cat ? aplica : null, categoria: cat ? aplica : null, descuento_pct: Number(f.descuento), likes_bono: conAlcohol ? 0 : Number(f.bono), promueve_alcohol: conAlcohol, estado: tipo === 'campana' ? 'revision' : 'borrador' }).select());
       form.reset(); setAplica(''); setAlc(false); recargar(); return tipo === 'campana' ? 'Campaña creada en revisión legal.' : 'Promoción creada como borrador. Actívala cuando quieras.'; }); }}>
       <h3 style={{ gridColumn: '1/-1' }}>Nueva promoción</h3>
@@ -42,5 +42,5 @@ export default function Promos({ local }: Ctx) {
       <label className="lin"><input type="checkbox" checked={conAlcohol} onChange={(e) => setAlc(e.target.checked)} />Muestra o promueve alcohol</label>
       <button className="b p" disabled={a.ocupado}>Crear</button>
     </form>
-    <p className="suave">Lo que promueve alcohol se publica con la advertencia “{ADVERTENCIA_ALCOHOL}” y no puede dar likes extra. El bono siempre queda dentro del tope de la noche.</p></>;
+    <p className="suave">Lo que promueve alcohol se publica con la advertencia “{advertenciaAlcohol()}” y no puede dar likes extra. El bono siempre queda dentro del tope de la noche.</p></>;
 }

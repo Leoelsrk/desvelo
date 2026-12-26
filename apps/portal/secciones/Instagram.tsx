@@ -1,5 +1,5 @@
 'use client';
-import { clp, fecha, hora } from 'comun';
+import { clp, fecha, formato, hora, palabra } from 'comun';
 import { useEffect, useRef, useState } from 'react';
 import { Ctx, Error_, useAccion, Vacio } from '@/componentes/ui';
 import { bajar } from '@/lib/bajar';
@@ -38,7 +38,7 @@ async function dibujar(c: HTMLCanvasElement, n: Fila, l: Fila, f: Formato, preci
   let tam = 132, ls: string[] = []; for (; tam > 60; tam -= 8) { x.font = letra(800, tam, true); ls = lineas(x, n.nombre, W - m * 2); if (ls.length <= 3 && ls.every((t) => x.measureText(t).width <= W - m * 2)) break; }
   y -= 24; x.fillStyle = '#fff'; for (const t of ls.reverse()) { x.fillText(t, m, y); y -= tam * 0.98; }
   x.font = letra(700, 40); x.fillStyle = '#C4B5FD'; x.fillText(l.instagram ? `@${l.instagram}` : l.nombre, m, y - 6);
-  x.fillStyle = '#B9B1CD'; x.font = letra(500, 28); x.fillText('Solo mayores de 18 años', m, H - (f === 'historia' ? 270 : 46));
+  x.fillStyle = '#B9B1CD'; x.font = letra(500, 28); x.fillText(`Solo mayores de ${Math.max(18, formato().edad)} años`, m, H - (f === 'historia' ? 270 : 46));
 }
 
 export default function Instagram({ local }: Ctx) {
@@ -50,7 +50,7 @@ export default function Instagram({ local }: Ctx) {
   const clave = JSON.stringify(n), claveLocal = JSON.stringify(l.datos);
   useEffect(() => {
     if (!n || !l.datos) return; // la dirección solo sirve en la biografía o en el sticker: en el texto de una publicación no se puede tocar
-    setTexto([`${n.nombre}`, n.descripcion, `${fecha(n.abre)}, de ${hora(n.abre)} a ${hora(n.cierra)}.${l.datos.direccion ? ` ${l.datos.direccion}.` : ''}`, `${n.precio_entrada ? `Entrada ${clp(n.precio_entrada)}` : 'Entrada liberada'}. Consíguela en el enlace del perfil.`, 'Solo mayores de 18 años, con cédula.'].filter(Boolean).join('\n\n'));
+    setTexto([`${n.nombre}`, n.descripcion, `${fecha(n.abre)}, de ${hora(n.abre)} a ${hora(n.cierra)}.${l.datos.direccion ? ` ${l.datos.direccion}.` : ''}`, `${n.precio_entrada ? `Entrada ${clp(n.precio_entrada)}` : 'Entrada liberada'}. Consíguela en el enlace del perfil.`, `Solo mayores de ${Math.max(18, formato().edad)} años, con ${palabra('documento')}.`].filter(Boolean).join('\n\n'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave, claveLocal]);
   // eslint-disable-next-line react-hooks/exhaustive-deps

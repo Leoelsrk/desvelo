@@ -1,8 +1,8 @@
 'use client';
-import { CATEGORIAS, clp } from 'comun';
+import { CATEGORIAS, clp, simbolo } from 'comun';
 import { useState } from 'react';
 import { CampoFoto, Mini } from '@/componentes/CampoFoto';
-import { Ctx, Error_, leer, useAccion } from '@/componentes/ui';
+import { Ctx, enPlata, Error_, leer, useAccion } from '@/componentes/ui';
 import { borrarImagen, subirImagen } from '@/lib/imagenes';
 import { leerCarta } from '@/lib/lista';
 import { Fila, ok, sb, useDatos } from '@/lib/supabase';
@@ -43,7 +43,7 @@ export default function Carta({ local }: Ctx) {
       <form className="form" onSubmit={(e) => { e.preventDefault(); guardar(leer(e.currentTarget)); }}>
         <label>Nombre<input name="nombre" required maxLength={60} defaultValue={p.nombre} /></label><label>Descripción<input name="descripcion" maxLength={120} defaultValue={p.descripcion} /></label>
         <label>Categoría<select value={cat} onChange={(e) => setCat(e.target.value)}>{CATEGORIAS.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label>Precio ($)<input name="precio" type="number" min={1} required defaultValue={p.precio} /></label>
+        <label>Precio ({simbolo()})<input name="precio" {...enPlata(p.precio)} min={enPlata(1).defaultValue} required /></label>
         <label>Código en tu otro sistema (opcional)<input name="sku" maxLength={40} defaultValue={p.sku ?? ''} /></label>
         {puede && <label className="lin"><input type="checkbox" name="con_alcohol" defaultChecked={p.con_alcohol ?? true} />Contiene alcohol</label>}
         <label className="lin"><input type="checkbox" name="activo" defaultChecked={p.activo ?? true} />En la carta</label>

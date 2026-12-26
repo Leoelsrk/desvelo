@@ -1,25 +1,26 @@
 'use client';
-import { clp, fecha, hora } from 'comun';
+import { mas as sumar } from '@/lib/plan';
+import { clp, desdeLocal, enLocal, fecha, hora, simbolo } from 'comun';
 import { useState } from 'react';
 import { CampoFoto, Mini } from '@/componentes/CampoFoto';
-import { Ctx, Error_, leer, paraInput, useAccion, Vacio } from '@/componentes/ui';
+import { Ctx, enPlata, Error_, leer, paraInput, useAccion, Vacio } from '@/componentes/ui';
 import { borrarImagen, subirImagen } from '@/lib/imagenes';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
 const cerrada = (n: Fila) => !!n.cerrada_en || +new Date(n.cierra) <= Date.now();
 const estado = (n: Fila) => (cerrada(n) ? ['Cerrado', ''] : !n.publicada ? ['Borrador', 'ojo'] : +new Date(n.abre) <= Date.now() ? ['Abierto', 'ok'] : ['Publicado', 'lila']);
-const mas = (f: string) => { const d = new Date(f); do d.setDate(d.getDate() + 7); while (+d < Date.now()); return d.toISOString(); }; // por calendario: respeta el cambio de hora
+const mas = (f: string) => { const [dia, h] = enLocal(f).split('T'); let n = 7, d = f; do d = desdeLocal(`${sumar(dia, n)}T${h}`).toISOString(); while ((n += 7) && +new Date(d) < Date.now()); return d; }; // por calendario: respeta el cambio de hora
 
 export default function Noches({ local, rol }: Ctx) {
   const { datos, error, recargar } = useDatos(() => ok(sb.from('noches').select('*').eq('local_id', local).order('abre', { ascending: false }).limit(60)), [local], 20000);
   const [sel, setSel] = useState<Fila | null>(null); const [foto, setFoto] = useState<File | null>(null); const [sinFoto, setSinFoto] = useState(false);
   const [cierre, setCierre] = useState<string | null>(null);
   const a = useAccion();
-  const [sug] = useState(() => { const d = new Date(); d.setHours(23, 0, 0, 0); return { abre: d.toISOString(), cierra: new Date(+d + 5 * 36e5).toISOString() }; });
+  const [sug] = useState(() => { const d = desdeLocal(`${enLocal(new Date()).slice(0, 10)}T23:00`); return { abre: d.toISOString(), cierra: new Date(+d + 5 * 36e5).toISOString() }; });
   const abrir = (n: Fila | null) => { setSel(n); setFoto(null); setSinFoto(false); a.setAviso(null); };
 
   const guardar = (f: Record<string, string>) => a.correr(async () => {
-    const abre = new Date(f.abre), cierra = new Date(f.cierra);
+    const abre = desdeLocal(f.abre), cierra = desdeLocal(f.cierra);
     if (cierra <= abre || +cierra - +abre > 14 * 36e5) throw new Error('Revisa el horario: el cierre va después de la apertura y el evento dura hasta 14 horas.');
     const nueva = foto ? await subirImagen(local, 'eventos', foto, 1440) : null, imagen = nueva ?? (sinFoto ? null : sel!.imagen ?? null);
     const d = { nombre: f.nombre, descripcion: f.descripcion.trim(), abre, cierra, precio_entrada: Number(f.precio), publicada: !!f.publicada, imagen };
@@ -49,7 +50,7 @@ export default function Noches({ local, rol }: Ctx) {
       <form className="form" onSubmit={(e) => { e.preventDefault(); guardar(leer(e.currentTarget)); }}>
         <label>Nombre del evento<input name="nombre" required maxLength={80} defaultValue={sel.nombre} /></label>
         <label>Abre<input name="abre" type="datetime-local" required defaultValue={paraInput(sel.abre)} /></label><label>Cierra<input name="cierra" type="datetime-local" required defaultValue={paraInput(sel.cierra)} /></label>
-        <label>Entrada ($, 0 es liberada)<input name="precio" type="number" min={0} defaultValue={sel.precio_entrada ?? 0} required /></label>
+        <label>Entrada ({simbolo()}, 0 es liberada)<input name="precio" {...enPlata(sel.precio_entrada ?? 0)} min={0} required /></label>
         <label className="ancho">Descripción: quién toca, código de vestir, beneficios<textarea name="descripcion" rows={3} maxLength={600} defaultValue={sel.descripcion} /></label>
         <label className="lin"><input type="checkbox" name="publicada" defaultChecked={sel.publicada} />Publicar en la app</label>
         <div className="fila"><button className="b p" disabled={a.ocupado}>{sel.id ? 'Guardar cambios' : 'Crear'}</button><button type="button" className="b" onClick={() => abrir(null)}>Cancelar</button></div>

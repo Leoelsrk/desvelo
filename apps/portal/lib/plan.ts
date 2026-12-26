@@ -1,3 +1,4 @@
+import { cifra, enLocal } from 'comun';
 import type { Fila } from './supabase';
 
 export type Zona = 'permisos' | 'artistas' | 'personal' | 'proveedores' | 'difusion' | 'publico';
@@ -34,15 +35,15 @@ export const HABITUALES: [string, string][] = [
   ['Extintores', 'Foto con la fecha de carga a la vista'], ['Luces de emergencia', 'Foto encendidas'], ['Certificado eléctrico', ''], ['Contrato de la empresa de seguridad', 'Con las credenciales vigentes de guardias'], ['Seguro del local', ''], ['Derechos de música', ''],
 ];
 
-// Las fechas sin hora se cuentan en UTC y "hoy" es el de Chile: así da lo mismo en un teléfono y en el servidor.
-const DIA = 864e5, dia = (t: string) => new Date(`${t}T00:00:00Z`), chile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
-export const iso = (d: Date | string) => chile.format(new Date(d));
+// Las fechas sin hora se cuentan en UTC y "hoy" es el del lugar: así da lo mismo en un teléfono y en el servidor.
+const DIA = 864e5, dia = (t: string) => new Date(`${t}T00:00:00Z`);
+export const iso = (d: Date | string) => enLocal(d).slice(0, 10);
 export const entre = (a: string, b: string) => Math.round((+dia(b) - +dia(a)) / DIA);
 export const mas = (t: string, n: number) => new Date(+dia(t) + n * DIA).toISOString().slice(0, 10);
 export const corta = (t: string) => dia(t).toLocaleDateString('es-CL', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(t.slice(0, 4) !== iso(new Date()).slice(0, 4) && { year: 'numeric' }) }).replace('.', '');
 const dias = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`;
 /** Minutos desde la apertura. Lo que queda fuera de la noche se entiende como preparación, del mismo día. */
-export const desdeAbre = (hora: string, abre: string, cierra: string) => { const a = new Date(abre), [h, m] = hora.split(':').map(Number), x = (h * 60 + m - a.getHours() * 60 - a.getMinutes() + 1440) % 1440; return x > (+new Date(cierra) - +a) / 6e4 + 120 ? x - 1440 : x; };
+export const desdeAbre = (hora: string, abre: string, cierra: string) => { const min = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; }, x = (min(hora) - min(enLocal(abre).slice(11)) + 1440) % 1440; return x > (+new Date(cierra) - +new Date(abre)) / 6e4 + 120 ? x - 1440 : x; };
 
 /** Un papel listo puede estar por vencer: entonces también hay que verlo. */
 export const estadoPapel = (p: Fila, al = iso(new Date())): [string, string, number] => {
@@ -59,13 +60,13 @@ export function revisar(d: Fila, plata: (n: number) => string): { t: string; tar
   if (d.noche.publicada && d.plan.tipo === 'festival' && sinFirmar.length) l.push({ t: `Ya está publicado y falta: ${sinFirmar.map((t: Fila) => t.titulo).join(', ')}`, tarjeta: sinFirmar[0], n: 0 });
   for (const t of d.tarjetas) if (t.estado < 2) { const f = entre(hoy, t.para);
     if (f < 0) l.push({ t: `${t.titulo}: atrasada ${dias(-f)}`, tarjeta: t, n: t.zona === 'permisos' ? 1 : 2 }); else if (t.zona === 'permisos' && f <= 7) l.push({ t: `${t.titulo}: ${f ? `queda${f === 1 ? '' : 'n'} ${dias(f)}` : 'es para hoy'}`, tarjeta: t, n: 2 }); else if (!t.a_cargo && f <= 7) l.push({ t: `${t.titulo}: nadie está a cargo`, tarjeta: t, n: 3 }); }
-  if (c.costos && c.entra < c.costos) l.push({ t: `Con ${d.plan.personas.toLocaleString('es-CL')} personas faltan ${plata(c.costos - c.entra)} para pagar todo`, ir: 'plata', n: 1 });
+  if (c.costos && c.entra < c.costos) l.push({ t: `Con ${cifra(d.plan.personas)} personas faltan ${plata(c.costos - c.entra)} para pagar todo`, ir: 'plata', n: 1 });
   return l.sort((a, b) => a.n - b.n);
 }
 /** Resumen en texto, para pegar en WhatsApp o en un correo. */
 export function informe(d: Fila, plata: (n: number) => string) {
   const c = cuentas(d.plan, d.tarjetas), listas = d.tarjetas.filter((t: Fila) => t.estado === 2).length, l = revisar(d, plata), pend = d.tarjetas.filter((t: Fila) => t.estado < 2).sort((a: Fila, b: Fila) => a.para.localeCompare(b.para));
-  return [`${d.noche.nombre}, ${corta(iso(d.noche.abre))}`, `Van ${listas} de ${d.tarjetas.length} tareas listas.`, `Esperamos ${d.plan.personas.toLocaleString('es-CL')} personas. Entra ${plata(c.entra)}, sale ${plata(c.costos)}.${c.minimo === null ? '' : ` Para no perder se necesitan ${c.minimo.toLocaleString('es-CL')}.`}`,
+  return [`${d.noche.nombre}, ${corta(iso(d.noche.abre))}`, `Van ${listas} de ${d.tarjetas.length} tareas listas.`, `Esperamos ${cifra(d.plan.personas)} personas. Entra ${plata(c.entra)}, sale ${plata(c.costos)}.${c.minimo === null ? '' : ` Para no perder se necesitan ${cifra(c.minimo)}.`}`,
     ...(l.length ? ['', 'Para revisar:', ...l.map((x) => `- ${x.t}`)] : []), ...(pend.length ? ['', 'Pendiente:', ...pend.map((t: Fila) => `- ${corta(t.para)}: ${t.titulo}${t.a_cargo ? `, ${t.a_cargo}` : ''}`)] : [])].join('\n');
 }
 /** Recordatorio para el calendario del teléfono, porque Desvelo solo avisa cuando está abierto. */

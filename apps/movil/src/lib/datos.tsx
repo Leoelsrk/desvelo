@@ -1,10 +1,11 @@
-import type { EstadoPedido, Tarjeta } from 'comun';
+import { type EstadoPedido, type Formato, type Tarjeta, usar } from 'comun';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { pantallaEspejo } from './espejo';
 import { mensaje, rpc, sb } from './sb';
 
 export type Noche = {
+  formato?: Formato;
   entrada_id: string; tipo: string; adentro: boolean; ingreso_en: string | null; noche_id: string; noche: string; abre: string; cierra: string;
   local_id: string; local: string; contacto: string | null; suspendido: boolean; alcohol_bloqueado: boolean; likes: number; extra_ganados: number;
   reglas: { ingreso: number; espejo: number; pedido: number; tope: number };
@@ -72,6 +73,7 @@ export function Datos({ children }: { children: ReactNode }) {
         sb.from('perfiles').select('*').eq('user_id', uid).maybeSingle().then((r) => { if (r.error) throw r.error; return r.data as Perfil | null; }),
         rpc<Noche | null>('mi_noche'), rpc<Match[]>('mis_matches'), rpc<Pedido[]>('mis_pedidos')]);
       if (t !== turno.current) return;
+      usar(n?.formato); // moneda y hora del local donde está; sin noche, las de siempre
       const a = antes.current;
       if (a) {
         for (const x of m) {

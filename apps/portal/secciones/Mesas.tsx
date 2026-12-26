@@ -1,8 +1,8 @@
 'use client';
-import { clp, fecha, hora } from 'comun';
+import { clp, fecha, hora, simbolo } from 'comun';
 import { useEffect, useRef, useState } from 'react';
 import { Icono } from '@/componentes/iconos';
-import { Ctx, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
+import { Ctx, enPlata, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
 import { leerInvitados } from '@/lib/lista';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 import { enlaceDe } from './Codigos';
@@ -12,7 +12,7 @@ const MEDIOS = [['transferencia', 'Transferencia'], ['efectivo', 'Efectivo'], ['
 const ESTADO: Record<string, [string, string]> = { pendiente_pago: ['Pagando ahora', 'ojo'], confirmada: ['Reservada', 'lila'], llego: ['Llegó', 'ok'], no_llego: ['No llegó', ''], cancelada: ['Cancelada', ''] };
 const tel = (t: string) => `+${t.slice(0, 2)} ${t.slice(2, 3)} ${t.slice(3, 7)} ${t.slice(7)}`;
 const porSector = (m: Fila[]) => [...new Set(m.map((x) => x.sector as string))].map((s) => [s, m.filter((x) => x.sector === s)] as [string, Fila[]]);
-const Pago = ({ monto }: { monto?: number }) => <><label>Abono recibido ($)<input name="abono" type="number" min={0} max={5000000} defaultValue={monto || ''} placeholder="0 si aún no paga" /></label><label>Cómo pagó<select name="medio">{MEDIOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label></>;
+const Pago = ({ monto }: { monto?: number }) => <><label>Abono recibido ({simbolo()})<input name="abono" {...enPlata(monto || '')} min={0} placeholder="0 si aún no paga" /></label><label>Cómo pagó<select name="medio">{MEDIOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label></>;
 
 /** Una reserva: quién viene, qué se acordó y lo que se puede hacer con ella. */
 function Reserva({ r, abierto, noche, listo, cerrar }: { r: Fila; abierto: boolean; noche: Fila; listo: (t: string) => void; cerrar: () => void }) {
@@ -59,8 +59,8 @@ function Configurar({ local, rol }: Ctx) {
   return <>{!sel && <div><button className="b p" onClick={() => { a.setAviso(null); setSel({}); }}>Agregar mesa</button></div>}{a.aviso}<Error_ t={mesas.error} />
     {sel && <form className="caja form" key={sel.id ?? `nueva${sel.nombre}`} onSubmit={(e) => { e.preventDefault(); guardar(leer(e.currentTarget)); }}><h3 className="ancho">{sel.id ? `Editar ${sel.nombre}` : 'Mesa nueva'}</h3>
       <label>Nombre<input name="nombre" required maxLength={30} defaultValue={sel.nombre} placeholder="VIP 1" /></label><label>Sector<input name="sector" required maxLength={30} defaultValue={sel.sector} placeholder="VIP, Terraza, Pista" list="sectores" /></label><datalist id="sectores">{porSector(orden).map(([s]) => <option key={s} value={s} />)}</datalist>
-      <label>Personas como máximo<input name="capacidad" type="number" min={1} max={60} required defaultValue={sel.capacidad ?? 6} /></label><label>Abono para reservar ($)<input name="abono" type="number" min={0} max={5000000} defaultValue={sel.abono ?? 0} /></label>
-      <label>Consumo mínimo ($, 0 es sin mínimo)<input name="minimo" type="number" min={0} max={20000000} defaultValue={sel.minimo ?? 0} /></label><label>Entradas incluidas<input name="entradas" type="number" min={0} max={60} defaultValue={sel.entradas ?? 0} /></label>
+      <label>Personas como máximo<input name="capacidad" type="number" min={1} max={60} required defaultValue={sel.capacidad ?? 6} /></label><label>Abono para reservar ({simbolo()})<input name="abono" {...enPlata(sel.abono ?? 0)} min={0} /></label>
+      <label>Consumo mínimo ({simbolo()}, 0 es sin mínimo)<input name="minimo" {...enPlata(sel.minimo ?? 0)} min={0} /></label><label>Entradas incluidas<input name="entradas" type="number" min={0} max={60} defaultValue={sel.entradas ?? 0} /></label>
       <label className="ancho">Descripción (opcional)<input name="descripcion" maxLength={200} defaultValue={sel.descripcion} placeholder="Junto a la cabina, con atención en la mesa" /></label>
       <label className="lin ancho"><input type="checkbox" name="en_app" defaultChecked={sel.en_app ?? true} />Ofrecerla en la app. Sin marcar, solo la asigna el equipo.</label>
       <div className="fila"><button className="b p" disabled={a.ocupado}>{sel.id ? 'Guardar cambios' : 'Agregar'}</button><button type="button" className="b" onClick={() => setSel(null)}>Cancelar</button>{sel.id && <button type="button" className="b rojo" disabled={a.ocupado} onClick={() => a.correr(async () => { await ok(sb.from('mesas').update({ activa: false }).eq('id', sel.id).select()); setSel(null); mesas.recargar(); return 'Mesa quitada. Si tenía reservas, siguen en pie.'; })}>Quitar mesa</button>}</div></form>}

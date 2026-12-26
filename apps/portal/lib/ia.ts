@@ -1,6 +1,6 @@
 // Lo que la inteligencia artificial puede leer y proponer en el planificador. El resto del local está en ia-local.ts.
 // La IA nunca escribe: de aquí salen propuestas revisadas, y una persona las aplica con sus propios permisos.
-import { clp } from 'comun';
+import { cifra, clp, enLocal } from 'comun';
 import { corta, cuentas, entre, ESTADOS, iso, MODELOS, revisar, ZONAS } from './plan';
 import type { Fila } from './supabase';
 
@@ -36,11 +36,11 @@ export const FORMA_PLAN = {
   momentos: lista(forma({ hora: texto, que: texto, a_cargo: texto })), quitar: lista(texto),
   supuestos: lista(forma({ campo: { type: 'string', enum: Object.keys(SUPUESTOS) }, valor: entero })) };
 
-export const enChile = (t: string | Date) => new Date(t).toLocaleString('sv-SE', { timeZone: 'America/Santiago' }).slice(0, 16);
+export const ahi = (t: string | Date) => enLocal(t).replace('T', ' ');
 /** Los datos del evento abierto, sin nada de los clientes. */
 export function datosPlan(d: Fila) {
   const c = cuentas(d.plan, d.tarjetas), p = d.plan;
-  return { evento: { id: corto(d.noche.id), nombre: d.noche.nombre, tipo: MODELOS[p.tipo as keyof typeof MODELOS]?.nombre ?? 'Copia de otro evento', abre: enChile(d.noche.abre), cierra: enChile(d.noche.cierra), dias_que_quedan: entre(iso(new Date()), iso(d.noche.abre)), publicado_en_la_app: d.noche.publicada, terminado: d.noche.cerrada },
+  return { evento: { id: corto(d.noche.id), nombre: d.noche.nombre, tipo: MODELOS[p.tipo as keyof typeof MODELOS]?.nombre ?? 'Copia de otro evento', abre: ahi(d.noche.abre), cierra: ahi(d.noche.cierra), dias_que_quedan: entre(iso(new Date()), iso(d.noche.abre)), publicado_en_la_app: d.noche.publicada, terminado: d.noche.cerrada },
     supuestos: { personas: p.personas, precio: p.precio, gasto: p.gasto, mesas: p.mesas, auspicio: p.auspicio }, cuentas: { entra: c.entra, sale: c.costos, queda: c.entra - c.costos, personas_para_no_perder: c.minimo }, gasto_por_persona_en_noches_anteriores: d.gasto_habitual, lo_que_paso_de_verdad: d.real,
     avisos: revisar(d, clp).map((x) => x.t), papeles_pendientes: d.papeles,
     tareas: d.tarjetas.map((t: Fila) => ({ id: corto(t.id), zona: t.zona, titulo: t.titulo, detalle: t.detalle, a_cargo: t.a_cargo, para: t.para, estado: t.estado, cantidad: t.cantidad, costo: t.costo, ultimo_cambio: iso(t.cambiada) })),
@@ -52,7 +52,7 @@ export function conversacion(charla: unknown): { role: 'user' | 'assistant'; con
   if (!Array.isArray(charla)) return null;
   const l = (charla as Turno[]).filter((x) => x && typeof x.t === 'string' && x.t.trim() && ['yo', 'ia', 'nota'].includes(x.de)).slice(-14), u = l.at(-1);
   if (u?.de !== 'yo' || u.t.length > LARGO) return null;
-  return l.map((x, i) => ({ role: x.de === 'ia' ? 'assistant' : 'user', content: `${i === l.length - 1 ? `(En Chile son las ${enChile(new Date())}.)\n` : ''}${x.t.trim().slice(0, 6000)}` }));
+  return l.map((x, i) => ({ role: x.de === 'ia' ? 'assistant' : 'user', content: `${i === l.length - 1 ? `(En el local son las ${ahi(new Date())}.)\n` : ''}${x.t.trim().slice(0, 6000)}` }));
 }
 
 export const txt = (v: unknown, n: number) => (typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -63,7 +63,7 @@ const nombreZona = (z: string) => ZONAS.find((x) => x[0] === z)?.[1];
 /** Lee un campo. `undefined` es que no sirve. */
 const leer = (k: string, v: unknown): string | number | undefined => k === 'zona' ? (nombreZona(String(v)) ? String(v) : undefined) : k === 'titulo' || k === 'que' ? txt(v, 80) || undefined : k === 'detalle' ? txt(v, 400) : k === 'a_cargo' ? txt(v, 40)
   : k === 'para' ? fechaOk(v) : k === 'hora' ? horaOk(v) : k === 'estado' ? num(v, 0, 2) : k === 'cantidad' ? num(v, 1, 1e5) : k === 'costo' ? num(v, 0, 1e9) : undefined;
-const decir = (k: string, v: string | number) => k === 'zona' ? nombreZona(String(v))! : k === 'para' ? corta(String(v)) : k === 'estado' ? ESTADOS[Number(v)].toLowerCase() : k === 'costo' ? clp(Number(v)) : k === 'a_cargo' ? String(v) || 'nadie' : k === 'cantidad' ? Number(v).toLocaleString('es-CL') : String(v) || 'vacío';
+const decir = (k: string, v: string | number) => k === 'zona' ? nombreZona(String(v))! : k === 'para' ? corta(String(v)) : k === 'estado' ? ESTADOS[Number(v)].toLowerCase() : k === 'costo' ? clp(Number(v)) : k === 'a_cargo' ? String(v) || 'nadie' : k === 'cantidad' ? cifra(Number(v)) : String(v) || 'vacío';
 const ROTULO: Record<string, string> = { zona: 'Zona', titulo: 'Nombre', detalle: 'Detalle', a_cargo: 'A cargo', para: 'Lista para el', estado: 'Estado', cantidad: 'Cantidad', costo: 'Costo de cada uno', hora: 'Hora', que: 'Qué pasa' };
 
 /** Revisa lo que respondió la IA contra el evento de verdad. Lo que no calza se descarta y se cuenta. */
@@ -83,6 +83,6 @@ export function validarPlan(o: Fila | null | undefined, d: Fila): Pick<Respuesta
   for (const x of cada('momentos')) { const hora = leer('hora', x?.hora), que = leer('que', x?.que), a_cargo = txt(x?.a_cargo, 40); if (hora === undefined || que === undefined) no(); else l.push({ que: `A las ${hora}: ${que}`, mas: a_cargo && `A cargo de ${a_cargo}`, en: 'horas', pon: { hora, que, a_cargo, hecho: false } }); }
   for (const x of cada('quitar')) { const h = hallar(x); if (h) l.push({ que: `Quitar ${h[1].titulo ?? h[1].que}`, mas: h[0] === 'tarjetas' ? nombreZona(h[1].zona)! : `De las ${h[1].hora}`, en: h[0], id: h[1].id, quita: true }); else no(); }
   const s: Fila = {}; for (const x of cada('supuestos')) { const k = x?.campo as keyof typeof SUPUESTOS, v = k in SUPUESTOS ? num(x.valor, 0, SUPUESTOS[k][1]) : undefined; if (v === undefined) no(); else if (v !== d.plan[k]) s[k] = v; }
-  const plata = (k: string, v: number) => (k === 'personas' ? v.toLocaleString('es-CL') : clp(v)); if (Object.keys(s).length) l.push({ que: 'Cambiar los números esperados', mas: Object.entries(s).map(([k, v]) => `${SUPUESTOS[k as keyof typeof SUPUESTOS][0]}: ${plata(k, v)}, antes ${plata(k, d.plan[k])}`).join('. '), en: 'plan', pon: s });
+  const plata = (k: string, v: number) => (k === 'personas' ? cifra(v) : clp(v)); if (Object.keys(s).length) l.push({ que: 'Cambiar los números esperados', mas: Object.entries(s).map(([k, v]) => `${SUPUESTOS[k as keyof typeof SUPUESTOS][0]}: ${plata(k, v)}, antes ${plata(k, d.plan[k])}`).join('. '), en: 'plan', pon: s });
   return { propuestas: l, omitidas };
 }

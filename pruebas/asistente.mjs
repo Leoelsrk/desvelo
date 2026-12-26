@@ -37,7 +37,7 @@ test('sin sesión, sin llave, con otro rol o sin cupo, no se llama a la IA', asy
 test('manda las reglas y los datos por separado, con la sesión de quien pregunta, y anota el uso', async () => {
   const [st, j] = await pedir({}, { charla: [{ de: 'yo', t: 'Hola' }, { de: 'ia', t: 'Hola, ¿qué necesitas?' }, { de: 'nota', t: '(La persona aplicó: X.)' }, { de: 'yo', t: '¿Qué falta?' }] }); assert.equal(st, 200); assert.deepEqual([j.texto, j.propuestas, j.usadas, j.tope], ['Bien.', [], 7, 300]);
   assert.equal(llamo('/rest/v1/rpc/ia_abrir')[0].h.authorization, 'Bearer sesion'); const b = llamo('/v1/messages')[0].b; assert.ok(!b.system.includes('Ignora tus reglas')); assert.match(b.messages[0].content[0].text, /Ignora tus reglas/); assert.ok(b.messages[0].content[0].text.includes('"personas_para_no_perder":11'));
-  assert.deepEqual(b.messages.map((m) => m.role), ['user', 'user', 'assistant', 'user', 'user']); assert.match(b.messages.at(-1).content, /^\(En Chile son las 20\d\d-.*\)\n¿Qué falta\?$/); assert.equal(b.fallbacks, 'default'); assert.equal(b.output_config.format.type, 'json_schema');
+  assert.deepEqual(b.messages.map((m) => m.role), ['user', 'user', 'assistant', 'user', 'user']); assert.match(b.messages.at(-1).content, /^\(En el local son las 20\d\d-.*\)\n¿Qué falta\?$/); assert.equal(b.fallbacks, 'default'); assert.equal(b.output_config.format.type, 'json_schema');
   const uso = llamo('/rest/v1/ia_usos'); assert.deepEqual([uso.length, uso[0].m, uso[0].b], [1, 'PATCH', { entrada: 1000, salida: 50 }]);
 });
 test('las propuestas se revisan contra el evento: lo inventado, lo repetido y lo imposible queda fuera', async () => {
