@@ -2,14 +2,12 @@
 import { clp, fecha } from 'comun';
 import { useState } from 'react';
 import { Ctx, Dato, Error_, leer, useAccion, Vacio } from '@/componentes/ui';
+import { MEDIO, planilla } from '@/lib/bajar';
 import { Fila, ok, rpc, sb, useDatos } from '@/lib/supabase';
 
-const MEDIO: Record<string, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', apple_pay: 'Apple Pay', google_pay: 'Google Pay', webpay: 'Webpay', onepay: 'Onepay', otro_sistema: 'Otro sistema del local', simulado: 'App, pago simulado' };
 const CANAL: Record<string, string> = { manual: 'Venta manual', caja: 'App, pagado en caja', ventanilla: 'Ventanilla', otro_sistema: 'Otro sistema del local' };
 const ESTADO: Record<string, string> = { pagado: 'Cobrado', por_reembolsar: 'Por reembolsar', reembolsado: 'Reembolsado' };
-// Excel en español separa con punto y coma. El apóstrofo evita que un texto que parte con = se lea como fórmula.
-const celda = (v: unknown) => { const t = String(v ?? ''); return `"${(typeof v !== 'number' && /^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
-const planilla = (filas: unknown[][]) => '\ufeff' + filas.map((f) => f.map(celda).join(';')).join('\r\n');
+
 
 export default function Caja({ local }: Ctx) {
   const noches = useDatos(() => ok(sb.from('noches').select('id,nombre,abre').eq('local_id', local).lte('abre', new Date().toISOString()).order('abre', { ascending: false }).limit(40)), [local]);

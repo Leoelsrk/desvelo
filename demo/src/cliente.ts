@@ -27,6 +27,7 @@ class Consulta implements PromiseLike<{ data: any; error: any }> {
   update(d: Fila) { this.accion = 'update'; this.datos = d; return this; }
   delete() { this.accion = 'delete'; return this; }
   eq(c: string, x: unknown) { return this.cond(c, '=', x); } neq(c: string, x: unknown) { return this.cond(c, '<>', x); } lte(c: string, x: unknown) { return this.cond(c, '<=', x); }
+  in(c: string, x: unknown[]) { this.donde.push(`t.${q(c)}::text = any(${this.p(x.map(String))}::text[])`); return this; }
   is(c: string, _: null) { this.donde.push(`t.${q(c)} is null`); return this; }
   order(c: string, o?: { ascending?: boolean }) { this.orden.push(`t.${q(c)}${o?.ascending === false ? ' desc' : ''}`); return this; }
   limit(n: number) { this.tope = ` limit ${Number(n)}`; return this; }
@@ -104,6 +105,7 @@ export async function servidor(ruta: string, o?: RequestInit) {
   const uid = String(new Headers(o?.headers).get('authorization') ?? '').replace(/^Bearer /, ''), resp = (c: object, status = 200) => new Response(JSON.stringify(c), { status, headers: { 'content-type': 'application/json' } });
   const admin = (await root(`select local_id from equipo where user_id::text = $1 and rol = 'admin' and activo`, [uid])).map((x) => x.local_id);
   if (!admin.length) return resp({ error: 'Tu rol no permite hacer esto.' }, 403);
+  if (ruta === '/api/ia/llave') return resp({ error: 'En la demo no se conectan cuentas de verdad. No escribas aquí tu llave.' }, 400);
   if (ruta.startsWith('/api/equipo')) {
     const enlace = () => `https://desvelo.example/inscripcion#${crypto.randomUUID()}`;
     if (!o?.method || o.method === 'GET') return resp(Object.fromEntries((await root(`select e.id, u.id as user_id, u.email, u.last_sign_in_at from equipo e join auth.users u on u.id = e.user_id where e.local_id = $1`, [admin.find((x) => ruta.endsWith(x)) ?? null])).map((x) => [x.id, { correo: x.email, ultimo: x.last_sign_in_at, huellas: huellas.get(x.user_id)?.length ?? 0 }])));

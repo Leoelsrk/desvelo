@@ -37,10 +37,9 @@ export function useDatos<T>(cargar: () => Promise<T>, deps: unknown[], cada = 0)
     catch (e) { if (t === turno.current) setError(mensaje(e)); }
   }, deps);
   useEffect(() => {
-    recargar();
-    if (!cada) return;
-    const i = setInterval(recargar, cada);
-    return () => clearInterval(i);
+    recargar(); addEventListener('desvelo-cambio', recargar); // el asistente cambió algo
+    const i = cada ? setInterval(recargar, cada) : undefined;
+    return () => { removeEventListener('desvelo-cambio', recargar); clearInterval(i); };
   }, [recargar, cada]);
   return { datos, error, recargar };
 }

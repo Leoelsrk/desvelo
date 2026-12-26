@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alertas, LlamarSeguridad, useAlertas } from '@/componentes/Alertas';
 import { Icono, Marca } from '@/componentes/iconos';
 import Ingreso from '@/componentes/Ingreso';
@@ -9,6 +9,7 @@ import { useBloqueo } from '@/lib/bloqueo';
 import { gruposDe, ROLES, Seccion } from '@/lib/permisos';
 import { Fila, mensaje, rpc, sb } from '@/lib/supabase';
 import Acceso from '@/secciones/Acceso';
+import Asistente, { PlanAbierto } from '@/secciones/Asistente';
 import Artistas from '@/secciones/Artistas';
 import Barra from '@/secciones/Barra';
 import Caja from '@/secciones/Caja';
@@ -17,6 +18,7 @@ import Conexiones from '@/secciones/Conexiones';
 import Disponibilidad from '@/secciones/Disponibilidad';
 import Equipo from '@/secciones/Equipo';
 import Espejo from '@/secciones/Espejo';
+import Informes from '@/secciones/Informes';
 import Inventario from '@/secciones/Inventario';
 import Likes from '@/secciones/Likes';
 import Local from '@/secciones/Local';
@@ -43,7 +45,7 @@ import VentaManual from '@/secciones/VentaManual';
 import Ventanilla from '@/secciones/Ventanilla';
 
 const VISTAS: Record<string, React.ComponentType<Ctx>> = {
-  lugares: Lugares, resumen: Resumen, puerta: Puerta, barra: Barra, cobrar: Cobrar, ventanilla: Ventanilla, venta: VentaManual, disponible: Disponibilidad, seguridad: Seguridad, moderacion: Moderacion, caja: Caja, resultados: Resultados, reembolsos: Reembolsos,
+  lugares: Lugares, resumen: Resumen, puerta: Puerta, barra: Barra, cobrar: Cobrar, ventanilla: Ventanilla, venta: VentaManual, disponible: Disponibilidad, seguridad: Seguridad, moderacion: Moderacion, caja: Caja, resultados: Resultados, informes: Informes, reembolsos: Reembolsos,
   mesas: Mesas, noches: Noches, planificar: Planificar, papeles: Papeles, pendientes: Pendientes, personal: Personal, proveedores: Proveedores, artistas: Artistas, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
 };
 const DE_PUESTO = ['puerta', 'barra', 'cobrar', 'ventanilla', 'venta', 'disponible', 'seguridad', 'inventario', 'mi-acceso'];
@@ -66,10 +68,10 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   const [cual, setCual] = useState('');
   const [sec, setSec] = useState('');
   const [error, setError] = useState('');
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState(false), [ia, setIa] = useState(false), plan = useRef<PlanAbierto | null>(null);
 
   useEffect(() => { const { data } = sb.auth.onAuthStateChange((_e, s) => setYo(s?.user.id ?? null)); return () => data.subscription.unsubscribe(); }, []);
-  useEffect(() => { const f = () => { setSec(location.hash.slice(1)); setMenu(false); }; f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = () => { setSec(location.hash.slice(1).split('/')[0]); setMenu(false); }; f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const cargar = useCallback(async (id: string) => {
     const { data, error: e } = await sb.from('equipo').select('local_id, rol, permisos, nombre, locales(nombre, bloqueo_min, tipo, archivado)').eq('user_id', id).eq('activo', true);
     if (e) return setError(mensaje(e));
@@ -98,12 +100,13 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   const ir = (k: string) => { location.hash = k; setMenu(false); }, elegir = (l: string) => { setCual(l); localStorage.setItem(RECORDAR, l); };
   const grupos = gruposDe(c.rol, c.permisos);
   const mias = grupos.flatMap((g) => g[1]), actual = mias.find((s) => s[0] === sec) ?? mias.find((s) => s[0] !== 'lugares')!, Vista = VISTAS[actual[0]];
-  const vista = <Vista key={actual[0] === 'lugares' ? 'lugares' : c.local_id + actual[0]} local={c.local_id} rol={c.rol} permisos={c.permisos} yo={yo} ir={(k, l) => { if (l) elegir(l); ir(k); scrollTo({ top: 0 }); }} recargarLugares={() => cargar(yo)} lugares={cargos.map((x) => ({ id: x.local_id, nombre: x.locales.nombre, tipo: x.locales.tipo, rol: x.rol, permisos: x.permisos }))} />;
+  const vista = <Vista key={actual[0] === 'lugares' ? 'lugares' : c.local_id + actual[0]} local={c.local_id} rol={c.rol} permisos={c.permisos} yo={yo} ir={(k, l) => { if (l) elegir(l); ir(k); scrollTo({ top: 0 }); }} plan={plan} recargarLugares={() => cargar(yo)} lugares={cargos.map((x) => ({ id: x.local_id, nombre: x.locales.nombre, tipo: x.locales.tipo, rol: x.rol, permisos: x.permisos }))} />;
   const elegirLocal = cargos.length > 1 && <select aria-label="Local" value={c.local_id} onChange={(e) => elegir(e.target.value)}>{cargos.map((x) => <option key={x.local_id} value={x.local_id}>{x.locales?.nombre}</option>)}</select>;
 
   const ayuda = actual[0] === 'seguridad' ? null : <Alertas avisos={avisos} recargar={alertas.recargar} suena ver={mias.some((s) => s[0] === 'seguridad') ? () => ir('seguridad') : undefined} />;
   // Puestos de trabajo: una tarea, botones grandes y fondo oscuro para no encandilar en el local.
-  if (mias.every((x) => DE_PUESTO.includes(x[0]))) return <div className="puesto">
+  const conIa = c.rol === 'admin' || c.permisos.includes('asistente');
+  if (!conIa && mias.every((x) => DE_PUESTO.includes(x[0]))) return <div className="puesto">
     <header className="alto"><Marca corta /><div className="quien"><b>{ROLES[c.rol][0]}</b><span className="suave">{c.locales?.nombre}</span></div>
       {mias.length > 1 && <nav aria-label="Secciones">{mias.map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{EN_PUESTO[s[0]] ?? s[1]}</button>)}</nav>}
       <div className="derecha">{elegirLocal}{deNoche && actual[0] !== 'seguridad' && <LlamarSeguridad local={c.local_id} zonas={alertas.datos?.zonas ?? []} listo={alertas.recargar} />}<Reloj /><button className="b chico" onClick={salir}>Salir</button></div></header>
@@ -115,7 +118,8 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
       {elegirLocal}<nav aria-label="Secciones">{grupos.map(([t, s]) => <div key={t} className="grupo">{t !== 'Todos' && <p>{t}</p>}{s.map(boton)}{t === 'Local' && c.rol === 'admin' && <button onClick={() => ir('espejo')}><Icono n="espejo" /><span>Abrir espejo</span></button>}</div>)}</nav>
       <div className="pie"><div><b>{c.nombre}</b><span>{c.locales?.nombre}</span></div><button onClick={salir}>Salir</button></div>
     </aside>
-    <main><div className="cab"><h1>{actual[1]}</h1><span className="suave">{actual[0] === 'lugares' ? 'Solo lo ve administración' : `${c.locales?.nombre}, ${ROLES[c.rol][0].toLowerCase()}`}</span></div>{ayuda}{vista}</main>
+    <main><div className="cab"><h1>{actual[1]}</h1><span className="suave">{actual[0] === 'lugares' ? 'Solo lo ve administración' : `${c.locales?.nombre}, ${ROLES[c.rol][0].toLowerCase()}`}</span>{conIa && !ia && <button className="b p abre-ia" onClick={() => setIa(true)}><Icono n="chispa" s={18} />Asistente</button>}</div>{ayuda}{vista}
+      {conIa && <Asistente key={c.local_id} local={c.local_id} nombre={c.locales?.nombre} rol={c.rol} permisos={c.permisos} abierto={ia} cerrar={() => setIa(false)} plan={plan} ir={(k) => { ir(k); if (matchMedia('(max-width:1000px)').matches) setIa(false); scrollTo({ top: 0 }); }} />}</main>
     <nav className="inferior" aria-label="Accesos rápidos">{(mias.length <= 4 ? mias : mias.filter((s) => ['resumen', 'puerta', 'barra', 'caja'].includes(s[0]))).map((s) => <button key={s[0]} aria-current={s === actual ? 'page' : undefined} onClick={() => ir(s[0])}><Icono n={s[3]} />{CORTOS[s[0]] ?? s[1]}</button>)}<button aria-expanded={menu} onClick={() => setMenu(true)}><Icono n="menu" />Más{ayudas > 0 && <i className="punto">{ayudas}</i>}</button></nav>
   </div>;
 }
