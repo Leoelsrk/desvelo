@@ -72,8 +72,9 @@ export function Cabecera({ volver, titulo }: { volver?: boolean; titulo?: ReactN
 }
 
 /** Pantalla con cabecera. Los avisos flotan arriba, sin mover el contenido. Con `fija`, el contenido ocupa el alto exacto y no se desplaza. */
-export function Pantalla({ children, volver, titulo, pie, sinCabecera, fija, alFinal }: { children: ReactNode; volver?: boolean; titulo?: ReactNode; pie?: ReactNode; sinCabecera?: boolean; fija?: boolean; alFinal?: boolean }) {
-  const { aviso, avisar, error, ayuda } = useDesvelo(); const lista = useRef<ComponentRef<typeof ScrollView>>(null);
+export function Pantalla({ children, volver, titulo, pie, sinCabecera, fija, alFinal, subirCon }: { subirCon?: string; children: ReactNode; volver?: boolean; titulo?: ReactNode; pie?: ReactNode; sinCabecera?: boolean; fija?: boolean; alFinal?: boolean }) {
+  const { aviso, avisar, error, ayuda } = useDesvelo(); const lista = useRef<ComponentRef<typeof ScrollView>>(null), antes = useRef(subirCon);
+  useEffect(() => { if (antes.current !== subirCon) { antes.current = subirCon; lista.current?.scrollTo({ y: 0, animated: false }); } }, [subirCon]); // algo importante cambió arriba: que se vea
   const mal = !aviso || aviso.mal, a = ayuda?.ayuda, pide = !!a && a.estado !== 'atendida' && titulo !== 'Ayuda' && !sinCabecera;
   return <SafeAreaView edges={volver || sinCabecera ? ['top', 'bottom'] : ['top']} style={{ flex: 1, backgroundColor: c.fondo }}><View style={e.ancho}>
     {!sinCabecera && <Cabecera volver={volver} titulo={titulo} />}

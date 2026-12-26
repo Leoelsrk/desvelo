@@ -2,6 +2,7 @@ import { type EstadoPedido, type Formato, type Tarjeta, usar } from 'comun';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { pantallaEspejo } from './espejo';
+import type { Lugar, Muestra } from './privado';
 import { mensaje, rpc, sb } from './sb';
 
 export type Noche = {
@@ -12,6 +13,7 @@ export type Noche = {
   espejo: { id: string; ruta: string; visibilidad: 'todos' | 'matches' } | null; espejo_likes_dados: boolean;
   zonas: { id: string; nombre: string }[]; imagen: string | null; descripcion: string | null; sin_grabar?: boolean;
   instagram: string | null; match_con_espejo: boolean; match_activo: boolean; con_match: boolean; con_espejo: boolean;
+  lugar: Lugar | null; discreta: boolean; muestra: Muestra | null; dos: { codigo: string; nombre: string | null } | null;
 };
 export type Perfil = {
   user_id: string; nombre: string; nacimiento: string; ciudad: string | null; trabajo: string | null; frase: string | null; disponibilidad: string;

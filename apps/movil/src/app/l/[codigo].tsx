@@ -7,7 +7,7 @@ import { elegirLocal } from '@/lib/local';
 import { mensaje, rpc } from '@/lib/sb';
 import { Boton, c, Caja, Cargando, Fila, Icono, Luna, NombreIcono, Pantalla, Portada, Sombra, T } from '@/ui';
 
-type Info = { formato?: Formato; codigo: string; nombre: string; direccion: string | null; instagram: string | null; noches: { imagen: string | null; descripcion: string; id: string; nombre: string; abre: string; cierra: string; precio: number }[] };
+type Info = { formato?: Formato; codigo: string; nombre: string; direccion: string | null; instagram: string | null; noches: { imagen: string | null; descripcion: string; id: string; nombre: string; abre: string; cierra: string; precio: number; acceso: string; zona: string | null }[] };
 
 /** Llegada desde el QR del local. Se ve sin cuenta; con sesión iniciada pasa directo a la entrada. */
 export default function Llegada() {
@@ -31,7 +31,7 @@ export default function Llegada() {
       <T t="chico" color={c.suave} style={{ textAlign: 'center' }}>Sin descargar nada. Solo para mayores de {Math.max(18, info.formato?.edad ?? 18)} años.</T></View>}>
     <View style={{ minHeight: 330, marginHorizontal: -18, marginTop: -10, justifyContent: 'flex-end' }}><Portada ruta={info.noches[0]?.imagen} clave={info.noches[0]?.nombre ?? info.nombre} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra alto="86%" fuerza={1} />
       <View style={{ paddingHorizontal: 18, gap: 4 }}><T t="gigante" style={{ fontSize: 48, lineHeight: 48 }}>{info.nombre}</T>{info.direccion && <T color={c.claro}>{info.direccion}</T>}</View></View>
-    {info.noches.map((n) => <Fila key={n.id} style={{ justifyContent: 'space-between', gap: 14 }}><View style={{ flex: 1 }}><T t="sub">{n.nombre}</T><T color={abierta(n) ? c.menta : c.suave}>{abierta(n) ? `Abierto ahora, hasta las ${hora(n.cierra, info.formato)}` : `${fecha(n.abre, info.formato)}, de ${hora(n.abre, info.formato)} a ${hora(n.cierra, info.formato)}`}</T>{!!n.descripcion && <T t="chico" color={c.suave}>{n.descripcion}</T>}</View><T t="sub">{n.precio ? clp(n.precio, info.formato) : 'Liberada'}</T></Fila>)}
+    {info.noches.map((n) => <Fila key={n.id} style={{ justifyContent: 'space-between', gap: 14 }}><View style={{ flex: 1 }}><T t="sub">{n.nombre}</T><T color={abierta(n) ? c.menta : c.suave}>{abierta(n) ? `Abierto ahora, hasta las ${hora(n.cierra, info.formato)}` : `${fecha(n.abre, info.formato)}, de ${hora(n.abre, info.formato)} a ${hora(n.cierra, info.formato)}`}</T>{!!n.descripcion && <T t="chico" color={c.suave}>{n.descripcion}</T>}{n.acceso !== 'abierto' && <T t="chico" color={c.suave}>{n.zona ? `${n.zona}. ` : ''}Se pide acceso y el local responde.</T>}</View><T t="sub">{n.acceso !== 'abierto' ? 'Privado' : n.precio ? clp(n.precio, info.formato) : 'Liberada'}</T></Fila>)}
     {!info.noches.length && <Caja><T fuerte>Todavía no hay noches publicadas</T><T color={c.suave}>Puedes crear tu perfil ahora y volver cuando el local abra la próxima.</T></Caja>}
     <Caja style={{ gap: 18 }}>{puedes.map(([i, t, d]) => <Fila key={t} style={{ gap: 14 }}><Icono n={i} s={28} color={c.lila} /><View style={{ flex: 1 }}><T fuerte>{t}</T><T color={c.suave}>{d}</T></View></Fila>)}</Caja>
     {info.instagram && <Boton tono="linea" onPress={() => Linking.openURL(`https://www.instagram.com/${info.instagram}/`)}>{`Instagram de ${info.nombre}`}</Boton>}

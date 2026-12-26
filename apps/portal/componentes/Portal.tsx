@@ -42,6 +42,7 @@ import Personal from '@/secciones/Personal';
 import Planificar from '@/secciones/Planificar';
 import Promos from '@/secciones/Promos';
 import Proveedores from '@/secciones/Proveedores';
+import Accesos from '@/secciones/Accesos';
 import Puerta from '@/secciones/Puerta';
 import Reembolsos from '@/secciones/Reembolsos';
 import Resultados from '@/secciones/Resultados';
@@ -52,10 +53,10 @@ import Ventanilla from '@/secciones/Ventanilla';
 
 const VISTAS: Record<string, React.ComponentType<Ctx>> = {
   lugares: Lugares, resumen: Resumen, puerta: Puerta, barra: Barra, cobrar: Cobrar, ventanilla: Ventanilla, venta: VentaManual, disponible: Disponibilidad, seguridad: Seguridad, moderacion: Moderacion, caja: Caja, resultados: Resultados, informes: Informes, reembolsos: Reembolsos,
-  mesas: Mesas, noches: Noches, planificar: Planificar, papeles: Papeles, recibidos: Recibidos, normas: Normas, cuenta: Cuenta, pendientes: Pendientes, personal: Personal, proveedores: Proveedores, artistas: Artistas, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
+  mesas: Mesas, noches: Noches, accesos: Accesos, planificar: Planificar, papeles: Papeles, recibidos: Recibidos, normas: Normas, cuenta: Cuenta, pendientes: Pendientes, personal: Personal, proveedores: Proveedores, artistas: Artistas, codigos: Codigos, instagram: Instagram, carta: Carta, inventario: Inventario, promos: Promos, likes: Likes, acceso: Acceso, equipo: Equipo, local: Local, conexiones: Conexiones, 'mi-acceso': MiAcceso,
 };
 const DE_PUESTO = ['puerta', 'barra', 'cobrar', 'ventanilla', 'venta', 'disponible', 'seguridad', 'inventario', 'mi-acceso'];
-const CORTOS: Record<string, string> = { codigos: 'Cortesías', planificar: 'Planificar', papeles: 'Documentos', recibidos: 'Boletas', normas: 'Permisos', pendientes: 'Revisar', personal: 'Personal', proveedores: 'Pedidos', artistas: 'Artistas', mesas: 'Mesas', 'mi-acceso': 'Turnos', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Seguridad', caja: 'Caja', cobrar: 'Cobrar', ventanilla: 'Entradas', venta: 'Vender' };
+const CORTOS: Record<string, string> = { codigos: 'Cortesías', accesos: 'Accesos', planificar: 'Planificar', papeles: 'Documentos', recibidos: 'Boletas', normas: 'Permisos', pendientes: 'Revisar', personal: 'Personal', proveedores: 'Pedidos', artistas: 'Artistas', mesas: 'Mesas', 'mi-acceso': 'Turnos', carta: 'Carta', resumen: 'Resumen', barra: 'Pedidos', puerta: 'Puerta', seguridad: 'Seguridad', caja: 'Caja', cobrar: 'Cobrar', ventanilla: 'Entradas', venta: 'Vender' };
 const EN_PUESTO: Record<string, string> = { barra: 'Pedidos', cobrar: 'Cobrar', ventanilla: 'Entradas', 'mi-acceso': 'Mis turnos' };
 
 function Reloj() {
@@ -111,7 +112,7 @@ export default function Portal({ puesto, ejemplo }: { puesto?: Puesto; ejemplo?:
   const ir = (k: string) => { location.hash = k; setMenu(false); };
   const grupos = gruposDe(c.rol, c.permisos, modulos);
   const mias = grupos.flatMap((g) => g[1]), actual = mias.find((s) => s[0] === sec) ?? mias.find((s) => s[0] !== 'lugares')!, Vista = VISTAS[actual[0]];
-  const vista = <Vista key={actual[0] === 'lugares' ? 'lugares' : c.local_id + actual[0]} local={c.local_id} rol={c.rol} permisos={c.permisos} yo={yo} ir={(k, l) => { if (l) elegir(l); ir(k); scrollTo({ top: 0 }); }} plan={plan} recargarLugares={() => cargar(yo)} lugares={cargos.map((x) => ({ id: x.local_id, nombre: x.locales.nombre, tipo: x.locales.tipo, rol: x.rol, permisos: x.permisos }))} />;
+  const vista = <Vista key={actual[0] === 'lugares' ? 'lugares' : c.local_id + actual[0]} local={c.local_id} rol={c.rol} permisos={c.permisos} modulos={modulos} yo={yo} ir={(k, l) => { if (l) elegir(l); ir(k); scrollTo({ top: 0 }); }} plan={plan} recargarLugares={() => cargar(yo)} lugares={cargos.map((x) => ({ id: x.local_id, nombre: x.locales.nombre, tipo: x.locales.tipo, rol: x.rol, permisos: x.permisos }))} />;
 
   const ayuda = actual[0] === 'seguridad' ? null : <Alertas avisos={avisos} recargar={alertas.recargar} suena ver={mias.some((s) => s[0] === 'seguridad') ? () => ir('seguridad') : undefined} />;
   // Puestos de trabajo: una tarea, botones grandes y fondo oscuro para no encandilar en el local.

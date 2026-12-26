@@ -5,6 +5,7 @@ import { Animated, Easing, PanResponder, Platform, Pressable, ScrollView, View }
 import { useAccion, useDesvelo } from '@/lib/datos';
 import { useUnaVez } from '@/lib/guia';
 import { rpc } from '@/lib/sb';
+import { ComoAparecer } from '@/ui/privado';
 import { adelantar, Boton, BotonIcono, c, Corazon, Fila, Foto, Hueco, Icono, Pantalla, Retrato, Sombra, T, vibrar } from '@/ui';
 
 const UMBRAL = 110, LLENO = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const, NATIVO = Platform.OS !== 'web';
@@ -12,12 +13,12 @@ const Chapa = ({ t, comun }: { t: string; comun?: boolean }) => <View style={{ b
 
 /** Tarjeta a pantalla completa. La foto manda; el resto del perfil se abre encima sin perder a la persona de vista. */
 function Persona({ p, abierto, abrir }: { p: Tarjeta; abierto: boolean; abrir: (v: boolean) => void }) {
-  const { perfil } = useDesvelo(); const [i, setI] = useState(0), f = p.fotos[i], n = p.fotos.length;
+  const { perfil, noche } = useDesvelo(); const [i, setI] = useState(0), f = p.fotos[i], n = p.fotos.length;
   const comun = perfil ? enComun(perfil, p) : [], resto = [...p.musica, ...p.intereses].filter((x) => !comun.includes(x));
   const invita = p.invitar.length > 0 && p.invitar[0] !== 'Hoy no, gracias';
   const datos = [['Busca', p.busco], ['Viene', p.vengo], ['Le puedes invitar a', invita ? p.invitar.join(', ') : null], ['Situación', p.situacion], ['Trabaja o estudia', p.trabajo], ['Vive en', p.ciudad]].filter((x) => x[1]) as [string, string][];
   return <View style={{ flex: 1, borderRadius: 28, overflow: 'hidden', backgroundColor: c.panel2 }}>
-    {f ? <Foto foto={f} alt={`Foto de ${p.nombre}`} style={LLENO} /> : <Retrato p={{ ...p, fotos: [] }} letra={170} style={LLENO} />}
+    {f ? <Foto foto={f} alt={`Foto de ${p.nombre}`} style={LLENO} /> : <Retrato p={{ ...p, fotos: [] }} letra={150} style={{ ...LLENO, paddingBottom: '62%' }} />}
     {n > 1 && !abierto && <Fila style={{ ...LLENO, bottom: '38%', gap: 0 }}>{[-1, 1].map((d) => <Pressable key={d} accessibilityRole="button" accessibilityLabel={d < 0 ? 'Foto anterior' : 'Foto siguiente'} onPress={() => setI((i + d + n) % n)} style={{ flex: 1, height: '100%' }} />)}</Fila>}
     <Sombra arriba alto={90} fuerza={0.55} /><Sombra alto="50%" fuerza={0.88} />
     <View pointerEvents="none" style={{ padding: 14, gap: 12 }}>{n > 1 && <Fila style={{ gap: 5 }}>{p.fotos.map((_, x) => <View key={x} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: x === i ? '#fff' : 'rgba(255,255,255,.35)' }} />)}</Fila>}
@@ -26,7 +27,7 @@ function Persona({ p, abierto, abrir }: { p: Tarjeta; abierto: boolean; abrir: (
       <Fila style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}><View style={{ flex: 1 }}><T t="gigante">{p.nombre}, {p.edad}</T>
         <Fila><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: p.disponibilidad.startsWith('No') ? '#A39ABA' : c.menta }} /><T fuerte color={c.claro} style={{ flexShrink: 1 }}>{p.disponibilidad}{p.ingreso_en ? `, llegó hace ${hace(p.ingreso_en).replace('recién', 'un momento')}` : ''}</T></Fila></View>
         {!abierto && <BotonIcono n="info" etiqueta={`Ver el perfil de ${p.nombre}`} style={{ backgroundColor: 'rgba(255,255,255,.18)' }} onPress={() => abrir(true)} />}</Fila>
-      {!!p.frase && <T color={c.claro}>{p.frase}</T>}
+      {n === 0 && noche?.discreta && <T fuerte color={c.lila2}>Sus fotos aparecen si hay match</T>}{!!p.frase && <T color={c.claro}>{p.frase}</T>}
       <Fila style={{ flexWrap: 'wrap', gap: 6 }}>{[...comun.slice(0, 3).map((x) => <Chapa key={x} t={x} comun />), ...resto.slice(0, Math.max(0, 3 - comun.length)).map((x) => <Chapa key={x} t={x} />)]}</Fila>
     </View>
     {abierto && <View style={{ ...LLENO, top: '26%', backgroundColor: c.panel, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}><Fila style={{ justifyContent: 'space-between', padding: 18, paddingBottom: 6 }}><T t="titulo">Sobre {p.nombre}</T><BotonIcono n="cerrar" etiqueta="Cerrar perfil" onPress={() => abrir(false)} /></Fila>
@@ -46,7 +47,7 @@ export default function Explorar() {
   const [abierto, setAbierto] = useState(false), x = useRef(new Animated.Value(0)).current;
   const activo = !!n?.adentro && n.match_activo, cargar = useCallback(async () => { if (activo) setCola(await rpc<Tarjeta[]>('explorar')); }, [activo]);
   // Al cambiar los filtros o la visibilidad, la lista se arma de nuevo.
-  const filtros = `${perfil?.mostrar}${perfil?.rango}${perfil?.genero}${perfil?.invisible}`;
+  const filtros = `${perfil?.mostrar}${perfil?.rango}${perfil?.genero}${perfil?.invisible}${n?.muestra}`;
   useEffect(() => { cargar().catch(() => setCola([])); }, [cargar, filtros]);
   useEffect(() => { if (cola?.length !== 0) return; const i = setInterval(() => cargar().catch(() => {}), 15000); return () => clearInterval(i); }, [cola?.length, cargar]);
   useEffect(() => { if (cola) adelantar(cola.slice(0, 3).flatMap((q, k) => (k ? q.fotos.slice(0, 1) : q.fotos))); }, [cola]);
@@ -79,6 +80,7 @@ export default function Explorar() {
       : !n.con_match ? <Mensaje t="Esta noche no hay match" d="Este local usa Desvelo para las entradas y la barra."><Boton onPress={() => router.navigate('/')}>Volver a mi noche</Boton></Mensaje>
       : n.suspendido ? <Mensaje t="Tu perfil está suspendido en este local" d={`Puedes seguir usando la barra. Si crees que es un error, escribe a ${n.contacto ?? 'administración'}.`} />
       : perfil?.invisible ? <Mensaje t="Estás invisible" d="Nadie te ve en Explorar. Tus matches siguen pudiendo escribirte."><Boton disabled={ocupado} onPress={() => correr(async () => { await rpc('guardar_perfil', { p: { invisible: false } }); await recargar(); })}>Volver a mostrarme</Boton></Mensaje>
+      : !n.match_activo && n.discreta ? <Mensaje t="Esta noche es discreta" d="Aquí solo aparece quien lo elige. ¿Cómo quieres aparecer tú?"><ComoAparecer n={n} /></Mensaje>
       : !n.match_activo ? <Mensaje t="Activa el match con tu foto" d="Aquí todos aparecen con su foto de esta noche, tomada en el espejo mágico de la entrada. Tómate la tuya y empieza."><Boton tono="coral" icono="camara" onPress={() => router.push('/espejo')}>Usar el espejo mágico</Boton></Mensaje>
       : explica && p ? <Mensaje t={`Tienes ${n.likes} likes para esta noche`} d="Úsalos en quien de verdad te gustaría conocer.">
           {[['Dar like gasta 1', 'Toca el corazón o desliza a la derecha.'], ['Pasar no gasta nada', 'Toca la cruz o desliza a la izquierda. Nadie se entera.'], ['Si el like es de los dos, es match', 'Recién ahí se abre un chat. Si no es mutuo, la otra persona no lo sabe.'], ['Puedes sumar más', `Cada pedido que retiras en la barra suma ${n.reglas.pedido}, también si es agua.`]].map(([t, d]) => <View key={t}><T t="sub">{t}</T><T color={c.suave}>{d}</T></View>)}

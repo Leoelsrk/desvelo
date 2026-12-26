@@ -21,7 +21,7 @@ const que = (c: Fila) => (c.tipo === 'cortesia' ? 'Entrada gratis' : c.tipo === 
 function Compartir({ c }: { c: Fila }) {
   const [qr, setQr] = useState(''); const a = useAccion(), enlace = enlaceDe(c.codigo);
   useEffect(() => { QRCode.toDataURL(enlace, { width: 1000, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#1B1429', light: '#FFFFFF' } }).then(setQr); }, [enlace]);
-  const texto = `${c.tipo === 'cortesia' ? 'Te regalo una entrada' : c.tipo === 'enlace' ? 'Compra aquí tu entrada' : `Tienes ${que(c)}`}${c.noche ? ` para ${c.noche}` : ''}: ${enlace}`;
+  const texto = `${c.tipo === 'cortesia' ? 'Te regalo una entrada' : c.tipo === 'enlace' ? 'Compra aquí tu entrada' : `Tienes ${que(c)}`}${c.noche ? ` para ${c.noche_publica}` : ''}: ${enlace}`;
   return <div className="compartir">{qr && // eslint-disable-next-line @next/next/no-img-element
     <img src={qr} alt={`Código QR que abre ${enlace}`} />}<div className="pila"><p>Envía el enlace o imprime el QR. Al abrirlo, la persona ve el beneficio y lo usa con su teléfono.</p><p className="suave enlace-largo">{enlace.replace(/^https?:\/\//, '')}</p>
       <div className="fila"><button className="b chico p" onClick={() => a.correr(async () => { await navigator.clipboard.writeText(enlace); return 'Enlace copiado.'; })}>Copiar enlace</button>

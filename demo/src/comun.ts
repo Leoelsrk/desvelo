@@ -39,4 +39,10 @@ export async function arrancar() {
   return noche as string;
 }
 
+/** Un evento privado por venir: con solicitud, entrada para dos, dirección por revelar y modo discreto. */
+export async function privado(local: string) {
+  const { id } = await uno(`insert into noches (local_id, nombre, nombre_publico, descripcion, abre, cierra, precio_entrada, precio_dos, acceso, lugar, lugar_zona, lugar_desde, discreta) values ($1, 'Baile de máscaras', 'Encuentro reservado', 'Con antifaz, música en vivo hasta las 2 y después electrónica.', $2::timestamptz + interval '14 days', $3::timestamptz + interval '14 days', 25000, 40000, 'solicitud', 'Casona de calle Los Aromos 45', 'Barrio Universitario, Concepción', $2::timestamptz + interval '13 days 19 hours', true) returning id`, [local, ABRE, CIERRA]);
+  return id as string;
+}
+
 export const fallo = (e: unknown) => { console.error(e, (e as any)?.detail ?? ""); $('avance').textContent = 'No se pudo abrir la demo en este navegador. Prueba con una versión reciente de Chrome, Edge o Safari.'; $('barra').hidden = true; };

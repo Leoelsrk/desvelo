@@ -51,6 +51,7 @@ export const GRUPOS: [string, Seccion[]][] = [
   ]],
   ['Preparar', [
     ['noches', 'Eventos', ['admin', 'eventos'], 'luna'],
+    ['accesos', 'Solicitudes y miembros', ['admin', 'eventos', 'cortesias'], 'antifaz'],
     ['codigos', 'Cortesías y códigos', ['admin', 'cortesias'], 'boleto'],
     ['instagram', 'Instagram', ['admin', 'instagram'], 'instagram'],
     ['carta', 'Carta y recetas', ['admin', 'carta'], 'carta'],
@@ -69,7 +70,7 @@ export const GRUPOS: [string, Seccion[]][] = [
 /** Lo que se le puede prender o apagar a cada cliente desde la central: clave, nombre, qué trae y las secciones que son solo de ese módulo. */
 export const MODULOS: [string, string, string, string[]][] = [
   ['match', 'Match entre asistentes', 'Likes, coincidencias y conversaciones de la noche', ['likes']], ['espejo', 'Espejo mágico', 'La pantalla que saca la foto en la entrada', []], ['mesas', 'Mesas y reservas', 'Reservar con abono desde la app', ['mesas']],
-  ['cortesias', 'Cortesías y códigos', 'Entradas de regalo y códigos de descuento', ['codigos']], ['promos', 'Promociones', 'Descuentos por horario y campañas de marcas', ['promos']], ['instagram', 'Instagram', 'Imágenes, enlaces y mensajes por responder', ['instagram']],
+  ['cortesias', 'Cortesías y códigos', 'Entradas de regalo y códigos de descuento', ['codigos']], ['privados', 'Eventos privados', 'Acceso con aprobación, miembros, entrada para dos y modo discreto', ['accesos']], ['promos', 'Promociones', 'Descuentos por horario y campañas de marcas', ['promos']], ['instagram', 'Instagram', 'Imágenes, enlaces y mensajes por responder', ['instagram']],
   ['inventario', 'Inventario', 'Stock, recetas y mermas', []], ['personal', 'Personal', 'Turnos, contratos y pagos al equipo', ['personal']], ['proveedores', 'Proveedores', 'Pedidos, recepción y facturas', ['proveedores']], ['artistas', 'Artistas', 'Presentaciones, contratos y pagos', ['artistas']],
   ['papeles', 'Documentos', 'Patentes, contratos, boletas que llegan por correo y vencimientos', ['recibidos']], ['planificar', 'Planificador', 'El lienzo de cada evento, con costos y horarios', ['planificar']], ['asistente', 'Asistente', 'Inteligencia artificial por voz y texto', []], ['conexiones', 'Conexiones', 'Trabajar junto a otros sistemas del local', ['conexiones']], ['varios', 'Varios locales', 'Crear más locales y eventos especiales', []],
 ];

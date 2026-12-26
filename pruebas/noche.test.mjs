@@ -110,7 +110,7 @@ test('QR del local: sin sesión muestra solo sus noches vigentes, y nada más', 
   const anon = nuevo(PUB); const { codigo } = await uno('select codigo from locales where id=$1', [id.local]);
   const r = await rpc(anon, 'local_por_codigo', { p_codigo: codigo.toUpperCase() });
   assert.deepEqual(Object.keys(r).sort(), ['codigo', 'direccion', 'formato', 'instagram', 'noches', 'nombre']);
-  assert.deepEqual(r.noches.map((n) => n.id), [id.noche]); assert.deepEqual(Object.keys(r.noches[0]).sort(), ['abre', 'cierra', 'descripcion', 'id', 'imagen', 'nombre', 'precio']);
+  assert.deepEqual(r.noches.map((n) => n.id), [id.noche]); assert.deepEqual(Object.keys(r.noches[0]).sort(), ['abre', 'acceso', 'cierra', 'descripcion', 'id', 'imagen', 'nombre', 'precio', 'zona']);
   assert.equal(await rpc(anon, 'local_por_codigo', { p_codigo: 'noexiste' }), null);
   assert.ok((await anon.rpc('noches_disponibles')).error); assert.ok((await anon.rpc('obtener_entrada', { p_noche: id.noche })).error); assert.ok((await anon.from('locales').select('codigo')).error);
   assert.ok((await S.admin.from('locales').update({ codigo: 'otrocodigo' }).eq('id', id.local)).error, 'el código no se cambia: los afiches ya están impresos');
@@ -818,6 +818,44 @@ test('boletas y facturas por correo: solo lo que calza se registra solo, nada se
   assert.ok((await rpc(S.admin, 'vigilancia', { p_local: L })).some((x) => x.ir === 'recibidos')); await q(`update recibidos set resuelto_en = now() - interval '100 days' where id = $1`, [n.id]); await rpc(root, 'tarea_recibidos_por_borrar'); assert.equal(await de(n), undefined);
   // La inteligencia artificial cuenta contra el mismo tope.
   const tope = (await uno('select ia_tope from locales where id = $1', [L])).ia_tope; await q('update locales set ia_tope = 1000 where id = $1', [L]); assert.equal((await rpc(root, 'leer_con_ia', { p_local: L, p_de: 'facturas@bebidas.test' })).puede, true); await q('update locales set ia_tope = 0 where id = $1', [L]); assert.equal((await rpc(root, 'leer_con_ia', { p_local: L, p_de: '' })).puede, false); await q('update locales set ia_tope = $2 where id = $1', [L, tope]);
+});
+
+test('eventos privados: quién entra, cuándo se sabe el lugar, entrada para dos y nadie aparece sin elegirlo', async () => {
+  const L = (await uno(`insert into locales (nombre, direccion) values ($1, 'Calle Real 100') returning id`, ['Reservado ' + run])).id; await q('insert into reglas_likes (local_id, match_con_espejo) values ($1, true)', [L]).catch(() => q('insert into reglas_likes (local_id) values ($1)', [L]));
+  for (const [u, r] of [['admin', 'admin'], ['recepcion', 'recepcion'], ['totem', 'totem']]) await q('insert into equipo (local_id, user_id, nombre, rol) values ($1, $2, $3, $4)', [L, id[u], u, r]);
+  const gente = ['galia', 'hilda', 'irma', 'jano']; for (const p of gente) { await sesion(p); await rpc(S[p], 'guardar_perfil', { p: { nombre: p, nacimiento: '1999-03-03', trabajo: 'Banco', ciudad: 'Talca' } }); }
+  const evento = async (d) => { const { data, error } = await S.admin.from('noches').insert({ local_id: L, nombre: 'Baile de máscaras', nombre_publico: 'Encuentro', descripcion: 'Con antifaz', abre: new Date(Date.now() - 36e5), cierra: new Date(Date.now() + 36e5), precio_entrada: 20000, precio_dos: 30000, lugar: 'Casona 45', lugar_zona: 'Barrio Italia', lugar_desde: new Date(Date.now() + 9e5), discreta: true, acceso: 'solicitud', ...d }).select().single(); assert.equal(error, null); return data.id; };
+  const N = await evento({}), oculta = await evento({ acceso: 'invitacion', abre: new Date(Date.now() + 9e8), cierra: new Date(Date.now() + 9.1e8) }), ver = async (p, n = N) => (await rpc(S[p], 'noches_disponibles')).find((x) => x.id === n);
+
+  // Sin acceso no se sabe ni el nombre, ni el lugar, ni de qué se trata.
+  const g = await ver('galia'); assert.deepEqual([g.nombre, g.descripcion, g.direccion, g.lugar.zona, g.puede, g.solicitud], ['Encuentro', '', null, 'Barrio Italia', false, null]); assert.doesNotMatch(JSON.stringify([g, await rpc(nuevo(PUB), 'local_por_codigo', { p_codigo: (await uno('select codigo from locales where id = $1', [L])).codigo })]), /máscaras|antifaz|Casona/);
+  assert.equal(await ver('galia', oculta), undefined); await falla(rpc(S.galia, 'obtener_entrada', { p_noche: oculta }), /ya no está/); await falla(rpc(S.galia, 'pedir_acceso', { p_noche: oculta }), /ya no está/); await falla(rpc(S.galia, 'obtener_entrada', { p_noche: N }), /pide acceso/);
+
+  // Solicitud, respuesta y entrada para dos.
+  assert.equal(await rpc(S.galia, 'pedir_acceso', { p_noche: N, p_mensaje: 'Voy con Hugo' }), 'pendiente'); await rpc(S.irma, 'pedir_acceso', { p_noche: N });
+  for (const x of ['recepcion', 'ajeno', 'galia']) await falla(rpc(S[x], 'solicitudes_local', { p_local: L }), /rol/); const lista = await rpc(S.admin, 'solicitudes_local', { p_local: L }), de = (n) => lista.find((x) => x.nombre === n).id; assert.equal(lista.length, 2);
+  assert.ok((await rpc(S.admin, 'vigilancia', { p_local: L })).some((x) => /^2 personas esperan/.test(x.que))); await falla(rpc(S.galia, 'responder_acceso', { p_id: de('galia'), p_aprobar: true }), /rol/); await rpc(S.admin, 'responder_acceso', { p_id: de('galia'), p_aprobar: true }); await rpc(S.admin, 'responder_acceso', { p_id: de('irma'), p_aprobar: false });
+  assert.deepEqual([(await ver('galia')).nombre, (await ver('galia')).direccion, (await ver('irma')).solicitud], ['Baile de máscaras', null, 'rechazada']); assert.equal(await rpc(S.irma, 'pedir_acceso', { p_noche: N }), 'rechazada', 'insistir no reabre'); await falla(rpc(S.irma, 'obtener_entrada', { p_noche: N }), /pide acceso/);
+  const una = await rpc(S.galia, 'obtener_entrada', { p_noche: N }); assert.equal(una.monto, 20000); const dos = await rpc(S.galia, 'obtener_entrada', { p_noche: N, p_dos: true }); assert.equal(dos.monto, 30000); await rpc(S.galia, 'pagar_simulado', { p_pago: dos.pago_id });
+  let mia = await rpc(S.galia, 'mi_noche'); assert.ok(mia.dos.codigo); assert.deepEqual([mia.lugar.direccion, mia.lugar.oculto, mia.con_espejo], [null, true, false], 'falta para la hora'); await falla(rpc(S.admin, 'responder_acceso', { p_id: de('galia'), p_aprobar: false }), /ya tiene/);
+  assert.equal((await rpc(nuevo(PUB), 'ver_codigo', { p_codigo: mia.dos.codigo })).dos, 'galia'); await rpc(S.hilda, 'canjear_codigo', { p_codigo: mia.dos.codigo }); const h = await rpc(S.hilda, 'obtener_entrada', { p_noche: N }); assert.equal(h.pago_id, undefined); await falla(rpc(S.jano, 'canjear_codigo', { p_codigo: mia.dos.codigo }), /todas las veces/); assert.equal((await rpc(S.galia, 'mi_noche')).dos.nombre, 'hilda');
+  await S.admin.from('noches').update({ lugar_desde: new Date(Date.now() - 1000) }).eq('id', N); assert.equal((await rpc(S.hilda, 'mi_noche')).lugar.direccion, 'Casona 45'); assert.equal((await ver('irma')).direccion, null, 'a la hora solo lo sabe quien tiene entrada');
+
+  // Socios: entran directo, con su rebaja, mientras esté vigente.
+  const fono = async (p) => (await uno('select phone from auth.users where id = $1', [id[p]])).phone, socio = (d) => S.admin.from('socios').insert({ local_id: L, nombre: 'Joel', ...d }).select(); assert.ok((await S.recepcion.from('socios').select('*')).data.length === 0); assert.ok((await S.ajeno.from('socios').insert({ local_id: L, nombre: 'X', telefono: '56911111111' })).error);
+  const { data: [so] } = await socio({ telefono: await fono('jano'), descuento_pct: 50, vence: '2020-01-01' }); assert.equal(await ver('jano', oculta), undefined, 'vencido'); await S.admin.from('socios').update({ vence: null }).eq('id', so.id);
+  const j = await ver('jano', oculta); assert.deepEqual([j.puede, j.socio, j.precio, j.precio_dos], [true, true, 10000, 15000]); assert.equal((await rpc(S.jano, 'obtener_entrada', { p_noche: oculta })).monto, 10000);
+
+  // Noche discreta: nadie aparece hasta elegirlo y sin fotos hasta el match.
+  for (const [p, e] of [['galia', dos.entrada_id], ['hilda', h.entrada_id]]) { const { qr } = await rpc(S[p], 'qr_entrada', { p_entrada: e }); await rpc(S.recepcion, 'puerta_escanear', { p_qr: qr }); await rpc(S.recepcion, 'puerta_confirmar', { p_entrada: e }); await falla(rpc(S.totem, 'espejo_iniciar', { p_qr: (await rpc(S[p], 'qr_entrada', { p_entrada: e })).qr }), /discreta/); }
+  const ruta = `galeria/${id.galia}/${randomUUID()}.jpg`; assert.equal((await S.galia.storage.from('fotos').upload(ruta, jpg())).error, null); await q(`insert into fotos (user_id, ruta, tipo, estado) values ($1, $2, 'galeria', 'aprobada')`, [id.galia, ruta]);
+  const foto = async () => !(await S.hilda.storage.from('fotos').createSignedUrl(ruta, 60)).error;
+  await rpc(S.hilda, 'aparecer', { p_como: 'fotos' }); assert.deepEqual(await rpc(S.hilda, 'explorar'), []); await falla(rpc(S.hilda, 'dar_like', { p_user: id.galia }), /ya no está/); await rpc(S.galia, 'aparecer', { p_como: 'perfil' });
+  const [t] = await rpc(S.hilda, 'explorar'); assert.deepEqual([t.nombre, t.fotos, t.trabajo, t.ciudad], ['galia', [], null, null]); assert.equal(await foto(), false);
+  await rpc(S.hilda, 'dar_like', { p_user: id.galia }); await rpc(S.galia, 'dar_like', { p_user: id.hilda }); const m = (await rpc(S.hilda, 'mis_matches'))[0].persona; assert.deepEqual([m.fotos.length, m.trabajo], [1, 'Banco']); assert.equal(await foto(), true);
+  await falla(rpc(S.ana, 'aparecer', { p_como: 'fotos' }), /no es discreta/);
+  await q(`update clientes set modulos = array_remove(modulos, 'privados') where id = (select grupo from locales where id = $1)`, [L]); await falla(rpc(S.admin, 'solicitudes_local', { p_local: L }), /plan/); assert.ok((await S.admin.from('noches').update({ acceso: 'invitacion' }).eq('id', N)).error);
+  await q('delete from locales where id = $1', [L]);
 });
 
 test('cierre: se apaga todo, se reembolsa lo pendiente y las fotos quedan por borrar', async () => {

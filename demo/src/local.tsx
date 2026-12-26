@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import estilos from 'virtual:estilos';
 import { alCambiar, archivos, cambio, llamar, root } from './base';
 import { huellas, sesiones } from './cliente';
-import { $, arrancar, equipo, fallo, guardarFoto, uno } from './comun';
+import { $, arrancar, equipo, fallo, guardarFoto, uno, privado } from './comun';
 import { foto, LOOKS } from './dibujo';
 import { alDia, leyes } from './leyes';
 import Portal from '../../apps/portal/componentes/Portal';
@@ -62,7 +62,14 @@ async function llenar(noche: string) {
   for (let i = 0; i < 3; i++) await pedido(true);
   const agua = await uno(`select id from productos where nombre = 'Mojito'`); await llamar(cajera, 'venta_manual', { p_local: local, p_items: JSON.stringify([{ producto_id: agua.id, cantidad: 2 }]), p_medio: 'efectivo', p_clave: crypto.randomUUID(), p_a_barra: true });
   const barra = await equipo('barra'), cola = await root(`select id from pedidos where estado = 'pagado' order by codigo`); for (const i of [0, 0, 1, 1, 2]) await llamar(barra, 'barra_avanzar', { p_pedido: cola[i].id });
-  await leyes(local); await planear(local, noche, prox.id); await operar(local, noche, prox.id); await alDia(local, 5); await correos(local, noche); await otros(local);
+  await leyes(local); await planear(local, noche, prox.id); await operar(local, noche, prox.id); await alDia(local, 5); await correos(local, noche); await reservados(local); await otros(local);
+}
+/** Quienes piden acceso al evento privado y los miembros del local. Todos inventados. */
+async function reservados(local: string) {
+  const n = await privado(local), jefe = await equipo('admin'), gente = await root('select distinct on (p.nombre) p.user_id, p.nombre from perfiles p order by p.nombre'), dice = ['Voy con mi pareja. Nos contó Cata, que fue al anterior.', 'Es mi cumpleaños y quiero ir con antifaz.', '', 'Soy DJ, toco en la zona. Me encantaría ir.', 'Nos vimos el viernes en la barra.'];
+  for (let i = 0; i < Math.min(5, gente.length); i++) { await llamar(gente[i].user_id, 'pedir_acceso', { p_noche: n, p_mensaje: dice[i] }); await root(`update solicitudes set creado = now() - make_interval(mins => $2) where user_id = $1`, [gente[i].user_id, 340 - i * 65]); }
+  const s = await root('select id from solicitudes order by creado', []); await llamar(jefe, 'responder_acceso', { p_id: s[0].id, p_aprobar: true }); await llamar(jefe, 'responder_acceso', { p_id: s[1].id, p_aprobar: false });
+  for (const [nombre, telefono, pct, vence, nota] of [['Antonia Vergara', '56900010001', 100, null, 'Cuota anual al día'], ['Bruno Salas', '56900010002', 50, 200, ''], ['Carla Mena', '56900010003', 50, 120, 'Trae siempre a su grupo'], ['Diego Fuentes', '56900010004', 0, null, ''], ['Elisa Pardo', '56900010005', 20, -12, 'Avisarle que venció']] as const) await root(`insert into socios (local_id, nombre, telefono, descuento_pct, vence, nota) values ($1, $2, $3, $4, current_date + $5::int, $6)`, [local, nombre, telefono, pct, vence, nota]);
 }
 /** Otro local de la misma dueña, abierto a la misma hora, y un evento especial por venir en otro lugar. */
 async function otros(local: string) {

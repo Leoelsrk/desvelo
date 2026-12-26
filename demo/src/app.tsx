@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { alCambiar, cambio, llamar, root } from './base';
 import { sesiones } from './cliente';
-import { $, arrancar, equipo, fallo, guardarFoto, uno } from './comun';
+import { $, arrancar, equipo, fallo, guardarFoto, uno, privado } from './comun';
 import { foto, LOOKS } from './dibujo';
 import { registrar, router } from './sustitutos/rutas';
 import Movil from '../../apps/movil/src/app/_layout';
@@ -43,6 +43,8 @@ async function espejo() {
 }
 async function retirar(id: string) { const qr = await llamar(yo(), 'qr_retiro', { p_pedido: id }); await llamar(await equipo('barra'), 'barra_entregar', { p_qr: qr }); }
 
+const discreta = async () => { await root(`update noches set discreta = true where abre <= now() and cerrada_en is null`); await root(`update entradas e set muestra = case when p.nombre in ('Cami','Nico','Anto') then 'fotos' else 'perfil' end from perfiles p where p.user_id = e.user_id and e.estado = 'usada' and p.user_id <> $1`, [yo()]); router.navigate('/'); }; Object.assign(window, { discreta });
+
 type Paso = { t: string; d: string; b?: string; f?: () => Promise<unknown> | void };
 async function ahora(): Promise<Paso> {
   const u = yo(); if (!u) return { t: 'Empieza por aquí', d: 'Regístrate con cualquier número de 9 cifras y el código 123456, o usa un perfil listo.', b: 'Usar perfil de ejemplo', f: ejemplo };
@@ -55,10 +57,13 @@ async function ahora(): Promise<Paso> {
   if (r.listo) return { t: 'Tu pedido está listo', d: 'En la barra leen tu código y te lo entregan.', b: 'Retirar pedido', f: () => { router.navigate('/pedidos'); return retirar(r.listo); } };
   if (r.debe) return { t: 'Paga en la caja', d: 'En el local dices tu número y pagas como siempre. Recién ahí tu pedido entra a la barra.', b: 'Pagar en la caja', f: async () => llamar(await equipo('caja'), 'cobrar_pedido', { p_pedido: r.debe, p_medio: 'efectivo' }) };
   if (r.curso) return { t: 'La barra prepara tu pedido', d: 'Toma unos segundos en la demo. Te avisa cuando está listo.' };
-  if (!r.espejo) return { t: 'Ya estás adentro', d: 'El espejo mágico te saca la foto de esta noche. Con ella se activa el match y, si quieres, la compartes.', b: 'Tomarme la foto', f: espejo };
+  const oculta = !!(await uno(`select discreta from noches where abre <= now() order by abre desc limit 1`)).discreta;
+  if (!r.espejo && !oculta) return { t: 'Ya estás adentro', d: 'El espejo mágico te saca la foto de esta noche. Con ella se activa el match y, si quieres, la compartes.', b: 'Tomarme la foto', f: espejo };
+  if (oculta && !r.m) return { t: 'Esta noche es discreta', d: 'Sin espejo, y nadie aparece hasta que lo elige. Elige cómo quieres aparecer y mira quién más está.', b: 'Abrir Explorar', f: () => router.navigate('/explorar') };
   if (!r.m) return { t: 'Haz un match', d: 'Dale like a Cami, Fran o Isi: ya les gustaste.', b: 'Abrir Explorar', f: () => router.navigate('/explorar') };
   if (!r.retiro) return { t: 'Pide algo en la barra', d: 'O abre un match e invítale algo.', b: 'Abrir la barra', f: () => router.navigate('/barra') };
-  return { t: 'Recorriste lo principal', d: 'Sigue por tu cuenta: escribe a tus matches, invita algo o edita tu perfil.' };
+  if (!oculta) return { t: 'Recorriste lo principal', d: 'Sigue por tu cuenta, o mira cómo cambia todo en una noche discreta.', b: 'Ver una noche discreta', f: discreta };
+  return { t: 'Esta noche ahora es discreta', d: 'Sin espejo, y nadie aparece hasta que lo elige. Prueba las tres opciones y mira Explorar.' };
 }
 
 // Las otras personas y la barra no existen: responden solas para que nada quede esperando.
@@ -68,6 +73,8 @@ async function respuestas() {
   const u = yo(); if (!u) return;
   for (const m of await root(`select distinct on (m.id) m.id, x.id as msj, x.de, x.tipo, m.terminado_por, case when m.a = $1 then m.b else m.a end as otra, (select count(*) from mensajes y where y.match_id = m.id and y.de <> $1)::int as van from matches m join mensajes x on x.match_id = m.id where $1 in (m.a, m.b) order by m.id, x.id desc`, [u]))
     if (m.terminado_por) continue; else if (m.tipo === 'baile') { if (m.de === u) luego(`b${m.msj}`, 3200, () => llamar(m.otra, 'bailar', { p_match: m.id, p_respuesta: true })); } else if (m.de === u && m.van < RESPUESTAS.length) luego(`m${m.msj}`, 2400, () => llamar(m.otra, 'enviar_mensaje', { p_match: m.id, p_texto: RESPUESTAS[m.van] }));
+  // El local aprueba la solicitud al evento privado.
+  for (const s of await root(`select id from solicitudes where user_id = $1 and estado = 'pendiente'`, [u])) luego(`sol${s.id}`, 6000, async () => llamar(await equipo('admin'), 'responder_acceso', { p_id: s.id, p_aprobar: true }));
   // Seguridad ve el aviso, va y llega, cada paso a su tiempo.
   for (const a of await root(`select id, estado, visto_en from ayudas where user_id = $1 and estado in ('abierta', 'en_camino')`, [u])) { const g = await equipo('seguridad'), l = (await uno('select id from locales limit 1')).id;
     if (!a.visto_en) luego(`av${a.id}`, 2500, () => llamar(g, 'ayudas_vistas', { p_local: l })); if (a.estado === 'abierta') luego(`ag${a.id}`, 7000, () => llamar(g, 'atender_ayuda', { p_ayuda: a.id, p_paso: 'voy' })); else luego(`al${a.id}`, 14000, () => llamar(g, 'atender_ayuda', { p_ayuda: a.id, p_paso: 'llegue' })); }
@@ -89,7 +96,7 @@ function Guia() {
 arrancar().then(async () => {
   router.replace(`/l/${(await uno('select codigo from locales limit 1')).codigo}`);
   await root(`update perfiles set instagram = lower(translate(nombre, 'áéíóúñ', 'aeioun')) || '.demo'`);
-  await root(`update equipo set nombre = 'Marcos Leiva' where rol = 'seguridad'`);
+  await root(`update equipo set nombre = 'Marcos Leiva' where rol = 'seguridad'`); await privado((await uno('select id from locales limit 1')).id);
   await root(`with n as (select id, local_id from noches where nombre = 'Viernes de lanzamiento'), v as (insert into ventas_entrada (local_id, noche_id, origen, tipo, cantidad, precio) select local_id, id, 'ventanilla', 'General', 1, 8000 from n returning id, noche_id) insert into boletos (venta_id, noche_id, codigo) select id, noche_id, 'PAPEL2026X' from v`);
   createRoot($('telefono')).render(<Movil />); createRoot($('guia')).render(<Guia />); setInterval(cambio, 60000);
   document.body.dataset.listo = 'si';

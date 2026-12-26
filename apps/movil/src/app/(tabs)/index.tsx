@@ -8,12 +8,15 @@ import { ahoraNo, useDijoNo } from '@/lib/espejo';
 import { elegirLocal, guardarCodigo, useCodigo, useLocal } from '@/lib/local';
 import { cargarMesas, useMesas } from '@/lib/mesas';
 import { Medio, pagar } from '@/lib/pago';
+import { dondeEs, type Lugar } from '@/lib/privado';
 import { rpc } from '@/lib/sb';
 import { Boton, c, Caja, Campo, Corazon, Fila, Foto, Hueco, Icono, NombreIcono, Pantalla, Portada, SinGrabar, Sombra, T } from '@/ui';
 import { Pago } from '@/ui/pago';
+import { ComoAparecer, EntradaDos, PedirAcceso, UnaODos } from '@/ui/privado';
 import { QrEntrada } from '@/ui/qr';
 
-type Disp = { formato?: Formato; id: string; local_id: string; nombre: string; local: string; local_codigo: string; direccion: string | null; abre: string; cierra: string; precio: number; precio_lista: number; en_lista: boolean; cortesia: boolean; descuento_pct: number; imagen: string | null; descripcion: string; sin_grabar?: boolean };
+type Disp = { formato?: Formato; id: string; local_id: string; nombre: string; local: string; local_codigo: string; direccion: string | null; abre: string; cierra: string; precio: number; precio_lista: number; en_lista: boolean; cortesia: boolean; descuento_pct: number; imagen: string | null; descripcion: string; sin_grabar?: boolean;
+  lugar: Lugar; acceso: 'abierto' | 'solicitud' | 'invitacion'; puede: boolean; solicitud: 'pendiente' | 'aprobada' | 'rechazada' | null; precio_dos: number | null; discreta: boolean; socio: boolean };
 
 /** El boleto: talón con la noche arriba, corte perforado y código abajo. */
 function Boleto({ n }: { n: Noche }) {
@@ -23,6 +26,7 @@ function Boleto({ n }: { n: Noche }) {
       <View style={{ padding: 20, paddingBottom: 24, gap: 6 }}><T t="gigante">{n.noche}</T><T fuerte color={c.claro}>{n.local}</T></View></View>
     <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 20, gap: 16, backgroundColor: '#fff' }}><View style={[hueco, { left: -13 }]} /><View style={[hueco, { right: -13 }]} /><View style={{ position: 'absolute', top: 0, left: 22, right: 22, borderTopWidth: 2, borderStyle: 'dashed', borderColor: '#C9BFE0' }} />
       <Fila style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>{[['Fecha', fecha(n.abre, n.formato)], ['Abre', hora(n.abre, n.formato)], ['Cierra', hora(n.cierra, n.formato)], ['Entrada', n.tipo]].map(([t, v]) => <View key={t}><T t="chico" color="#665C80">{t}</T><T fuerte color={c.negro}>{v}</T></View>)}</Fila>
+      {n.lugar && dondeEs(n.lugar, n.formato) !== '' && <View><T t="chico" color="#665C80">Dónde</T><T fuerte color={c.negro}>{dondeEs(n.lugar, n.formato)}</T></View>}
       <QrEntrada id={n.entrada_id} /></View></View>;
 }
 
@@ -45,7 +49,7 @@ const Pregunta = ({ n }: { n: Noche }) => <View style={{ borderRadius: 26, paddi
 
 export default function Entrada() {
   const { noche: n, recargar, avisar } = useDesvelo(); const { ocupado, correr } = useAccion();
-  const [disp, setDisp] = useState<Disp[] | null>(null), [compra, setCompra] = useState('');
+  const [disp, setDisp] = useState<Disp[] | null>(null), [compra, setCompra] = useState(''), [paraDos, setParaDos] = useState('');
   const local = useLocal();
   const visibles = local ? disp?.filter((d) => d.local_codigo === local.codigo) : disp;
   const otras = (disp?.length ?? 0) - (visibles?.length ?? 0);
@@ -54,6 +58,7 @@ export default function Entrada() {
   const cargar = useCallback(async () => { await Promise.all([rpc<Disp[]>('noches_disponibles').then(setDisp).catch(() => {}), cargarMesas().catch(() => {})]); }, []);
   const reservarMesa = (id: string) => <Boton tono="linea" icono="mesa" onPress={() => router.push({ pathname: '/mesa/[id]', params: { id } })}>Reservar mesa</Boton>;
   useEffect(() => { cargar(); }, [cargar, n?.entrada_id]);
+  const espera = !!disp?.some((d) => d.solicitud === 'pendiente'); useEffect(() => { if (!espera) return; const i = setInterval(cargar, 12000); return () => clearInterval(i); }, [espera, cargar]);
   // Un código que llegó por enlace se canjea solo, una vez, cuando ya hay cuenta.
   const pendiente = useCodigo(), canjeando = useRef(''); const [escribe, setEscribe] = useState<string | null>(null);
   const canjear = useCallback(async (t: string) => {
@@ -63,16 +68,19 @@ export default function Entrada() {
     if (!pendiente || canjeando.current === pendiente) return; canjeando.current = pendiente;
     canjear(pendiente).then(() => guardarCodigo(null)).catch((e: Error) => { avisar({ texto: e.message, mal: true }); if (!/conexión/i.test(e.message)) guardarCodigo(null); }).finally(() => { canjeando.current = ''; });
   }, [pendiente, canjear, avisar]);
-  const obtener = (d: Disp, medio: Medio = 'webpay') => correr(async () => { await pagar(await rpc('obtener_entrada', { p_noche: d.id }), medio); await recargar(); });
+  const total = (d: Disp) => (paraDos === d.id && d.precio_dos !== null ? d.precio_dos : d.precio);
+  const obtener = (d: Disp, medio: Medio = 'webpay') => correr(async () => { await pagar(await rpc('obtener_entrada', { p_noche: d.id, p_dos: paraDos === d.id }), medio); await recargar(); });
 
   const gastados = n ? n.reglas.ingreso + n.extra_ganados + (n.espejo_likes_dados ? n.reglas.espejo : 0) : 0, lleno = gastados ? Math.min(1, n!.likes / gastados) : 0;
-  return <Pantalla>
+  return <Pantalla subirCon={`${n?.entrada_id}${n?.adentro}`}>
     {n && !n.adentro && <><Boleto n={n} />
       <Fila style={{ alignItems: 'flex-start', gap: 14 }}><Icono n="info" color="#F5C26B" /><View style={{ flex: 1, gap: 2 }}><T fuerte>Falta verificar tu edad en la puerta</T><T color={c.suave}>Muestra este código junto a tu {palabra('documento', n.formato)}. {n.con_match ? `Al entrar recibes ${n.reglas.ingreso} likes. ` : ''}No guardamos foto de tu {palabra('documento', n.formato)}.</T></View></Fila></>}
+    {n && !n.adentro && <EntradaDos n={n} />}
     {preguntar && <Pregunta n={n!} />}
     {n?.adentro && <><View style={{ borderRadius: 26, overflow: 'hidden', minHeight: 236, justifyContent: 'flex-end' }}><Portada ruta={n.imagen} clave={n.noche} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra alto="96%" />
         <View style={{ padding: 20, gap: 12 }}><View><T fuerte color={c.menta}>Estás adentro, edad verificada</T><T t="gigante">{n.noche}</T><T color={c.claro}>{n.local}, hasta las {hora(n.cierra, n.formato)}</T></View>
           {n.con_match && <View style={{ gap: 7 }}><Fila><Corazon s={18} /><T fuerte>{n.likes === 1 ? 'Te queda 1 like' : `Te quedan ${n.likes} likes`}</T></Fila><View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.18)' }}><View style={{ width: `${lleno * 100}%`, height: 8, borderRadius: 4, backgroundColor: c.coral }} /></View></View>}</View></View>
+      {n.discreta && n.con_match && !n.suspendido && <Caja style={{ gap: 14 }}><View><T t="sub">Esta noche es discreta</T><T color={c.suave}>Tú eliges si apareces y qué se ve. Puedes cambiarlo cuando quieras.</T></View><ComoAparecer n={n} /></Caja>}
       {n.match_activo && <Boton tono="coral" onPress={() => router.navigate('/explorar')}>Ver quién está esta noche</Boton>}
       <Fila style={{ gap: 12, alignItems: 'stretch' }}><Acceso icono="barra" titulo="Pedir en la barra" texto={n.con_match && n.extra_ganados < n.reglas.tope ? `Sin fila, y suma ${n.reglas.pedido} likes` : 'Paga y retira sin fila'} fondo={c.lila} tinta={c.negro} onPress={() => router.navigate('/barra')} />
         {n.espejo ? <Pressable accessibilityRole="button" accessibilityLabel="Ver o compartir mi foto del espejo" onPress={() => router.push('/espejo')} style={{ flex: 1, minHeight: 138, borderRadius: 22, overflow: 'hidden', justifyContent: 'flex-end' }}><Foto foto={n.espejo} alt="Tu foto del espejo" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} /><Sombra /><View style={{ padding: 16 }}><T t="sub">Tu foto de hoy</T><T t="chico" color={c.claro}>Compártela o cámbiala</T></View></Pressable>
@@ -88,14 +96,16 @@ export default function Entrada() {
     {disp === null && !n && <><Hueco style={{ height: 40, width: '70%' }} /><Hueco style={{ height: 300 }} /></>}
     {!!visibles?.length && <><T t="titulo">{n ? 'Próximas noches' : '¿A qué noche vas?'}</T>{visibles.map((d) => <View key={d.id} style={{ backgroundColor: c.panel, borderRadius: 26, overflow: 'hidden' }}>
       <View style={{ height: n ? 120 : 176 }}><Portada ruta={d.imagen} clave={d.nombre} style={{ flex: 1 }} /></View>
-      <View style={{ padding: 18, gap: 12 }}><View style={{ gap: 3 }}><T t="titulo">{d.nombre}</T><T color={c.suave}>{d.local}{d.direccion ? `, ${d.direccion}` : ''}</T><T fuerte color={c.claro}>{fecha(d.abre, d.formato)}, de {hora(d.abre, d.formato)} a {hora(d.cierra, d.formato)}</T></View>
+      <View style={{ padding: 18, gap: 12 }}><View style={{ gap: 3 }}><T t="titulo">{d.nombre}</T>{d.acceso !== 'abierto' && <T fuerte color={c.lila2}>{d.socio ? 'Evento privado, entras por ser parte del club' : d.puede ? 'Evento privado, tienes acceso' : 'Evento privado'}</T>}<T color={c.suave}>{d.lugar.oculto ? `${d.local}. ${dondeEs(d.lugar, d.formato)}` : `${d.local}${d.direccion ? `, ${d.direccion}` : ''}`}</T><T fuerte color={c.claro}>{fecha(d.abre, d.formato)}, de {hora(d.abre, d.formato)} a {hora(d.cierra, d.formato)}</T></View>
         {!!d.descripcion && <T color={c.claro}>{d.descripcion}</T>}
         <Cartel noche={d.id} />
+        {d.discreta && <Fila style={{ alignItems: 'flex-start', gap: 12 }}><Icono n="escudo" color={c.menta} /><T color={c.claro} style={{ flex: 1 }}>Noche discreta: nadie aparece en Explorar sin elegirlo y no hay foto del espejo.</T></Fila>}
         {d.sin_grabar && <SinGrabar>El local pide no grabar ni sacar fotos en la pista.</SinGrabar>}
         {d.en_lista && <T fuerte color={c.menta}>Estás en la lista: tu entrada es liberada.</T>}
         {d.cortesia && <T fuerte color={c.menta}>Tienes una entrada de cortesía.</T>}
-        {d.descuento_pct > 0 && d.precio_lista > 0 && <T fuerte color={c.menta}>Con tu código pagas {d.descuento_pct}% menos. Antes <T fuerte color={c.suave} style={{ textDecorationLine: 'line-through' }}>{clp(d.precio_lista, d.formato)}</T></T>}
-        {!d.precio ? <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => obtener(d)}>Obtener mi entrada</Boton> : compra === d.id ? <Pago formato={d.formato} local={d.local_id} total={d.precio} ocupado={ocupado} onPagar={(m) => obtener(d, m)} /> : <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => setCompra(d.id)}>{`Comprar entrada, ${clp(d.precio, d.formato)}`}</Boton>}{quedan(d.id) && reservarMesa(d.id)}</View></View>)}</>}
+        {d.descuento_pct > 0 && d.precio_lista > 0 && <T fuerte color={c.menta}>{d.socio ? 'Por ser parte del club' : 'Con tu código'} pagas {d.descuento_pct}% menos. Antes <T fuerte color={c.suave} style={{ textDecorationLine: 'line-through' }}>{clp(d.precio_lista, d.formato)}</T></T>}
+        {d.puede && d.precio_dos !== null && <UnaODos una={d.precio} dos={d.precio_dos} para={paraDos === d.id} elegir={(x) => setParaDos(x ? d.id : '')} formato={d.formato} />}
+        {!d.puede ? <PedirAcceso noche={d.id} estado={d.solicitud} listo={cargar} /> : !total(d) ? <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => obtener(d)}>Obtener mi entrada</Boton> : compra === d.id ? <Pago formato={d.formato} local={d.local_id} total={total(d)} ocupado={ocupado} onPagar={(m) => obtener(d, m)} /> : <Boton tono={n ? 'linea' : 'coral'} disabled={ocupado} onPress={() => setCompra(d.id)}>{`Comprar ${paraDos === d.id ? 'entrada para dos' : 'entrada'}, ${clp(total(d), d.formato)}`}</Boton>}{d.puede && quedan(d.id) && reservarMesa(d.id)}</View></View>)}</>}
     {disp !== null && (escribe === null ? <Boton tono="texto" onPress={() => setEscribe('')}>Tengo un código o una entrada de papel</Boton> : <Caja style={{ gap: 12 }}><Campo etiqueta="Código de tu entrada, cortesía o descuento" value={escribe} onChangeText={setEscribe} autoCapitalize="characters" autoCorrect={false} maxLength={20} autoFocus />
       <Boton disabled={ocupado || escribe.trim().length < 4} onPress={() => correr(async () => { await canjear(escribe); setEscribe(null); })}>Usar código</Boton></Caja>)}
     {!!otras && <Boton tono="texto" onPress={() => elegirLocal(null)}>{`Ver noches de otros locales (${otras})`}</Boton>}

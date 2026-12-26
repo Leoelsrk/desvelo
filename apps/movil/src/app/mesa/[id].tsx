@@ -1,10 +1,11 @@
 import { clp, fecha, Formato, hora, palabra } from 'comun';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, Share, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useAccion, useDesvelo } from '@/lib/datos';
 import { cargarMesas, MiMesa, useMesas } from '@/lib/mesas';
 import { Medio, pagar } from '@/lib/pago';
+import { compartirEnlace, enlaceDe } from '@/lib/privado';
 import { mensaje, rpc } from '@/lib/sb';
 import { Boton, BotonIcono, c, Caja, Campo, Chips, Fila, Hueco, Icono, Pantalla, Portada, Sombra, T } from '@/ui';
 import { Pago } from '@/ui/pago';
@@ -12,7 +13,6 @@ import { Pago } from '@/ui/pago';
 type Mesa = { id: string; nombre: string; sector: string; capacidad: number; abono: number; minimo: number; entradas: number; descripcion: string; libre: boolean };
 type Datos = { formato?: Formato; local_id: string; noche: string; local: string; abre: string; cierra: string; imagen: string | null; devuelve_hasta: string; mesas: Mesa[] };
 const MOTIVOS = ['Salida con amistades', 'Cumpleaños', 'Celebración', 'Empresa', 'Otro'];
-const base = () => process.env.EXPO_PUBLIC_APP_URL || (Platform.OS === 'web' ? location.origin : '');
 const regla = (hasta: string, f?: Formato) => (+new Date(hasta) > Date.now() ? `Si cancelas antes del ${fecha(hasta, f)} a las ${hora(hasta, f)}, el local te devuelve el abono. Después no se devuelve.` : 'Falta poco para el evento: si cancelas, el abono no se devuelve.');
 
 const Dato = ({ t, v }: { t: string; v: string }) => <Fila style={{ justifyContent: 'space-between', gap: 14 }}><T color={c.suave}>{t}</T><T fuerte style={{ flexShrink: 1, textAlign: 'right' }}>{v}</T></Fila>;
@@ -22,14 +22,8 @@ const Cabeza = ({ d, titulo }: { d: { formato?: Formato; noche: string; local: s
 /** La mesa que ya reservé: qué incluye, el enlace para mi grupo y cómo cancelar. */
 function Reservada({ r }: { r: MiMesa }) {
   const { recargar, avisar } = useDesvelo(); const { ocupado, correr } = useAccion(); const [cancela, setCancela] = useState(false);
-  const enlace = `${base()}/c/${r.codigo}`, quedan = r.entradas - r.usadas, devuelve = r.abono > 0 && +new Date(r.devuelve_hasta) > Date.now();
-  const compartir = () => correr(async () => {
-    const texto = `Te espero en la mesa ${r.mesa}, ${r.noche}. Saca aquí tu entrada: ${enlace}`;
-    try { await Share.share({ message: texto }); } catch (e) {
-      if ((e as Error)?.name === 'AbortError') return; // cerró la ventana de compartir
-      if (Platform.OS !== 'web') throw e; await navigator.clipboard.writeText(enlace).catch(() => { throw new Error('No se pudo copiar. Mantén presionado el enlace para copiarlo.'); }); avisar({ texto: 'Enlace copiado.' });
-    }
-  });
+  const enlace = enlaceDe(r.codigo ?? ''), quedan = r.entradas - r.usadas, devuelve = r.abono > 0 && +new Date(r.devuelve_hasta) > Date.now();
+  const compartir = () => correr(async () => { const x = await compartirEnlace(`Te espero en la mesa ${r.mesa}, ${r.noche}. Saca aquí tu entrada:`, enlace); if (x) avisar({ texto: x }); });
   return <Pantalla volver titulo="Tu mesa"><Cabeza d={r} titulo={r.mesa} />
     <Caja style={{ gap: 11 }}><T fuerte color={c.menta}>{r.estado === 'llego' ? 'Tu mesa te espera' : 'Reserva confirmada'}</T><Dato t="Sector" v={r.sector} /><Dato t="Personas" v={String(r.personas)} /><Dato t="Motivo" v={r.motivo} />{r.abono > 0 && <Dato t="Abono pagado" v={clp(r.abono, r.formato)} />}{r.minimo > 0 && <Dato t="Consumo mínimo" v={clp(r.minimo, r.formato)} />}
       <T t="chico" color={c.suave}>{r.abono > 0 ? 'El abono se descuenta de la cuenta de tu mesa. ' : ''}En la puerta, muestra tu entrada y tu {palabra('documento', r.formato)}: ahí ven tu mesa.</T></Caja>

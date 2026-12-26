@@ -41,20 +41,23 @@ async function dibujar(c: HTMLCanvasElement, n: Fila, l: Fila, f: Formato, preci
   x.fillStyle = '#B9B1CD'; x.font = letra(500, 28); x.fillText(`Solo mayores de ${Math.max(18, formato().edad)} años`, m, H - (f === 'historia' ? 270 : 46));
 }
 
+/** Un evento privado o con dirección por revelar muestra solo el barrio. */
+const donde = (n: Fila, l: Fila) => (n.acceso !== 'abierto' || n.lugar_desde ? n.lugar_zona : n.lugar || l.direccion);
+
 export default function Instagram({ local }: Ctx) {
   const l = useDatos(() => ok(sb.from('locales').select('nombre, direccion, instagram').eq('id', local).single()), [local]);
-  const noches = useDatos(async () => (await ok(sb.from('noches').select('*').eq('local_id', local).order('abre'))).filter((n: Fila) => !n.cerrada_en && n.publicada && +new Date(n.cierra) > Date.now()), [local]);
+  const noches = useDatos(async () => (await ok(sb.from('noches').select('*').eq('local_id', local).order('abre'))).filter((n: Fila) => !n.cerrada_en && n.publicada && n.acceso !== 'invitacion' && +new Date(n.cierra) > Date.now()).map((n: Fila) => (n.nombre_publico ? { ...n, nombre: n.nombre_publico, descripcion: '', imagen: null } : n)), [local]);
   const codigos = useDatos(() => rpc<Fila[]>('codigos_local', { p_local: local }), [local], 20000);
   const [cual, setCual] = useState(''), [f, setF] = useState<Formato>('historia'), [precio, setPrecio] = useState(true), [texto, setTexto] = useState(''); const lienzo = useRef<HTMLCanvasElement>(null); const a = useAccion(), b = useAccion();
   const n: Fila | undefined = noches.datos?.find((x: Fila) => x.id === cual) ?? noches.datos?.[0], c = codigos.datos?.find((x) => x.noche_id === n?.id && x.tipo === 'enlace' && x.nombre === 'Instagram' && x.vale);
   const clave = JSON.stringify(n), claveLocal = JSON.stringify(l.datos);
   useEffect(() => {
     if (!n || !l.datos) return; // la dirección solo sirve en la biografía o en el sticker: en el texto de una publicación no se puede tocar
-    setTexto([`${n.nombre}`, n.descripcion, `${fecha(n.abre)}, de ${hora(n.abre)} a ${hora(n.cierra)}.${l.datos.direccion ? ` ${l.datos.direccion}.` : ''}`, `${n.precio_entrada ? `Entrada ${clp(n.precio_entrada)}` : 'Entrada liberada'}. Consíguela en el enlace del perfil.`, `Solo mayores de ${Math.max(18, formato().edad)} años, con ${palabra('documento')}.`].filter(Boolean).join('\n\n'));
+    setTexto([`${n.nombre}`, n.descripcion, `${fecha(n.abre)}, de ${hora(n.abre)} a ${hora(n.cierra)}.${donde(n, l.datos) ? ` ${donde(n, l.datos)}.` : ''}`, `${n.precio_entrada ? `Entrada ${clp(n.precio_entrada)}` : 'Entrada liberada'}. ${n.acceso === 'solicitud' ? 'Pide tu acceso' : 'Consíguela'} en el enlace del perfil.`, `Solo mayores de ${Math.max(18, formato().edad)} años, con ${palabra('documento')}.`].filter(Boolean).join('\n\n'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave, claveLocal]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (n && l.datos && lienzo.current) dibujar(lienzo.current, n, l.datos, f, precio).catch(() => {}); }, [clave, claveLocal, f, precio]);
+  useEffect(() => { if (n && l.datos && lienzo.current) dibujar(lienzo.current, n, { ...l.datos, direccion: donde(n, l.datos) }, f, precio).catch(() => {}); }, [clave, claveLocal, f, precio]);
   if (!APP) return <Error_ t="Falta configurar la dirección de la app web (NEXT_PUBLIC_APP_URL) en el servidor del portal." />;
   const copiar = (t: string, r: string) => a.correr(async () => { await navigator.clipboard.writeText(t); return r; });
 
